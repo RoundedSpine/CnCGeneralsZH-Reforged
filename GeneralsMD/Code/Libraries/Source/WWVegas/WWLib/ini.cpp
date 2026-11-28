@@ -1571,9 +1571,9 @@ double INIClass::Get_Double(char const * section, char const * entry, double def
 
 	INIEntry * entryptr = Find_Entry(section, entry);
 	if (entryptr != NULL && entryptr->Value != NULL) {
-		float val = defvalue;
+		double val = defvalue;	// %lf stores a double; a float here is overwritten past its end
 		sscanf(entryptr->Value, "%lf", &val);
-		defvalue = val;
+		defvalue = (float)val;
 		if (strchr(entryptr->Value, '%') != NULL) {
 			defvalue /= 100.0f;
 		}
