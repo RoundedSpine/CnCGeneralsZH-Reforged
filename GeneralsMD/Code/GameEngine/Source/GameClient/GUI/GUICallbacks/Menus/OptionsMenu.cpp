@@ -2398,7 +2398,12 @@ static void showSunShaftsAvailable( void )
 {
 	GameWindow *control = findOptionWidget( *findOptionDef( "SunShafts" ) );
 	if( control != NULL )
+#if defined(_WIN32)
 		control->winEnable( TheGlobalData->m_direct3D11 && !GadgetCheckBoxIsChecked( classicGraphicsCheckBox() ) );
+#else
+		// the shafts are drawn by Direct3D 11 (W3DShaderManager), which no other host has
+		control->winEnable( FALSE );
+#endif
 }
 
 /** The row's control when the quality slider sets it, otherwise NULL.  It leaves a control the player
@@ -3204,6 +3209,22 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	findOptionWidget(*findOptionDef("Atmosphere"))->winEnable(RenderPost::EnvironmentAvailable());
 	findOptionWidget(*findOptionDef("Weather"))->winEnable(RenderPost::EnvironmentAvailable());
 	findOptionWidget(*findOptionDef("MapLight"))->winEnable(RenderPost::EnvironmentAvailable());
+#endif
+#if !defined(_WIN32)
+	// Ground Foliage is drawn through Direct3D 11 only (W3DGrassBuffer::available), which no other host has.
+	findOptionWidget(*findOptionDef("GroundFoliage"))->winEnable(FALSE);
+#endif
+#if defined(__APPLE__)
+	// W3DSnow draws the weather on Windows and Linux only, and the Razer service ChromaLighting talks to
+	// does not run on Apple hosts: a box here would change nothing.
+	findOptionWidget(*findOptionDef("Weather"))->winEnable(FALSE);
+	findOptionWidget(*findOptionDef("ChromaLighting"))->winEnable(FALSE);
+#endif
+#if defined(ZH_PLATFORM_IOS)
+	// iOS shows one full-screen window of the device's own size: there is no window mode or fullscreen
+	// scaling to choose.
+	findOptionWidget(*findOptionDef("WindowMode"))->winEnable(FALSE);
+	findOptionWidget(*findOptionDef("FullscreenScaling"))->winEnable(FALSE);
 #endif
 
 	// A preset is its own step on the quality slider, whatever step Options.ini kept from a Custom mix,

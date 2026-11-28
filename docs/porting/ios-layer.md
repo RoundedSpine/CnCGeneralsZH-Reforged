@@ -76,6 +76,7 @@ re-check this list; do not add features here.
 - `Tools/package-common.sh` (+1/-1)
 - `Tools/vendor.ps1` (+2/-2)
 - `Tools/vendor.sh` (+79/-3)
+- `GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp` (greys the options that cannot work on Apple/iOS; see `ios-options-audit.md`)
 
 ## Not carried from Stable_working (deliberately; not needed to build or launch the IPA)
 Render scale and MetalFX upscaling, the Stable_working SDL particle/heat/AO/atmosphere pipelines and their tests,
