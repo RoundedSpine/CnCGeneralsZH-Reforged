@@ -63,6 +63,10 @@ jobs:
             -IGeneralsMD/Code/Libraries/Include \
             GeneralsMD/Code/Tests/test_ios_startup_pump.cpp -o "$RUNNER_TEMP/test-ios-startup"
           "$RUNNER_TEMP/test-ios-startup"
+          c++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined -DZH_PLATFORM_IOS=1 \
+            -IGeneralsMD/Code/Libraries/Source/WWVegas/WW3D2 \
+            GeneralsMD/Code/Tests/test_ios_texel_fetch.cpp -o "$RUNNER_TEMP/test-ios-texel-fetch"
+          "$RUNNER_TEMP/test-ios-texel-fetch"
           GeneralsMD/Code/Tools/fingerprint-manifest.sh --check
       - name: Restore compiled objects
         continue-on-error: true

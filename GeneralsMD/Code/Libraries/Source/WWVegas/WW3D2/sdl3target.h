@@ -68,6 +68,7 @@
 #ifndef SDL3TARGET_H
 #define SDL3TARGET_H
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -275,6 +276,114 @@ inline bool pair_samplers(std::string & hlsl)
 	return true;
 }
 
+// A texture read only with Load (a texel fetch, no sampler) is sorted by SDL_shadercross into a texture
+// class of its own on Metal, whose slot 0 collides with sampled texture 0: "cannot reserve 'texture'
+// resource location at index 0", and every program that reads the scene depth that way (soft
+// particles, the water foam) is refused.  Rule 5 above says each texture is read through its own
+// sampler at its own slot; this gives such a texture that, and reads it at the texel's centre, where
+// every filter returns the texel itself:
+//
+//     Texture2D SceneDepth : register(t7);
+//     ... SceneDepth.Load(int3(position.xy, 0)).r
+//   becomes
+//     Texture2D SceneDepth : register(t7);
+//     SamplerState SceneDepth_Texel_Sampler : register(s7);    (or the program's own sampler s7)
+//     float4 SceneDepth_Texel(int2 texel) { ... SampleLevel at (texel + 0.5) / size ... }
+//     ... SceneDepth_Texel(int2(position.xy)).r
+//
+// Only an untyped Texture2D declared in the D3D11 form with no .Sample reads, and whose loads are
+// all int3(x, y, 0) or int3(vector, 0), is touched; anything else is left as written.
+inline bool sample_texel_fetches(std::string & hlsl)
+{
+	struct Declared { std::string name; int slot; size_t line_end; };
+	std::vector<Declared> textures, samplers;
+	for (size_t line = 0; line < hlsl.size();) {
+		size_t end = hlsl.find('\n', line);
+		if (end == std::string::npos) end = hlsl.size();
+		const std::string text = hlsl.substr(line, end - line);
+		Declared d;
+		if (parse_declaration(text, "Texture2D", 't', d.name, d.slot)) { d.line_end = end; textures.push_back(d); }
+		else if (parse_declaration(text, "SamplerState", 's', d.name, d.slot)) { d.line_end = end; samplers.push_back(d); }
+		line = end + 1;
+	}
+	// Last texture first, so the insertion points of the earlier ones stay where they were.
+	for (size_t t = textures.size(); t-- > 0;) {
+		const Declared & texture = textures[t];
+		const std::string call = texture.name + ".Load(";
+		if (hlsl.find(call) == std::string::npos || hlsl.find(texture.name + ".Sample") != std::string::npos
+			|| hlsl.find(texture.name + ".Gather") != std::string::npos) {
+			continue;
+		}
+		const std::string helper = texture.name + "_Texel";
+		bool rewritable = true;
+		std::string out;
+		size_t from = 0;
+		for (size_t at = hlsl.find(call); at != std::string::npos; at = hlsl.find(call, from)) {
+			// The name must start a word: "SceneDepth.Load(" and not "MySceneDepth.Load(".
+			if (at > 0 && (isalnum((unsigned char)hlsl[at - 1]) || hlsl[at - 1] == '_')) {
+				out.append(hlsl, from, at + call.size() - from); from = at + call.size(); continue;
+			}
+			// Find the closing parenthesis of Load( ... ) and of the int3( ... ) inside it.
+			const size_t open = at + call.size();
+			const std::string constructor = "int3(";
+			if (hlsl.compare(open, constructor.size(), constructor) != 0) { rewritable = false; break; }
+			std::vector<std::string> parts;
+			int depth = 0;
+			size_t cursor = open + constructor.size(), part_start = cursor;
+			for (; cursor < hlsl.size(); ++cursor) {
+				const char c = hlsl[cursor];
+				if (c == '(') ++depth;
+				else if (c == ')') {
+					if (depth == 0) break;
+					--depth;
+				}
+				else if (c == ',' && depth == 0) { parts.push_back(hlsl.substr(part_start, cursor - part_start)); part_start = cursor + 1; }
+			}
+			if (cursor >= hlsl.size() || hlsl[cursor + 1] != ')') { rewritable = false; break; }
+			parts.push_back(hlsl.substr(part_start, cursor - part_start));
+			const auto trim = [](std::string s) {
+				while (!s.empty() && isspace((unsigned char)s[0])) s.erase(0, 1);
+				while (!s.empty() && isspace((unsigned char)s[s.size() - 1])) s.erase(s.size() - 1);
+				return s;
+			};
+			for (size_t i = 0; i < parts.size(); ++i) parts[i] = trim(parts[i]);
+			if (parts.size() < 2 || parts.size() > 3 || parts.back() != "0") { rewritable = false; break; }
+			std::string coordinate = "int2(" + parts[0];
+			if (parts.size() == 3) coordinate += ", " + parts[1];
+			coordinate += ")";
+			out.append(hlsl, from, at - from);
+			out += helper + "(" + coordinate + ")";
+			from = cursor + 2;	// past the ")" of int3 and the ")" of Load
+		}
+		if (!rewritable) continue;
+		out.append(hlsl, from, std::string::npos);
+
+		// The sampler: the program's own at this slot if it has one, else one declared here.
+		std::string sampler_name;
+		for (size_t k = 0; k < samplers.size(); ++k) if (samplers[k].slot == texture.slot) sampler_name = samplers[k].name;
+		std::string insertion;
+		char line[512];
+		if (sampler_name.empty()) {
+			sampler_name = texture.name + "_Texel_Sampler";
+			snprintf(line, sizeof(line), "SamplerState %s : register(s%d);\n", sampler_name.c_str(), texture.slot);
+			insertion += line;
+		}
+		snprintf(line, sizeof(line),
+			"float4 %s(int2 texel)\n{\n    uint width, height;\n    %s.GetDimensions(width, height);\n"
+			"    return %s.SampleLevel(%s, (float2(texel) + 0.5) / float2(width, height), 0.0);\n}\n",
+			helper.c_str(), texture.name.c_str(), texture.name.c_str(), sampler_name.c_str());
+		insertion += line;
+		// After the texture's own declaration line, which is before any read of it.
+		size_t declaration_end = out.find('\n', out.find(texture.name + " : register("));
+		if (declaration_end == std::string::npos) return false;
+		out.insert(declaration_end + 1, insertion);
+		hlsl.swap(out);
+		// Positions of the declarations after this one moved; the earlier ones, which the loop visits
+		// next, did not, and their names are searched for afresh above.
+	}
+	return true;
+}
+
 } // namespace sdl3target_detail
 
 // Rewrites one generated D3D11 program for SDL3 GPU in place.  False, leaving hlsl in an unspecified
@@ -282,6 +391,12 @@ inline bool pair_samplers(std::string & hlsl)
 inline bool SDL3_Shader_Retarget(std::string & hlsl, bool vertex_stage)
 {
 	using namespace sdl3target_detail;
+#if defined(ZH_PLATFORM_IOS)
+	// Metal: texel-fetch-only textures collide with sampled texture 0 (see sample_texel_fetches).
+	if (!sdl3target_detail::sample_texel_fetches(hlsl)) {
+		return false;
+	}
+#endif
 	if (!pair_samplers(hlsl) || !place_registers(hlsl, vertex_stage)) {
 		return false;
 	}
