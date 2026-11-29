@@ -77,6 +77,7 @@ re-check this list; do not add features here.
 - `Tools/vendor.ps1` (+2/-2)
 - `Tools/vendor.sh` (+79/-3)
 - `GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp` (greys the options that cannot work on Apple/iOS; see `ios-options-audit.md`)
+- Sun shadow map on iOS (upstream turns it on for Linux only; `Begin()` returns false elsewhere, "preserve the existing macOS scene shadows"): the `__linux__` guards extended with `|| defined(ZH_PLATFORM_IOS)` in `Shadow/W3DVolumetricShadow.cpp` (10), `PosixDevice9SunShadow.cpp` (`Begin`), `W3DParticleSys.cpp` (glow after shade, 1) and `WW3D2/dx8wrapper.h` (4: the shader-constant cache must track which constants were ever sent, or a constant equal to the cache's zero start is never uploaded). Test: `Tests/test_ios_shadow_path.py`. This is the one place the layer enables an upstream feature that upstream keeps off on Apple.
 
 ## Not carried from Stable_working (deliberately; not needed to build or launch the IPA)
 Render scale and MetalFX upscaling, the Stable_working SDL particle/heat/AO/atmosphere pipelines and their tests,

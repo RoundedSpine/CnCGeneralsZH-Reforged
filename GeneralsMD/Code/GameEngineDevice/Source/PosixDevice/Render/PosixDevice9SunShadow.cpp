@@ -423,7 +423,7 @@ CasterEffect GetCasterEffect(IDirect3DDevice9 *d) {
 void SetSmokeGlow(IDirect3DDevice9 *d,bool g) { if(d) static_cast<PosixDevice9*>(d)->Set_Smoke_Glow(g); }
 bool Begin(IDirect3DDevice9 *device, unsigned size)
 {
-#if defined(__linux__)
+#if defined(__linux__) || defined(ZH_PLATFORM_IOS)
     return device && static_cast<PosixDevice9 *>(device)->Begin_Sun_Shadow(size);
 #else
     return false; // Preserve the existing macOS scene shadows.

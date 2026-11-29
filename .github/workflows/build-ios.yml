@@ -47,6 +47,7 @@ jobs:
           python3 GeneralsMD/Code/Tests/test_ios_lifecycle.py
           python3 GeneralsMD/Code/Tests/test_ios_network_permissions.py
           python3 GeneralsMD/Code/Tests/test_ios_global_new.py
+          python3 GeneralsMD/Code/Tests/test_ios_shadow_path.py
           python3 GeneralsMD/Code/Tests/test_ios_report.py
           python3 GeneralsMD/Code/Tests/test_ios_main_exit.py
           python3 GeneralsMD/Code/Tests/test_ios_symbols.py
