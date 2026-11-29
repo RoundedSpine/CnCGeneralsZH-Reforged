@@ -40,6 +40,7 @@
 #include "Platform/WaterPerformanceSettings.h"
 #include "Platform/ModernWaterMaterial.h"
 #include "Platform/WaterWaveHeading.h"
+#include "Platform/WaterCleanRender.h"
 #include "Platform/WaterUnderwaterClarity.h"
 #include "Platform/WaterShoreOverlay.h"
 #include "Platform/WaterFoamWindow.h"
@@ -744,6 +745,27 @@ Real WaterRenderObjClass::getSkirtSeaLevel(Real x, Real y) const
 	return level;
 }
 
+Real WaterRenderObjClass::getDrawnWaterLevel(Real x, Real y)
+{
+	Real level = INVALID_WATER_HEIGHT;
+	for (size_t p = 0; p < m_skirtSeasFirst && p < m_waterPolygonsForDraw.size(); ++p) {
+		const WaterPolygonForDraw &polygon = m_waterPolygonsForDraw[p];
+		const Real dx = x - polygon.center.x, dy = y - polygon.center.y;
+		if (dx*dx + dy*dy > (polygon.radius + 1.0f)*(polygon.radius + 1.0f) || (Real)polygon.getPoint(0)->z <= level)
+			continue;
+		const std::vector<ICoord3D> &points = polygon.points;
+		Bool inside = FALSE;	// even-odd, as getSkirtSeaLevel
+		for (size_t i = 0, j = points.size() - 1; i < points.size(); j = i++) {
+			const Real xi = (Real)points[i].x, yi = (Real)points[i].y, xj = (Real)points[j].x, yj = (Real)points[j].y;
+			if ((yi > y) != (yj > y) && x < xi + (xj - xi)*(y - yi)/(yj - yi))
+				inside = !inside;
+		}
+		if (inside)
+			level = (Real)points[0].z;
+	}
+	return level;
+}
+
 void WaterRenderObjClass::takeMotionReadsForRender(void)
 {
 	m_modernMotionFrame=TheGameLogic ? TheGameLogic->getFrame() : 0;
@@ -802,6 +824,11 @@ void WaterRenderObjClass::takeReadsForRender(void)
 Real WaterRenderObjClass::getSkirtSeaLevel(Real, Real) const
 {
 	return INVALID_WATER_HEIGHT;	// no draw copy of the polygons to extend: the skirt stays land
+}
+
+Real WaterRenderObjClass::getDrawnWaterLevel(Real x, Real y)
+{
+	return getWaterHeight(x, y);	// no draw copy here: logic's list, as the skirt's shore read takes it
 }
 #endif
 
@@ -1550,12 +1577,19 @@ void WaterRenderObjClass::setupModernWaterShader(Bool river, Bool heightCorrecti
 	DX8Wrapper::Set_DX8_Texture(4, optical ? optical->Peek_D3D_Texture() : NULL);
 #if defined(__linux__)
 	TextureClass *heading=NULL;D3DXVECTOR4 prevailing(0,0,0,0);
-	if(!river && optical && m_modernHeadingEnabled)
-		for(const ModernOpticalTexture &cached:m_modernOpticalTextures)
-			if(cached.level==m_modernOpticalLevel){heading=cached.heading;prevailing.x=cached.prevailingRotation;prevailing.y=cached.swellStep;break;}
-	prevailing.z=heading?1.0f:0.0f;
-	DX8Wrapper::Set_DX8_Texture(WaterWaveHeading::PixelTextureSlot,heading?heading->Peek_D3D_Texture():NULL);
-	setModernWaterConstants(WaterWaveHeading::PrevailingRegister,prevailing,1);
+    const WaterCleanPrecompute::Atlas *atlas=NULL;
+    if(!river && optical && (m_modernHeadingEnabled || m_modernCleanEnabled))
+        for(const ModernOpticalTexture &cached:m_modernOpticalTextures)
+            if(cached.level==m_modernOpticalLevel) {
+                heading=cached.heading;prevailing.x=cached.prevailingRotation;prevailing.y=cached.swellStep;
+                if(cached.cleanAtlas.image.revision)atlas=&cached.cleanAtlas;
+                break;
+            }
+    PosixWaterCleanBind(DX8Wrapper::_Get_D3D_Device(),atlas);
+    // Mode 3 keeps an ineligible level analytic while this map requests clean FFT.
+    prevailing.z=atlas?2.0f:((m_modernCleanEnabled && !river)?3.0f:(heading?1.0f:0.0f));
+    DX8Wrapper::Set_DX8_Texture(WaterWaveHeading::PixelTextureSlot,heading?heading->Peek_D3D_Texture():NULL);
+    setModernWaterConstants(WaterWaveHeading::PrevailingRegister,prevailing,1);
 #endif
 	bindModernWaterFoam(m_modernOpticalLevel, river);
 	TextureClass *heightTexture = m_modernHeightTexture;
@@ -1584,6 +1618,14 @@ void WaterRenderObjClass::setupModernWaterShader(Bool river, Bool heightCorrecti
 	DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	// The optical field covers the heightmap; the sea past its edge (addSkirtSeas) reads the edge's texels
+	// on, as Direct3D 11's linear clamp sampler gives them.  Direct3D 9 left the stage on its wrap, which laid
+	// the far side's field over it, and on the device's point filter.
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
 #endif
 }
 
@@ -1713,6 +1755,9 @@ void WaterRenderObjClass::clearModernWaterRenderCaches(void)
 
 void WaterRenderObjClass::clearModernWaterOpticalTextures(void)
 {
+#if defined(__linux__)
+	PosixWaterCleanClear(DX8Wrapper::_Get_D3D_Device());
+#endif
 	clearModernWaterRenderCaches();
 	m_modernProjectedSamples.clear();
 	m_modernObstacleIndex.Clear();
@@ -1756,12 +1801,14 @@ void WaterRenderObjClass::refreshModernWaterOpticalPolygons(void)
 TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 {
 #if ZH_MODERN_WATER
-	const Bool headingWanted=TheGlobalData && TheGlobalData->m_mapAwareWaveHeading
-		&& !TheGlobalData->m_classicGraphics && TheGlobalData->m_waterStyle!=0 && WaterWaveHeading::Supported();
-	if(headingWanted!=m_modernHeadingEnabled) {
-		invalidateModernWaterShore();clearModernWaterOpticalTextures();
-		m_modernHeadingEnabled=headingWanted;
-	}
+    const Bool supported=TheGlobalData && !TheGlobalData->m_classicGraphics
+        && TheGlobalData->m_waterStyle!=0 && WaterWaveHeading::Supported();
+    const Bool cleanWanted=supported && TheGlobalData->m_cleanFftWater;
+    const Bool headingWanted=supported && TheGlobalData->m_mapAwareWaveHeading;
+    if(headingWanted!=m_modernHeadingEnabled || cleanWanted!=m_modernCleanEnabled) {
+        invalidateModernWaterShore();clearModernWaterOpticalTextures();
+        m_modernHeadingEnabled=headingWanted;m_modernCleanEnabled=cleanWanted;
+    }
 	if (!m_modernOpticalPolygonsValid) return NULL;
 	for (size_t i=0;i<m_modernOpticalTextures.size();++i)
 		if (m_modernOpticalTextures[i].level==level) return m_modernOpticalTextures[i].texture;
@@ -1772,7 +1819,7 @@ TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 	WaterOpticalContext::Field field;
 	if (!WaterOpticalContext::Build(m_modernHeights.empty()?NULL:m_modernHeights.data(),
 		m_modernHeightWidth,m_modernHeightHeight,m_modernHeightBorder,MAP_XY_FACTOR,MAP_HEIGHT_SCALE,
-		level,m_modernOpticalPolygons,field,m_modernHeadingEnabled)) return NULL;
+		level,m_modernOpticalPolygons,field,m_modernHeadingEnabled || m_modernCleanEnabled)) return NULL;
 	m_modernOpticalTextures.back().shoreContext=field;
 	TextureClass *texture=NEW_REF(TextureClass,(m_modernHeightSide,m_modernHeightSide,WW3D_FORMAT_A8R8G8B8,MIP_LEVELS_1));
 	SurfaceClass *surface=texture->Get_Surface_Level();
@@ -1789,10 +1836,22 @@ TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 	ModernOpticalTexture &cached=m_modernOpticalTextures.back();
 	cached.texture=texture;
 #if defined(__linux__)
-	if(m_modernHeadingEnabled) {
+    try {
+	if(m_modernHeadingEnabled || m_modernCleanEnabled) {
 		WaterWaveHeading::Field heading;
 		if(WaterWaveHeading::Build(field.wet.data(),field.exposure.data(),
 			m_modernHeightWidth,m_modernHeightHeight,m_modernHeightBorder,MAP_XY_FACTOR,heading,field.links.data())) {
+            // An empty field has no clean medium. Valid inland lakes still use clean
+            // depth even when no wet cell reaches the playable boundary.
+            const Bool cleanLevel=m_modernCleanEnabled && std::any_of(field.wet.begin(),field.wet.end(),[](uint8_t wet){return wet!=0;});
+            if(cleanLevel) {
+                WaterMediumDepth::Field depth;
+                if(WaterMediumDepth::Build(m_modernHeights.data(),field.wet.data(),field.shore.data(),
+                    m_modernHeightWidth,m_modernHeightHeight,MAP_XY_FACTOR,MAP_HEIGHT_SCALE,level,depth)
+                    && WaterCleanShore::Build(depth,field.wet.data(),MAP_XY_FACTOR))
+                    WaterCleanPrecompute::BuildAtlas(depth,heading,m_modernHeightSide,m_modernHeightBorder,MAP_XY_FACTOR,m_modernHeadingEnabled,cached.cleanAtlas);
+            }
+            if(m_modernHeadingEnabled && !cached.cleanAtlas.image.revision) {
 			TextureClass *headingTexture=NEW_REF(TextureClass,(2*m_modernHeightSide,m_modernHeightSide,WW3D_FORMAT_A8R8G8B8,MIP_LEVELS_1));
 			SurfaceClass *headingSurface=headingTexture?headingTexture->Get_Surface_Level():NULL;
 			Int headingPitch=0;void *headingBits=headingSurface?headingSurface->Lock(&headingPitch):NULL;
@@ -1807,8 +1866,14 @@ TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 			REF_PTR_RELEASE(headingSurface);
 			if(uploaded){cached.heading=headingTexture;cached.prevailingRotation=WaterWaveHeading::Rotation(heading.prevailing);cached.swellStep=heading.uStep;}
 			else REF_PTR_RELEASE(headingTexture);
+            }
 		}
 	}
+    } catch(const std::bad_alloc &) {
+        // Optional steering/depth caches may fail independently of optical water.
+        // A missing clean atlas selects the complete analytic picture for this level.
+        cached.cleanAtlas=WaterCleanPrecompute::Atlas{};
+    }
 #endif
 
 	{
@@ -2421,6 +2486,10 @@ void WaterRenderObjClass::ReleaseResources(void)
 
 	REF_PTR_RELEASE(m_pReflectionTexture);
 	m_reflectionTargetRequestSize = 0;
+	if (m_skyBlendTexture != NULL && m_settings[TIME_OF_DAY_INVALID].skyTexture == m_skyBlendTexture)
+		REF_PTR_SET(m_settings[TIME_OF_DAY_INVALID].skyTexture, m_settings[m_skyBlendDay].skyTexture);	// until the next step makes a new one
+	REF_PTR_RELEASE(m_skyBlendTexture);
+	m_skyBlendDirty = FALSE;
 	SAFE_RELEASE(m_vertexBufferD3D);
 	SAFE_RELEASE(m_indexBufferD3D);
 	releaseWaterTwins();
@@ -2640,6 +2709,8 @@ void WaterRenderObjClass::ReAcquireResources(void)
 		surface->DrawPixel(0,0,0xffffffff);
 		REF_PTR_RELEASE(surface);
 	}
+	if (m_tod == TIME_OF_DAY_INVALID)
+		setTimeOfDayBlend(m_skyBlendDay, m_skyBlendNight);	// a reset mid-handover: the sky mix again
 }
 
 void WaterRenderObjClass::load(void)
@@ -2780,6 +2851,36 @@ Int WaterRenderObjClass::init(Real waterLevel, Real dx, Real dy, SceneClass *par
 		}
 
 		REF_PTR_RELEASE(material);
+
+		// The sky writes no depth: it stands for the infinitely far, and its faces are only a box round
+		// the camera.  Written, every Direct3D 11 pass that reads the scene's depth took the box for a
+		// wall; the chain's ambient occlusion shaded a grey triangle into the sky round a corner of it
+		// whenever a cinematic looked up (the Baikonur launch, USA01).  The box still tests depth, so
+		// the world in front hides it as before; only a draw further off than its walls (8.4 times 750
+		// units) could now land on it.
+		MeshModelClass *model = mesh->Get_Model();
+		if (model)
+		{
+			for (Int pass = 0; pass < model->Get_Pass_Count(); ++pass)
+			{
+				if (model->Has_Shader_Array(pass))
+				{
+					for (Int poly = 0; poly < model->Get_Polygon_Count(); ++poly)
+					{
+						ShaderClass shader = model->Get_Shader(poly, pass);
+						shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+						model->Set_Shader(poly, shader, pass);
+					}
+				}
+				else
+				{
+					ShaderClass shader = model->Get_Single_Shader(pass);
+					shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+					model->Set_Single_Shader(shader, pass);
+				}
+			}
+			REF_PTR_RELEASE(model);
+		}
 	}
 
 	m_riverTexture=WW3DAssetManager::Get_Instance()->Get_Texture(TheWaterTransparency->m_standingWaterTexture.str()); 
@@ -3048,8 +3149,10 @@ static UnsignedInt blendColor(UnsignedInt a, UnsignedInt b, Real t)
 //-------------------------------------------------------------------------------------------------
 /** The day and night cycle's water: at the turn of the dusk and the dawn it moves from the day's
 	setting to the night's over a few seconds instead of in one picture.  The blend is built in the
-	setting slot no hour uses (TIME_OF_DAY_INVALID) and drawn from there, the colours mixed and the
-	textures and their scroll the day's; at either end it is the plain hour again. */
+	setting slot no hour uses (TIME_OF_DAY_INVALID) and drawn from there, the colours mixed, the sky
+	the two skies mixed into a texture of its own (renderSkyBlend) and the scroll the day's; at either
+	end it is the plain hour again.  The sky plane, the moon and the Atmosphere option's sky all read
+	the mix, so none of them changes in one picture. */
 //-------------------------------------------------------------------------------------------------
 void WaterRenderObjClass::setTimeOfDayBlend(TimeOfDay day, Real night)
 {
@@ -3065,11 +3168,32 @@ void WaterRenderObjClass::setTimeOfDayBlend(TimeOfDay day, Real night)
 	}
 	const Setting &a = m_settings[day];
 	const Setting &b = m_settings[TIME_OF_DAY_NIGHT];
-	// the textures cannot blend: the day's until the colours are fully the night's, so they change
-	// where the water is darkest, at the end of the dusk's ease and the start of the dawn's
 	const Setting &nearer = a;
 	Setting &mix = m_settings[TIME_OF_DAY_INVALID];
-	REF_PTR_SET(mix.skyTexture, nearer.skyTexture);
+	TextureClass *sky = nearer.skyTexture;
+	m_skyBlendNight = night;	// the moon's fade too
+	if (a.skyTexture != NULL && b.skyTexture != NULL && a.skyTexture != b.skyTexture)
+	{
+		if (m_skyBlendTexture == NULL)
+		{	// no larger than 512 nor the screen: under -d3d9 the target shares the screen's depth buffer
+			SurfaceClass::SurfaceDescription desc;
+			a.skyTexture->Get_Level_Description(desc, 0);
+			Int size = (desc.Width >= 512) ? 512 : 256;
+			int screenWidth = 0, screenHeight = 0, screenBits = 0;
+			bool screenWindowed = true;
+			WW3D::Get_Device_Resolution(screenWidth, screenHeight, screenBits, screenWindowed);
+			while (size > 64 && size > screenHeight)
+				size /= 2;
+			m_skyBlendTexture = DX8Wrapper::Create_Render_Target(size, size);
+		}
+		if (m_skyBlendTexture != NULL)
+		{	// with no device for a target (headless) the day's sky stays until the night's, as it was
+			sky = m_skyBlendTexture;
+			m_skyBlendDay = day;
+			m_skyBlendDirty = TRUE;
+		}
+	}
+	REF_PTR_SET(mix.skyTexture, sky);
 	REF_PTR_SET(mix.waterTexture, nearer.waterTexture);
 	mix.waterRepeatCount = nearer.waterRepeatCount;
 	mix.skyTexelsPerUnit = nearer.skyTexelsPerUnit;
@@ -3227,6 +3351,8 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 #if ZH_MODERN_WATER
 	synchronizeWaterReflection();
 #endif
+	if (m_skyBlendDirty)
+		renderSkyBlend();	// before the mirror below and the frame read the mix
 	if (!cam || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
 		return;
 
@@ -3436,8 +3562,8 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 	if (m_waterType == WATER_TYPE_2_PVSHADER)
 	{
 		renderSky();
-		if (m_tod == TIME_OF_DAY_NIGHT)
-			renderSkyBody(&reflectedTransform);
+		if (m_tod == TIME_OF_DAY_NIGHT || (m_tod == TIME_OF_DAY_INVALID && m_skyBlendNight > 0.0f))
+			renderSkyBody(&reflectedTransform);	// the moon fades in with the handover (its diffuse's alpha)
 	}
 
 	// The mirrored camera sits under the water, so everything under the water is in front of it.
@@ -4296,6 +4422,9 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 
 	DX8Wrapper::Set_Texture(0,m_alphaClippingTexture);
 
+	const Real fade = (m_tod == TIME_OF_DAY_INVALID) ? m_skyBlendNight : 1.0f;
+	const UnsignedInt diffuse = ((UnsignedInt)(fade * 255.0f + 0.5f) << 24) | 0x00ffffff;
+
 	//draw an infinite sky plane
 	DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,4);
 	{
@@ -4308,28 +4437,28 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 			verts[0].z=0;
 			verts[0].u2=0;
 			verts[0].v2=1;
-			verts[0].diffuse=0xffffffff;
+			verts[0].diffuse=diffuse;
 
 			verts[1].x=SKYBODY_SIZE;
 			verts[1].y=SKYBODY_SIZE;
 			verts[1].z=0;
 			verts[1].u2=1;
 			verts[1].v2=1;
-			verts[1].diffuse=0xffffffff;
+			verts[1].diffuse=diffuse;
 
 			verts[2].x=SKYBODY_SIZE;
 			verts[2].y=-SKYBODY_SIZE;
 			verts[2].z=0;
 			verts[2].u2=1;
 			verts[2].v2=0;
-			verts[2].diffuse=0xffffffff;
+			verts[2].diffuse=diffuse;
 
 			verts[3].x=-SKYBODY_SIZE;
 			verts[3].y=-SKYBODY_SIZE;
 			verts[3].z=0;
 			verts[3].u2=0;
 			verts[3].v2=0;
-			verts[3].diffuse=0xffffffff;
+			verts[3].diffuse=diffuse;
 		}
 	}
 
@@ -4337,6 +4466,87 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 	DX8Wrapper::Set_Vertex_Buffer(vb_access);
 
 	DX8Wrapper::Draw_Triangles(	0,2, 0,	4);	//draw a quad, 2 triangles, 4 verts
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The handover's sky: the day's sky times (1 - night) drawn opaque into m_skyBlendTexture, the
+	night's times night added over it, so the mix is a plain cross fade and neither texture's alpha
+	counts.  Drawn once per step of the night look (setTimeOfDayBlend), before any view reads it.
+	The target has one level, so the Atmosphere option's blurred horizon reads it sharp until the
+	handover ends. */
+//-------------------------------------------------------------------------------------------------
+void WaterRenderObjClass::renderSkyBlend(void)
+{
+	m_skyBlendDirty = FALSE;
+	TextureClass *day = m_settings[m_skyBlendDay].skyTexture;
+	TextureClass *night = m_settings[TIME_OF_DAY_NIGHT].skyTexture;
+	if (m_skyBlendTexture == NULL || day == NULL || night == NULL)
+		return;
+
+	Matrix4x4 oldView, oldProjection;
+	DX8Wrapper::Get_Transform(D3DTS_VIEW, oldView);
+	DX8Wrapper::Get_Transform(D3DTS_PROJECTION, oldProjection);
+
+	DX8Wrapper::Set_Render_Target_With_Z(m_skyBlendTexture);
+	WW3D::Begin_Render(true, false, Vector3(0,0,0));
+
+	// clip space straight through: the quad is the whole target
+	const Matrix3D identity(1);
+	DX8Wrapper::Set_Transform(D3DTS_WORLD, identity);
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, identity);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, Matrix4x4(true));
+
+	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+	DX8Wrapper::Set_Material(vmat);
+	REF_PTR_RELEASE(vmat);
+
+	for (Int pass = 0; pass < 2; ++pass)
+	{
+		ShaderClass shader = (pass == 0) ? ShaderClass::_PresetOpaqueShader : ShaderClass::_PresetAdditiveShader;
+		shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
+		shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
+		shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+		DX8Wrapper::Set_Shader(shader);
+		DX8Wrapper::Set_Texture(0, (pass == 0) ? day : night);
+
+		const Real weight = (pass == 0) ? 1.0f - m_skyBlendNight : m_skyBlendNight;
+		const UnsignedInt grey = (UnsignedInt)(weight * 255.0f + 0.5f);
+		const UnsignedInt diffuse = 0xff000000 | (grey << 16) | (grey << 8) | grey;
+
+		DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,4);
+		{
+			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
+			VertexFormatXYZNDUV2* verts=lock.Get_Formatted_Vertex_Array();
+			if (verts)
+			{
+				static const Real corner[4][4] = {	// x, y, u, v
+					{ -1.0f,  1.0f, 0.0f, 0.0f }, { 1.0f,  1.0f, 1.0f, 0.0f },
+					{  1.0f, -1.0f, 1.0f, 1.0f }, { -1.0f, -1.0f, 0.0f, 1.0f } };
+				for (Int i = 0; i < 4; ++i)
+				{
+					verts[i].x = corner[i][0];
+					verts[i].y = corner[i][1];
+					verts[i].z = 0.5f;
+					verts[i].u1 = corner[i][2];
+					verts[i].v1 = corner[i][3];
+					verts[i].diffuse = diffuse;
+				}
+			}
+		}
+		DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+		DX8Wrapper::Set_Vertex_Buffer(vb_access);
+		DX8Wrapper::Draw_Triangles(0,2, 0,4);
+	}
+
+	WW3D::End_Render(false);
+	DX8Wrapper::Set_Render_Target((IDirect3DSurface9 *)NULL);
+	DX8Wrapper::Set_Texture(0, NULL);
+	DEBUG_LOG(("WATER SKY BLEND night %.4f, %s %.4f with %s %.4f into %d\n", m_skyBlendNight,
+		day->Get_Texture_Name().Peek_Buffer(), 1.0f - m_skyBlendNight, night->Get_Texture_Name().Peek_Buffer(), m_skyBlendNight,
+		m_skyBlendTexture->Get_Width()));
+	ShaderClass::Invalidate();
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, oldView);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, oldProjection);
 }
 
 //Defines for procedural water animation.
@@ -4655,16 +4865,18 @@ Real WaterRenderObjClass::modernWaterDamping(Real x, Real y, Real z, Real offsho
 	// Early zero returns remain zero for both the complete CPU fallback and the FFT envelope.
 	if (hullFreeDamping) *hullFreeDamping=0.0f;
 	WorldHeightMap *map=TheTerrainRenderObject?TheTerrainRenderObject->getMap():NULL;
-	Real damping=1.0f;
+	Real damping=1.0f,cleanObstacle=1.0f;
+	// The clean FFT envelope ignores terrain damping, so a dry-damped point still owes it its obstacles.
+	const Bool clean=hullFreeDamping && cleanWaterApplies(z);
 	if (cachedTerrain) {
 		if (terrainDepth) *terrainDepth=cachedTerrain[0];
 		damping=cachedTerrain[1];
-		if (damping<=0.0f && !hullFreeObstacle) return 0.0f;
+		if (damping<=0.0f && !hullFreeObstacle && !clean) return 0.0f;
 	} else if (map && map->getXExtent()>1 && map->getYExtent()>1) {
 		const Real depth=WaterTerrainDepth(map,x,y,z);
 		if (terrainDepth) *terrainDepth=depth;
 		damping=WaterSurfaceModel::TerrainDamping(depth,offshore);
-		if (damping<=0.0f && !hullFreeObstacle) return 0.0f;
+		if (damping<=0.0f && !hullFreeObstacle && !clean) return 0.0f;
 	}
 	// The broad phase only omits objects whose exact narrow phase returns one. River points
 	// and failed/oversized index builds retain the original ordered full list.
@@ -4689,6 +4901,7 @@ Real WaterRenderObjClass::modernWaterDamping(Real x, Real y, Real z, Real offsho
 				obstacleDamping=legacy+(obstacleDamping-legacy)*offshore;
 			}
 		} else obstacleDamping=WaterSurfaceModel::ShoreDamping(sqrtf(dx*dx+dy*dy)-o.radius);
+		if(!o.hasHull)cleanObstacle=min(cleanObstacle,obstacleDamping);
 		// Cage displacement applies the exact rendered hull in the shader, including R0.
 		// Its independent object envelope must not inherit the legacy circular hull proxy.
 		if (hullFreeObstacle && !o.hasHull) *hullFreeObstacle=min(*hullFreeObstacle,obstacleDamping);
@@ -4698,9 +4911,9 @@ Real WaterRenderObjClass::modernWaterDamping(Real x, Real y, Real z, Real offsho
 			if (obstacleAttenuation) *obstacleAttenuation=min(*obstacleAttenuation,obstacleDamping);
 			damping=min(damping,obstacleDamping);
 		}
-		if (damping<=0.0f && !hullFreeObstacle) return 0.0f;
+		if (damping<=0.0f && !hullFreeObstacle && !clean) return 0.0f;
 	}
-	if (hullFreeDamping) *hullFreeDamping=damping;
+	if (hullFreeDamping) *hullFreeDamping=clean?cleanObstacle:damping;
 	if (offshore>0.0f && damping>0.0f) {
 		const Real hull=1.0f+(modernHullDamping(x,y,z)-1.0f)*offshore;
 		damping=min(damping,hull);
@@ -6216,4 +6429,12 @@ bool Supported()
 	return PosixWaterGpuAvailable(DX8Wrapper::_Get_D3D_Device());
 #endif
 }
+}
+
+Bool WaterRenderObjClass::cleanWaterApplies(Real level) const
+{
+    if(!m_modernCleanEnabled)return FALSE;
+    for(const auto &field:m_modernOpticalTextures)
+        if(field.level==level)return field.cleanAtlas.image.revision!=0;
+    return FALSE;
 }
