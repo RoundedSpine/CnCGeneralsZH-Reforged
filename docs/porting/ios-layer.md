@@ -61,6 +61,7 @@ re-check this list; do not add features here.
 - `GameEngineDevice/Source/PosixDevice/Render/SdlGpuFrameSunShadow.cpp` (+2/-0)
 - `GameEngineDevice/Source/PosixDevice/Render/SdlGpuParticles.cpp` (+7/-0)
 - `GameEngineDevice/Source/PosixDevice/Render/SdlGpuStorage.cpp` (+6/-0)
+- `GameEngineDevice/Source/W3DDevice/GameClient/TerrainTex.cpp` (upstream's `buildRelief` uses `Render_Failed()` instead of the Win32 `FAILED` macro, so it compiles off Windows)
 - `GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlay.cpp` (+5/-0)
 - `GameEngineDevice/Source/SdlDevice/Common/SdlGameEngine.cpp` (+25/-0)
 - `GameEngineDevice/Source/SdlDevice/Common/SdlPanel.cpp` (+1/-1)
@@ -86,6 +87,7 @@ Merged `origin/main` `07b153931` into this branch at `01e037ba4` (merge base
 - `BuildFingerprint.manifest`: regenerated from the merged tracked tree (`--check`: 6194 files).
 - `DisconnectMenu.cpp`: upstream version taken wholesale; its only iOS edits were `%lld` `snprintf` casts in functions upstream rewrote.
 - `OptionsMenu.cpp`: iOS capability greys kept ahead of upstream's new `lookBuildLocked(); lookShowViews(); lookRefreshRows();` call. Two fixes added: Terrain Relief is greyed off Windows (the POSIX/D3D11 stub refuses the relief map), and `lookBuildLocked()` treats the permanently greyed Sun Shafts row as locked off Windows so the quality slider cannot move it. See `ios-options-audit.md`.
+- First macOS CI run after this merge failed compiling upstream's new `TerrainTextureClass::buildRelief`: it used Win32's `FAILED` macro, which the POSIX D3D9 layer does not define. Changed the two checks to `Render_Failed()` from `Platform/RenderTypes.h`, the port's existing cross-platform helper.
 
 All iOS-only added files above are still present, and the build/link/packaging scripts
 (`.github/workflows/build-ios.yml`, `Tools/build-ios.sh`, `Tools/make-ios-ipa.sh`) are unchanged.
