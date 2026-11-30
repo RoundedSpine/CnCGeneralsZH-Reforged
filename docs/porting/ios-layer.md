@@ -49,7 +49,8 @@ re-check this list; do not add features here.
 - `GameEngine/Include/GameClient/LookAtXlat.h` (+18/-1)
 - `GameEngine/Include/GameClient/View.h` (+3/-0)
 - `GameEngine/Source/Common/GameEngine.cpp` (+12/-0)
-- `GameEngine/Source/Common/GlobalData.cpp` (+5/-1)
+- `GameEngine/Source/Common/GlobalData.cpp` (iOS paths plus the iOS default `-dx11post` chain; see the stable-fix note below)
+- `GameEngine/Source/Common/CommandLine.cpp` (comment only: documents the iOS default post chain)
 - `GameEngine/Source/Common/System/ExecutableDirectory.cpp` (+4/-0)
 - `GameEngine/Source/Common/System/GameMemory.cpp` (+3/-1)
 - `GameEngine/Source/Common/UserPreferences.cpp` (+37/-4)
@@ -63,13 +64,17 @@ re-check this list; do not add features here.
 - `GameEngineDevice/Source/PosixDevice/Render/SdlGpuStorage.cpp` (+6/-0)
 - `GameEngineDevice/Source/W3DDevice/GameClient/TerrainTex.cpp` (upstream's `buildRelief` uses `Render_Failed()` instead of the Win32 `FAILED` macro, so it compiles off Windows)
 - `GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlay.cpp` (+5/-0)
+- `GameEngineDevice/Source/PosixDevice/Render/SdlPostOcclusion.h/.cpp` (stable capability query for the AO option)
+- `GameEngineDevice/Source/PosixDevice/Render/PosixDevice9.h/.cpp` (`Post_World_AO_Available()` and the `RenderPost` device overload)
 - `GameEngineDevice/Source/SdlDevice/Common/SdlGameEngine.cpp` (+25/-0)
 - `GameEngineDevice/Source/SdlDevice/Common/SdlPanel.cpp` (+1/-1)
 - `GameEngineDevice/Source/SdlDevice/GameClient/SdlInput.cpp` (+4/-0)
 - `GameEngineDevice/Source/SdlDevice/GameClient/SdlMouse.cpp` (+8/-0)
 - `GameEngineDevice/Source/W3DDevice/GameClient/W3DView.cpp` (+23/-0)
 - `GameEngineDevice/Source/Win32Device/Common/Win32BIGFileSystem.cpp` (+5/-0)
+- `Libraries/Include/Platform/RenderPost.h` (`WorldAOAvailable()` capability API)
 - `Libraries/Source/WWVegas/Miles6/miniaudio/miles_miniaudio.cpp` (+130/-2)
+- `Libraries/Source/WWVegas/WW3D2/dx8wrapper.cpp` (generic `RenderPost::WorldAOAvailable()` forwards to the current device)
 - `Libraries/Source/WWVegas/WW3D2/glyphrasteriser.cpp` (+8/-0)
 - `Main/PosixMain.cpp` (+66/-9)
 - `Tools/ffmpeg-build-posix.sh` (+4/-0)
@@ -90,6 +95,10 @@ Merged `origin/main` `07b153931` into this branch at `01e037ba4` (merge base
 - First macOS CI run after this merge failed compiling upstream's new `TerrainTextureClass::buildRelief`: it used Win32's `FAILED` macro, which the POSIX D3D9 layer does not define. Changed the two checks to `Render_Failed()` from `Platform/RenderTypes.h`, the port's existing cross-platform helper.
 - The successful device-IPA run emitted 8,887 clang warnings from inherited 2003-era sources (offsetof on non-standard-layout module data, string literals to `char *`, `switch` gaps, NULL integer ids, vendored zlib/GameSpy code, and similar patterns MSVC `/W3` accepts). `CMakeLists.txt` now disables only those 36 observed categories under Clang, leaving `-Werror=unguarded-availability-new` and all unclassified diagnostics active. No source behaviour was changed; step 4's `-Wall -Wextra` helper tests are unaffected.
 
+## Graphics/effects fixes from `Stable_4.2_iOS`
+- `f62f272d5`: iOS no longer defaults to the full-resolution FXAA and sharpening passes. The default chain is `bloom,ao`; all effects remain available through an explicit `-dx11post` chain, and the desktop default is unchanged. This avoids two full-screen sampling passes at the iOS render size without touching bloom or AO.
+- `43a22aab3`: the Ambient Occlusion control now queries real device capability instead of relying on the Direct3D 11 row. This branch's `SdlPostOcclusion` exposes a no-allocation `Supported()` check, surfaced as `RenderPost::WorldAOAvailable()` and used before `lookBuildLocked()`. An unsupported effect therefore keeps its saved value through Defaults, presets and Accept, and `[GRAPHICS_CAPS]` reports what the menu found. The particle-performance diagnostics and render-scale/MetalFX chains on that branch are deliberately not carried: they are new opt-in features, not fixes, and need device validation of new shaders, layout strings and vendor patches.
+
 All iOS-only added files above are still present, and the build/link/packaging scripts
 (`.github/workflows/build-ios.yml`, `Tools/build-ios.sh`, `Tools/make-ios-ipa.sh`) are unchanged.
 Local checks passed: `optionsmenu_layout.py selfcheck` (97 catalog rows, 126 settings),
@@ -99,7 +108,7 @@ packaging still require the macOS Actions workflow.
 
 ## Not carried from Stable_working (deliberately; not needed to build or launch the IPA)
 Render scale and MetalFX upscaling, the Stable_working SDL particle/heat/AO/atmosphere pipelines and their tests,
-iOS shadow and water paths, the options catalog and render-option hiding, GPU memory-pressure trimming
+iOS shadow and water paths, the Stable_working options catalog and render-option hiding (the Stable_4.2 AO capability query above is carried), GPU memory-pressure trimming
 (`Handle_Memory_Pressure`), Particle Performance diagnostics, disconnect/ping fixes, and Stable_working's gameplay changes.
 Upstream's own SDL/Metal renderer is used as it is, with only the iOS foreground gate (`ZH_IOS_WaitForForeground`)
 before every GPU command-buffer acquire or submit, and GPU register/unregister with the lifecycle code.

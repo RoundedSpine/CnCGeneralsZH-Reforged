@@ -87,4 +87,4 @@ static int gpu() {
     device->Begin_Post(settings);CHECK(!device->Post_Active());
     if(back)back->Release();device->Release();api->Release();SDL_Quit();return failures?1:0;
 }
-int main(int argc,char **argv){CHECK(!RenderPost::EnvironmentAvailable(nullptr));int result=argc>1 && !std::strcmp(argv[1],"--gpu")?gpu():0;std::printf("Native atmosphere producer: %u checks, %u failures\n",checks,failures);return result?result:failures?1:0;}
+int main(int argc,char **argv){CHECK(!RenderPost::EnvironmentAvailable(nullptr));CHECK(!RenderPost::WorldAOAvailable(nullptr));int result=argc>1 && !std::strcmp(argv[1],"--gpu")?gpu():0;std::printf("Native atmosphere producer: %u checks, %u failures\n",checks,failures);return result?result:failures?1:0;}

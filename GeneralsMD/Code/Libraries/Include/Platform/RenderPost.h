@@ -30,6 +30,7 @@ struct Environment {
 // Copies values and retains texture references; consume once in the following display pass.
 void SetEnvironment(const Environment &);
 bool EnvironmentAvailable(); // stable hardware capability, independent of current scene
+bool WorldAOAvailable(); // stable AO capability; greys the option without changing its saved value
 void Sky();
 struct Warp {
 	float CentreX, CentreY, Radius, Pull, RingRadius, RingWidth, RingStrength, RingSquash;
@@ -62,6 +63,7 @@ void SetHeatSplats(IDirect3DDevice9 *, const float *, unsigned);
 void BeginMain(IDirect3DDevice9 *, const Settings &);
 void SetEnvironment(IDirect3DDevice9 *, const Environment &);
 bool EnvironmentAvailable(IDirect3DDevice9 *);
+bool WorldAOAvailable(IDirect3DDevice9 *);
 void Sky(IDirect3DDevice9 *);
 unsigned BeginView(IDirect3DDevice9 *, bool, float, float, bool);
 void EndView(IDirect3DDevice9 *, unsigned);
