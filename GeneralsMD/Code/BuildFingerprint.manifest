@@ -4649,6 +4649,7 @@ Tests/test_ios_global_new.py
 Tests/test_ios_lifecycle.py
 Tests/test_ios_main_exit.py
 Tests/test_ios_network_permissions.py
+Tests/test_ios_particle_depth.cpp
 Tests/test_ios_report.py
 Tests/test_ios_shadow_path.py
 Tests/test_ios_startup_pump.cpp

@@ -2,6 +2,9 @@
 #include "ffshader.h"
 #include "Common/GameCommon.h"
 #include <cstring>
+#if defined(ZH_PLATFORM_IOS)
+#include "sdl3target.h"
+#endif
 namespace {
 #include "W3DDevice/GameClient/ParticleGpuShaderSources.h"
 void replace(std::string &text,const char *from,const char *to) {
@@ -23,6 +26,13 @@ std::string Sdl(Program program) {
     std::string text=Original(program);
     const std::string fadeMax=std::to_string(8 * LOGICFRAMES_PER_RETAIL_FRAME);
     replace(text,"FADE_MAX",fadeMax.c_str());
+#if defined(ZH_PLATFORM_IOS)
+    // Metal: the soft particle SceneDepth is read with Load only, which SDL_shadercross sorts into a texture
+    // class of its own whose slot 0 collides with the sprites; read it through the draw pass's point sampler
+    // at slot 1 instead (sdl3target.h, sample_texel_fetches).
+    sdl3target_detail::sample_texel_fetches(text);
+    replace(text,"SamplerState SceneDepth_Texel_Sampler : register(s7)","SamplerState SceneDepth_Texel_Sampler : register(s1, space2)");
+#endif
     // The CPU birth record's alpha words start at68. Scalar HLSL declarations
     // express that ABI explicitly without relying on relaxed uint2 alignment.
     // DX11 packs float+float3 padding in one register. Scalar padding preserves

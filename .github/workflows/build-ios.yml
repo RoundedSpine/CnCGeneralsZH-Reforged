@@ -67,6 +67,14 @@ jobs:
             -IGeneralsMD/Code/Libraries/Source/WWVegas/WW3D2 \
             GeneralsMD/Code/Tests/test_ios_texel_fetch.cpp -o "$RUNNER_TEMP/test-ios-texel-fetch"
           "$RUNNER_TEMP/test-ios-texel-fetch"
+          c++ -std=gnu++17 -w -DZH_PLATFORM_IOS=1 -D_RELEASE -I. \
+            -IGeneralsMD/Code/GameEngineDevice/Include -IGeneralsMD/Code/GameEngine/Include/Precompiled \
+            -IGeneralsMD/Code/GameEngine/Include -IGeneralsMD/Code/Libraries/Include \
+            -IGeneralsMD/Code/Libraries/Source/WWVegas -IGeneralsMD/Code/Libraries/Source/WWVegas/WW3D2 \
+            -IGeneralsMD/Code/Libraries/Source/WWVegas/WWLib -IGeneralsMD/Code/Libraries/Source/WWVegas/WWMath \
+            -IGeneralsMD/Code/Libraries/Source/WWVegas/WWDebug -IGeneralsMD/Code/Libraries/Source/WWVegas/WWSaveLoad \
+            GeneralsMD/Code/Tests/test_ios_particle_depth.cpp -o "$RUNNER_TEMP/test-ios-particle-depth"
+          "$RUNNER_TEMP/test-ios-particle-depth"
           GeneralsMD/Code/Tools/fingerprint-manifest.sh --check
       - name: Restore compiled objects
         continue-on-error: true
