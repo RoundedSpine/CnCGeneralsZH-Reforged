@@ -23566,7 +23566,7 @@ OPTIONTIP:CastShadows
 END
 
 OPTIONTIP:ShadowQuality
-"Gölge kenarlarının netliği. Düşük yumuşak ve kaba çizer; Işın İzlemeli her yakınlıkta keskin tutar."
+"Güneş gölgelerinin keskinliğini ayarlar: Düşük, Orta ve Yüksek 1024, 2048 ve 4096 piksel kullanır; Işın İzlemeli yalnızca Direct3D 11'de piksel başına bir ışın ekler. Reforged çalışırken Kabul Et ile uygulanır ve harita bir sonraki karede yeniden kurulur; Klasik Grafikler EA'nın şablon gölgelerini kullanır, bu ayarı kullanmak için Klasik'i kapatıp yeniden başlatın."
 END
 
 OPTIONTIP:FlatShadows

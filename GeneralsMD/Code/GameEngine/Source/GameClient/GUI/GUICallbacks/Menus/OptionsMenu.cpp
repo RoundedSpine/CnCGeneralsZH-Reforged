@@ -337,6 +337,78 @@ static Bool rayTracedShadowsHidden( const OptionDef& def )
 	return !traced && strcmp( def.iniKey, "ShadowQuality" ) == 0;
 }
 
+// A row the renderer cannot draw is still a saved preference, but it must not be treated as a
+// choice this run can honour. These are the same queries OptionsMenuInit uses to grey the boxes;
+// keeping them in one place lets read-back and the Look layer agree with what is on the screen.
+static Bool rendererSupportsOption( const OptionDef& def )
+{
+	if( isModernWaterOption( def ) )
+		return modernWaterSettingsSupported();
+	if( strcmp( def.iniKey, "WaterStyle" ) == 0 )
+		return ModernWater::Supported();
+	if( strcmp( def.iniKey, "CloudStyle" ) == 0 )
+		return HazardCloud::Supported();
+
+#if !defined(_WIN32)
+	if( strcmp( def.iniKey, "MSAA" ) == 0 || strcmp( def.iniKey, "TerrainRelief" ) == 0 )
+		return FALSE;
+	if( strcmp( def.iniKey, "SunShafts" ) == 0 )
+		return FALSE;
+	if( strcmp( def.iniKey, "AmbientOcclusion" ) == 0 )
+		return RenderPost::WorldAOAvailable();
+	if( strcmp( def.iniKey, "TeamGlow" ) == 0 )
+		return RenderTeamGlow::Available();
+	if( strcmp( def.iniKey, "WaterFoam" ) == 0 )
+		return RenderWaterFoam::Available();
+	if( strcmp( def.iniKey, "GroundMarks" ) == 0 || strcmp( def.iniKey, "WaterSplashes" ) == 0
+		|| strcmp( def.iniKey, "StructureCollapse" ) == 0 )
+		return RenderEffects::WorldEffectsAvailable();
+	if( strcmp( def.iniKey, "Firelight" ) == 0 )
+		return TheDisplay && TheDisplay->supportsPerPixelLighting();
+	if( strcmp( def.iniKey, "HemiAmbient" ) == 0 )
+		return TheDisplay && TheDisplay->supportsHemisphericAmbient();
+	if( strcmp( def.iniKey, "InternalHdr" ) == 0 )
+		return FALSE;
+#if defined(__linux__) || defined(ZH_PLATFORM_IOS)
+	if( strcmp( def.iniKey, "Atmosphere" ) == 0 || strcmp( def.iniKey, "Weather" ) == 0
+		|| strcmp( def.iniKey, "MapLight" ) == 0 )
+		return RenderPost::EnvironmentAvailable();
+#endif
+	if( strcmp( def.iniKey, "GroundFoliage" ) == 0 )
+		return TheGlobalData && TheGlobalData->m_direct3D11
+			&& !TheGlobalData->m_classicGraphics && !TheGlobalData->m_headless;
+#endif
+#if defined(__APPLE__)
+	if( strcmp( def.iniKey, "ChromaLighting" ) == 0 )
+		return FALSE;
+#endif
+#if defined(ZH_PLATFORM_IOS)
+	if( strcmp( def.iniKey, "WindowMode" ) == 0 || strcmp( def.iniKey, "FullscreenScaling" ) == 0 )
+		return FALSE;
+#endif
+	return TRUE;
+}
+
+// Where an unsupported value is normalized: back to the GameData.ini default, except for the
+// inert POSIX MSAA level and a Ray Traced value shown as High where nothing can trace it.
+static Int normalizedOptionValue( const OptionDef& def )
+{
+	if( strcmp( def.iniKey, "MSAA" ) == 0 )
+		return def.lo;
+	if( rayTracedShadowsHidden( def ) )
+		return min( clampOptionValue( def, optionDefaultValue( def ) ), (Int)SHADOW_QUALITY_HIGH );
+	return clampOptionValue( def, optionDefaultValue( def ) );
+}
+
+static void normalizeUnsupportedOption( OptionPreferences& out, const OptionDef& def )
+{
+	const Int value = normalizedOptionValue( def );
+	if( def.get() == value )
+		return;
+	def.set( value );
+	out[ AsciiString( def.iniKey ) ] = formatOptionValue( def, value );
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Show one page and hide the rest.  The open tab is drawn green (lookTabDraw); the pane stands
 	* beside every page but Hotkeys, whose lists take its place. */
@@ -1276,6 +1348,14 @@ static void readCatalogWidgets( OptionPreferences &out )
 	for( Int i = 0; i < TheOptionCatalogCount; ++i )
 	{
 		const OptionDef& def = TheOptionCatalog[ i ];
+		// A capability is not a preference. Normalize a saved value the renderer cannot use
+		// before asking any control what it shows, including rows with no control at all.
+		if( !rendererSupportsOption( def ) )
+		{
+			normalizeUnsupportedOption( out, def );
+			continue;
+		}
+
 		GameWindow *widget = findOptionWidget( def );
 		if( widget == NULL )
 		{
@@ -1287,14 +1367,6 @@ static void readCatalogWidgets( OptionPreferences &out )
 			}
 			continue;
 		}
-
-		// A hidden, unfilled combo must not overwrite the player's opt-in.
-		if (strcmp(def.iniKey, "CloudStyle") == 0 && !HazardCloud::Supported())
-			continue;
-		if (strcmp(def.iniKey, "WaterStyle") == 0 && !ModernWater::Supported())
-			continue;
-		if (isModernWaterOption(def) && !modernWaterSettingsSupported())
-			continue;
 
 		Int value;
 		switch( def.kind )
@@ -1311,9 +1383,14 @@ static void readCatalogWidgets( OptionPreferences &out )
 				if( selected < 0 )
 					continue;
 				value = clampOptionValue( def, optionValueForEntry( def, selected ) );
-				// a stored Ray Traced shown as High where nothing traces stays the player's choice
-				if( rayTracedShadowsHidden( def ) && value == SHADOW_QUALITY_HIGH && def.get() > value )
+				// Ray Traced is not offered where nothing traces. Write the High the combo shows
+				// instead of preserving a saved value no renderer here can draw.
+				if( rayTracedShadowsHidden( def ) && def.get() > SHADOW_QUALITY_HIGH )
+				{
+					def.set( SHADOW_QUALITY_HIGH );
+					out[ AsciiString( def.iniKey ) ] = formatOptionValue( def, SHADOW_QUALITY_HIGH );
 					continue;
+				}
 				break;
 			}
 
@@ -2749,7 +2826,7 @@ namespace
 		{ "ParticleBounce", ROW_RESTART },
 		{ "Firelight", ROW_REFORGED | ROW_D3D11 },
 		{ "GroundMarks", ROW_REFORGED | ROW_D3D11 },
-		{ "StructureCollapse", ROW_REFORGED | ROW_D3D11 },
+		{ "StructureCollapse", ROW_REFORGED },
 		{ "Ragdoll", ROW_REFORGED },
 		{ "ExtraAnimations", ROW_NEXT_MAP },
 		{ "Language", ROW_RESTART },
@@ -2778,7 +2855,7 @@ namespace
 
 	// the rows -d3d9 greys (OptionsMenuInit); Heat Haze is not one, EA's half of its box still draws there
 	const char *const TheDirect3D11OnlyRows[] = { "MapLight", "TeamGlow", "WaterFoam", "GroundMarks", "Firelight", "HemiAmbient",
-		"AmbientOcclusion", "InternalHdr", "Weather", "WaterSplashes", "Atmosphere", "StructureCollapse", "GroundFoliage", "SunShafts", "TerrainRelief" };
+		"AmbientOcclusion", "InternalHdr", "Weather", "WaterSplashes", "Atmosphere", "GroundFoliage", "SunShafts", "TerrainRelief" };
 
 	// the merged lists' views and the models behind them, and the models the slider still drives
 	const char *const TheMergedModels[] = { "ComboBoxTextureFilter", "SliderAnisotropy", "CheckHeatEffects",
@@ -3245,8 +3322,14 @@ static const char *lookReasonOf( const LookItem &item )
 {
 	if( item.kind != LOOK_ROW || item.control == NULL )
 		return NULL;
-	if( !TheGlobalData->m_direct3D11 && lookDirect3D11Only( item.stem ) )
-		return "GUI:OptionsReasonD3D11";
+	if( lookDirect3D11Only( item.stem ) )
+	{
+		// A native SDL provider can draw a row the old Direct3D 11 tag still lists. Ask the same
+		// capability read-back uses, so lookRefreshRows cannot grey a box this device enabled.
+		const OptionDef *def = findOptionDef( item.stem.str() );
+		if( def ? !rendererSupportsOption( *def ) : !TheGlobalData->m_direct3D11 )
+			return "GUI:OptionsReasonD3D11";
+	}
 	if( ( item.flags & ROW_REFORGED ) && lookClassicPicked() )
 		return "GUI:OptionsReasonReforged";
 	for( Int n = 0; n < ARRAY_SIZE( TheLookRowNeeds ); ++n )
