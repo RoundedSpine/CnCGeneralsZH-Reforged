@@ -172,7 +172,7 @@ void PosixDevice9::Begin_Post(const RenderPost::Settings &settings)
             chainAO ? "enabled" : "no_ao_in_chain";
         char line[256];
         std::snprintf(line, sizeof(line), "[IOS_AO_STATE] phase=begin requested=%d classic=%d capable=%d"
-            " world_enabled=%d world_reason=%s chain_ao=%d chain_reason=%d routed=%d chain_count=%u"
+            " world_enabled=%d world_reason=%s chain_ao=%d chain_reason=%s routed=%d chain_count=%u"
             " effects_mask=%u", int(settings.WorldAO), int(settings.Classic), int(capable),
             int(worldEnabled), worldReason, int(chainAO), chainReason, int(s.Routed),
             s.Settings.Count, effectsMask);

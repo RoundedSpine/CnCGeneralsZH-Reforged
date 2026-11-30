@@ -92,7 +92,11 @@ bool PosixDevice9::Begin_Sun_Shadow(unsigned size)
         return false;
     }
     SunCaptureFailure.clear();
-    if (!SunSceneDepth) SunReceiversAtSceneStart = SunSolidReceivers + SunGroundReceivers;
+    if (!SunSceneDepth) {
+        SunReceiversAtSceneStart = SunSolidReceivers + SunGroundReceivers;
+        SunSolidReceiversAtSceneStart = SunSolidReceivers;
+        SunGroundReceiversAtSceneStart = SunGroundReceivers;
+    }
     Sun = std::make_shared<SunCapture>(*this);
     Sun->Target = target;
     Sun->FirstDraw = DrawsRecorded;
@@ -324,6 +328,8 @@ bool PosixDevice9::Enter_Sun_Scene(bool eligible)
     if (owns) {
         Clear_Sun_Shadow();
         SunReceiversAtSceneStart = SunSolidReceivers + SunGroundReceivers;
+        SunSolidReceiversAtSceneStart = SunSolidReceivers;
+        SunGroundReceiversAtSceneStart = SunGroundReceivers;
         ++SunSceneGeneration;
     } else ++SunSceneExclusions;
     return owns;
@@ -332,9 +338,30 @@ bool PosixDevice9::Enter_Sun_Scene(bool eligible)
 void PosixDevice9::Leave_Sun_Scene(bool eligible)
 {
     if (!SunSceneDepth) return;
+    const bool owned = eligible && SunSceneDepth == 1;
+    const bool hadReady = SunReady;
     if (!eligible && SunSceneExclusions) --SunSceneExclusions;
     --SunSceneDepth;
     if (eligible) Clear_Sun_Shadow(); // recorded draws already own their constants/bindings
+#if defined(ZH_PLATFORM_IOS)
+    // Receiver counters are cumulative; reporting them at setup always printed zeros.
+    // Report the first per-scene counts after the scene has actually drawn instead.
+    if (owned && hadReady && Sun) {
+        const unsigned long long solid = (unsigned long long)(SunSolidReceivers - SunSolidReceiversAtSceneStart);
+        const unsigned long long ground = (unsigned long long)(SunGroundReceivers - SunGroundReceiversAtSceneStart);
+        char key[160];
+        std::snprintf(key,sizeof(key),"%u/%llu/%llu/%llu/%llu/%llu",Sun->Target.Width,solid,ground,
+            (unsigned long long)SunCameraReceivers,(unsigned long long)SunAlphaReceivers,
+            (unsigned long long)SunCloakCasters);
+        static char lastKey[sizeof(key)];
+        if (std::strcmp(lastKey,key) != 0) {
+            std::memcpy(lastKey,key,sizeof(key));
+            fprintf(stderr,"[SDL_SHADOW] receivers_mapped size=%u solid=%llu ground=%llu camera=%llu alpha=%llu cloak=%llu\n",
+                Sun->Target.Width,solid,ground,(unsigned long long)SunCameraReceivers,
+                (unsigned long long)SunAlphaReceivers,(unsigned long long)SunCloakCasters);
+        }
+    }
+#endif
 }
 
 bool PosixDevice9::Sun_Owns_Scene_Shadows()
