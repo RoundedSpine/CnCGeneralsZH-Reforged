@@ -275,6 +275,17 @@ bool SdlPostOcclusion::Was_Occluded(SdlGpuFrame &frame, const SdlTarget &scene) 
 {
     return State->Occluded && State->Owner == &frame && same_scene(State->Applied, identity(frame, scene, State->ExpectedViewKey));
 }
+bool SdlPostOcclusion::Supported(SDL_GPUDevice *device)
+{
+    if (!device) return false;
+    const auto usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    // R32 is the independent scene-depth resolve, RG32 the half-resolution AO targets and RGBA8
+    // the opaque white shroud. No program or texture is created here: greying an option must not
+    // allocate renderer resources or change the saved preference.
+    return SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_TEXTURETYPE_2D, usage)
+        && SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_R32G32_FLOAT, SDL_GPU_TEXTURETYPE_2D, usage)
+        && SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D, usage);
+}
 bool SdlPostOcclusion::Apply_World(SdlGpuFrame &frame, const SdlTarget &scene, const SdlPostSceneInputs &inputs)
 {
     Impl &s = *State;

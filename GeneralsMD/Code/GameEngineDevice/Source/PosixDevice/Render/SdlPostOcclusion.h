@@ -43,6 +43,8 @@ public:
     bool Filter_Final(SdlGpuFrame &frame, const SdlTarget &scene, const SdlTarget &source,
         const SdlTarget &destination, const SdlPostSceneInputs &inputs);
     bool Was_Occluded(SdlGpuFrame &frame, const SdlTarget &scene) const;
+    // Stable format capability for the option menu; allocates no shaders or targets.
+    static bool Supported(SDL_GPUDevice *device);
     void Abandon();
     bool Release(SdlGpuFrame &frame);
     const std::string &Error() const;

@@ -680,7 +680,8 @@ GlobalData::GlobalData()
 #if defined(ZH_PLATFORM_IOS)
 	m_direct3D11PostChain = "bloom,ao";
 #else
-	// The desktop Direct3D 11 frame gets every effect unless -dx11post names its own chain.
+	// The desktop Direct3D 11 frame gets every effect unless -dx11post names its own chain;
+	// "-dx11post off" is the faithful 2003 picture that dx11-check.ps1 compares against.
 	m_direct3D11PostChain = "bloom,ao,fxaa,sharpen";
 #endif
 	m_xResolution = 800;

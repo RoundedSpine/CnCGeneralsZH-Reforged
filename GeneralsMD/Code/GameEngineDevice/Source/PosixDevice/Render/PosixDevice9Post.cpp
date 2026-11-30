@@ -4,6 +4,7 @@
 #include "PosixDevice9.h"
 #include "SdlGpuFrame.h"
 #include "SdlPostProcess.h"
+#include "SdlPostOcclusion.h"
 #include "SdlPostDistortion.h"
 #include "SdlSceneCapture.h"
 #include "SdlSceneContext.h"
@@ -672,8 +673,13 @@ bool Ready(IDirect3DDevice9 *device) { return device && static_cast<PosixDevice9
 }
 
 bool PosixDevice9::Post_Environment_Available() const { return Gpu && Gpu->Supports_Scene_Depth(); }
+bool PosixDevice9::Post_World_AO_Available() const
+{
+	return Gpu && Gpu->Supports_Scene_Depth() && SdlPostOcclusion::Supported(Gpu->Device());
+}
 namespace RenderPost {
 bool EnvironmentAvailable(IDirect3DDevice9 *d) { return d && static_cast<PosixDevice9 *>(d)->Post_Environment_Available(); }
+bool WorldAOAvailable(IDirect3DDevice9 *d) { return d && static_cast<PosixDevice9 *>(d)->Post_World_AO_Available(); }
 void SetEnvironment(IDirect3DDevice9 *d,const Environment &e) { if(d) static_cast<PosixDevice9 *>(d)->Set_Post_Environment(e); }
 void Sky(IDirect3DDevice9 *d) { if(d) static_cast<PosixDevice9 *>(d)->Post_Sky(); }
 }

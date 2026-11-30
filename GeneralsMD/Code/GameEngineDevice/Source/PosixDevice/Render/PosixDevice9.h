@@ -290,6 +290,7 @@ public:
 	void Refuse_Next_Foam_For_Test(unsigned flags) { FoamRefusalForTest = flags; }
 	void Set_Post_Environment(const RenderPost::Environment &);
 	bool Post_Environment_Available() const;
+	bool Post_World_AO_Available() const;
 	void Post_Sky(bool drawSky = true);
 	void Set_Post_Heat(const float *, unsigned);
 	void Set_Post_Warps(const RenderPost::Warp *, unsigned);

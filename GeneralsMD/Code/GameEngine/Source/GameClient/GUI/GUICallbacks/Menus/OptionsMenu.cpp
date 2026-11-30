@@ -98,6 +98,7 @@
 #include "GameClient/MessageBox.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -5513,6 +5514,17 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		findOptionWidget( *findOptionDef( worldEffects[ i ] ) )->winEnable( RenderEffects::WorldEffectsAvailable() );
 	findOptionWidget(*findOptionDef("Firelight"))->winEnable(TheDisplay && TheDisplay->supportsPerPixelLighting());
 	findOptionWidget(*findOptionDef("HemiAmbient"))->winEnable(TheDisplay && TheDisplay->supportsHemisphericAmbient());
+	// The native AO pass needs sampleable scene depth and RG32 half-resolution targets. Greying the
+	// control here leaves the saved preference alone; lookBuildLocked() below freezes the row.
+	findOptionWidget(*findOptionDef("AmbientOcclusion"))->winEnable(RenderPost::WorldAOAvailable());
+	std::fprintf(stderr, "[GRAPHICS_CAPS] ao=%d firelight=%d hemi=%d heat=%d teamglow=%d waterfoam=%d worldeffects=%d\n",
+		RenderPost::WorldAOAvailable() ? 1 : 0,
+		TheDisplay && TheDisplay->supportsPerPixelLighting() ? 1 : 0,
+		TheDisplay && TheDisplay->supportsHemisphericAmbient() ? 1 : 0,
+		RenderPost::DistortionAvailable() ? 1 : 0,
+		RenderTeamGlow::Available() ? 1 : 0,
+		RenderWaterFoam::Available() ? 1 : 0,
+		RenderEffects::WorldEffectsAvailable() ? 1 : 0);
 #endif
 #if defined(__linux__)
 	// The game side of the haze, the atmosphere and the weather is built for Linux only so far.

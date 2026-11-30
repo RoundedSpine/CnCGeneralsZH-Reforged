@@ -145,7 +145,9 @@ alpha. Reflection/custom views are excluded; unsupported formats or failed shade
 setup disable AO with a diagnostic. The pass respects the AO option and Classic
 graphics. The AO control queries device capability; unavailable effects keep their
 saved preferences. `[GRAPHICS_CAPS]` reports AO, Firelight, heat and other native
-capabilities when opening Options; MSAA remains unavailable.
+capabilities when opening Options; MSAA remains unavailable. The default post chain
+is `bloom,ao`: full-resolution FXAA and sharpening are omitted on iOS because of their
+sampling cost, while an explicit `-dx11post` chain can opt back into either filter.
 `[IOS_GRAPHICS]` logs the requested settings; `[SDL_AO] ready` identifies
 successful resource setup. The shroud texture attenuates AO with the same cubic visibility factor as the
 Windows pass; missing GPU shroud data skips AO instead of ignoring the fog.
