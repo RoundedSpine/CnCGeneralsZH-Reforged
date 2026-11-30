@@ -1,267 +1,63 @@
-  319 |                         { "Name",                                                                       INI::parseAsciiString,                  NULL, offsetof( RayEffectFXNugget, m_templateName ) },
-      |                                                                                                                                                       ^                            ~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:320:55: warning: offset of on non-standard-layout type 'RayEffectFXNugget' [-Winvalid-offsetof]
-  320 |                         { "PrimaryOffset",                              INI::parseCoord3D,                                      NULL, offsetof( RayEffectFXNugget, m_primaryOffset ) },
-      |                                                                                                                                       ^                            ~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:321:56: warning: offset of on non-standard-layout type 'RayEffectFXNugget' [-Winvalid-offsetof]
-  321 |                         { "SecondaryOffset",                    INI::parseCoord3D,                                      NULL, offsetof( RayEffectFXNugget, m_secondaryOffset ) },
-      |                                                                                                                               ^                            ~~~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:381:53: warning: offset of on non-standard-layout type 'LightPulseFXNugget' [-Winvalid-offsetof]
-  381 |                         { "Color",                                              INI::parseRGBColor,                                                             NULL, offsetof( LightPulseFXNugget, m_color ) },
-      |                                                                                                                                                                       ^                             ~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:382:52: warning: offset of on non-standard-layout type 'LightPulseFXNugget' [-Winvalid-offsetof]
-  382 |                         { "Radius",                                             INI::parseReal,                                                                         NULL, offsetof( LightPulseFXNugget, m_radius ) },
-      |                                                                                                                                                                               ^                             ~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:383:69: warning: offset of on non-standard-layout type 'LightPulseFXNugget' [-Winvalid-offsetof]
-  383 |                         { "RadiusAsPercentOfObjectSize",                INI::parsePercentToReal,        NULL, offsetof( LightPulseFXNugget, m_boundingCirclePct ) },
-      |                                                                                                               ^                             ~~~~~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:384:24: warning: offset of on non-standard-layout type 'LightPulseFXNugget' [-Winvalid-offsetof]
-  384 |                         { "IncreaseTime",                       SPEED_FIELD( LightPulseFXNugget, m_increaseFrames ) },
-      |                                                                 ^                                ~~~~~~~~~~~~~~~~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameCommon.h:557:78: note: expanded from macro 'SPEED_FIELD'
-  557 |         std::remove_reference< decltype( ((cls *)0)->member ) >::type::parse, NULL, offsetof( cls, member )
-      |                                                                                     ^              ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:385:24: warning: offset of on non-standard-layout type 'LightPulseFXNugget' [-Winvalid-offsetof]
-  385 |                         { "DecreaseTime",                       SPEED_FIELD( LightPulseFXNugget, m_decreaseFrames ) },
-      |                                                                 ^                                ~~~~~~~~~~~~~~~~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameCommon.h:557:78: note: expanded from macro 'SPEED_FIELD'
-  557 |         std::remove_reference< decltype( ((cls *)0)->member ) >::type::parse, NULL, offsetof( cls, member )
-      |                                                                                     ^              ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:441:46: warning: offset of on non-standard-layout type 'ViewShakeFXNugget' [-Winvalid-offsetof]
-  441 |                         { "Type",                               parseShakeType,                                                         NULL, offsetof( ViewShakeFXNugget, m_shake ) },
-      |                                                                                                                                               ^                            ~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:502:50: warning: offset of on non-standard-layout type 'ScreenDistortionFXNugget' [-Winvalid-offsetof]
-  502 |                         { "Radius",                                     INI::parseReal,                                                                 NULL, offsetof( ScreenDistortionFXNugget, m_info.m_radius ) },
-      |                                                                                                                                                               ^                                   ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:503:21: warning: offset of on non-standard-layout type 'ScreenDistortionFXNugget' [-Winvalid-offsetof]
-  503 |                         { "PullTime",                           SPEED_FIELD( ScreenDistortionFXNugget, m_info.m_pullFrames ) },
-      |                                                                 ^                                      ~~~~~~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameCommon.h:557:78: note: expanded from macro 'SPEED_FIELD'
-  557 |         std::remove_reference< decltype( ((cls *)0)->member ) >::type::parse, NULL, offsetof( cls, member )
-      |                                                                                     ^              ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:504:21: warning: offset of on non-standard-layout type 'ScreenDistortionFXNugget' [-Winvalid-offsetof]
-  504 |                         { "WaveTime",                           SPEED_FIELD( ScreenDistortionFXNugget, m_info.m_waveFrames ) },
-      |                                                                 ^                                      ~~~~~~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameCommon.h:557:78: note: expanded from macro 'SPEED_FIELD'
-  557 |         std::remove_reference< decltype( ((cls *)0)->member ) >::type::parse, NULL, offsetof( cls, member )
-      |                                                                                     ^              ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:505:57: warning: offset of on non-standard-layout type 'ScreenDistortionFXNugget' [-Winvalid-offsetof]
-  505 |                         { "PullStrength",               INI::parsePercentToReal,                                NULL, offsetof( ScreenDistortionFXNugget, m_info.m_pullStrength ) },
-      |                                                                                                                       ^                                   ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:506:57: warning: offset of on non-standard-layout type 'ScreenDistortionFXNugget' [-Winvalid-offsetof]
-  506 |                         { "WaveStrength",               INI::parsePercentToReal,                                NULL, offsetof( ScreenDistortionFXNugget, m_info.m_waveStrength ) },
-      |                                                                                                                       ^                                   ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:507:55: warning: offset of on non-standard-layout type 'ScreenDistortionFXNugget' [-Winvalid-offsetof]
-  507 |                         { "WaveWidth",                  INI::parsePercentToReal,                                NULL, offsetof( ScreenDistortionFXNugget, m_info.m_waveWidth ) },
-      |                                                                                                                       ^                                   ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:540:14: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
-  540 |                                 scorch = GameClientRandomValue( SCORCH_1, SCORCH_4 );
-      |                                          ^
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameClient/ClientRandomValue.h:42:75: note: expanded from macro 'GameClientRandomValue'
-   42 | #define GameClientRandomValue( lo, hi ) GetGameClientRandomValue( lo, hi, __FILE__, __LINE__ )
-      |                                                                           ^
-<scratch space>:106:1: note: expanded from here
-  106 | "/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp"
-      | ^
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:571:42: warning: offset of on non-standard-layout type 'TerrainScorchFXNugget' [-Winvalid-offsetof]
-  571 |                         { "Type",                               parseScorchType,                        NULL, offsetof( TerrainScorchFXNugget, m_scorch ) },
-      |                                                                                                               ^                                ~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:572:43: warning: offset of on non-standard-layout type 'TerrainScorchFXNugget' [-Winvalid-offsetof]
-  572 |                         { "Radius",                     INI::parseReal,                         NULL, offsetof( TerrainScorchFXNugget, m_radius ) },
-      |                                                                                                       ^                                ~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:680:53: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  680 |                         { "Name",                                                                       INI::parseAsciiString,                  NULL, offsetof( ParticleSystemFXNugget, m_name ) },
-      |                                                                                                                                                       ^                                 ~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:681:49: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  681 |                         { "Count",                                                              INI::parseInt,                                                  NULL, offsetof( ParticleSystemFXNugget, m_count ) },
-      |                                                                                                                                                                       ^                                 ~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:682:52: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  682 |                         { "Offset",                                                             INI::parseCoord3D,                                      NULL, offsetof( ParticleSystemFXNugget, m_offset ) },
-      |                                                                                                                                                               ^                                 ~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:683:66: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  683 |                         { "Radius",                                                             INI::parseGameClientRandomVariable,             NULL, offsetof( ParticleSystemFXNugget, m_radius ) },
-      |                                                                                                                                                       ^                                 ~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:684:66: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  684 |                         { "Height",                                                             INI::parseGameClientRandomVariable,             NULL, offsetof( ParticleSystemFXNugget, m_height ) },
-      |                                                                                                                                                       ^                                 ~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:685:69: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  685 |                         { "InitialDelay",                                       INI::parseGameClientRandomVariable,             NULL, offsetof( ParticleSystemFXNugget, m_delay ) },
-      |                                                                                                                                       ^                                 ~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:686:53: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  686 |                         { "RotateX",                                                    INI::parseAngleReal,                            NULL, offsetof( ParticleSystemFXNugget, m_rotateX ) },
-      |                                                                                                                                               ^                                 ~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:687:53: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  687 |                         { "RotateY",                                                    INI::parseAngleReal,                            NULL, offsetof( ParticleSystemFXNugget, m_rotateY ) },
-      |                                                                                                                                               ^                                 ~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:688:53: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  688 |                         { "RotateZ",                                                    INI::parseAngleReal,                            NULL, offsetof( ParticleSystemFXNugget, m_rotateZ ) },
-      |                                                                                                                                               ^                                 ~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:689:55: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  689 |                         { "OrientToObject",                             INI::parseBool,                                                 NULL, offsetof( ParticleSystemFXNugget, m_orientToObject ) },
-      |                                                                                                                                               ^                                 ~~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:690:55: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  690 |                         { "Ricochet",                                 INI::parseBool,                                                   NULL, offsetof( ParticleSystemFXNugget, m_ricochet ) },
-      |                                                                                                                                               ^                                 ~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:691:55: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  691 |                         { "AttachToObject",                             INI::parseBool,                                                 NULL, offsetof( ParticleSystemFXNugget, m_attachToObject ) },
-      |                                                                                                                                               ^                                 ~~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:692:58: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  692 |                         { "CreateAtGroundHeight",       INI::parseBool,                                                 NULL, offsetof( ParticleSystemFXNugget, m_createAtGroundHeight ) },
-      |                                                                                                                               ^                                 ~~~~~~~~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:693:56: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  693 |                         { "UseCallersRadius",                   INI::parseBool,                                                 NULL, offsetof( ParticleSystemFXNugget, m_useCallersRadius ) },
-      |                                                                                                                                       ^                                 ~~~~~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:694:52: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  694 |                         { "AtTarget",                                                   INI::parseBool,                                                 NULL, offsetof( ParticleSystemFXNugget, m_atTarget ) },
-      |                                                                                                                                                               ^                                 ~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:695:54: warning: offset of on non-standard-layout type 'ParticleSystemFXNugget' [-Winvalid-offsetof]
-  695 |                         { "FootprintBox",                                       INI::parseReal,                                                 NULL, offsetof( ParticleSystemFXNugget, m_footprintBox ) },
-      |                                                                                                                                                       ^                                 ~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:725:19: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
-  725 |                                         Real angle = GameClientRandomValueReal( 0.0f, 2.0f * PI );
-      |                                                      ^
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameClient/ClientRandomValue.h:43:83: note: expanded from macro 'GameClientRandomValueReal'
-   43 | #define GameClientRandomValueReal( lo, hi ) GetGameClientRandomValueReal( lo, hi, __FILE__, __LINE__ )
-      |                                                                                   ^
-<scratch space>:128:1: note: expanded from here
-  128 | "/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp"
-      | ^
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:861:52: warning: offset of on non-standard-layout type 'FXListAtBonePosFXNugget' [-Winvalid-offsetof]
-  861 |                         { "FX",                                                                 INI::parseFXList,                           NULL, offsetof( FXListAtBonePosFXNugget, m_fx ) },
-      |                                                                                                                                                   ^                                  ~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:862:54: warning: offset of on non-standard-layout type 'FXListAtBonePosFXNugget' [-Winvalid-offsetof]
-  862 |                         { "BoneName",                                                   INI::parseAsciiString,          NULL, offsetof( FXListAtBonePosFXNugget, m_boneName ) },
-      |                                                                                                                               ^                                  ~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/FXList.cpp:863:54: warning: offset of on non-standard-layout type 'FXListAtBonePosFXNugget' [-Winvalid-offsetof]
-  863 |                         { "OrientToBone",                                       INI::parseBool,                                   NULL, offsetof( FXListAtBonePosFXNugget, m_orientToBone ) },
-      |                                                                                                                                         ^                                  ~~~~~~~~~~~~~~
-/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
-   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
-      |                        ^                     ~
-52 warnings generated.
-[942/1669] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ChallengeGenerals.cpp.o
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/ChallengeGenerals.cpp:30:
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1869:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1869 |                 "sagenspec.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1870:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1870 |                 "snuserinterface256_003.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1871:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1871 |                 "snuserinterface256_002.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1872:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1872 |                 "unitbackgroundc.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1873:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1873 |                 "snuserinterface256_004.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1874:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1874 |                 "sngenredarm.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1875:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1875 |                 "snuserinterface256_001.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1876:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1876 |                 "sngenspewea.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1877:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1877 |                 "sngensecpol.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1878:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1878 |                 "ciburn.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1879:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1879 |                 "ptmaple02.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1880:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1880 |                 "scuserinterface256_005.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1881:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1881 |                 "scuserinterface256_002.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1882:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1882 |                 "sauserinterface256_006.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1883:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1883 |                 "pmcrates.tga",
+      |                 ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameClient.cpp:1884:3: warning: ISO C++11 does not allow conversion from string literal to 'char *' [-Wwritable-strings]
+ 1884 |                 ""
+      |                 ^
+44 warnings generated.
+[1042/1669] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GameConsole.cpp.o
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:25:
 In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled/PreRTS.h:139:
 In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/STLTypedefs.h:62:
 /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameMemory.h:770:7: warning: 'this' pointer cannot be null in well-defined C++ code; pointer may be assumed to always convert to true [-Wundefined-bool-conversion]
   770 |                 if (this)
       |                 ~~  ^~~~
-1 warning generated.
-[943/1669] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp.o
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp:32:
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled/PreRTS.h:139:
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/STLTypedefs.h:62:
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameMemory.h:770:7: warning: 'this' pointer cannot be null in well-defined C++ code; pointer may be assumed to always convert to true [-Wundefined-bool-conversion]
-  770 |                 if (this)
-      |                 ~~  ^~~~
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp:35:
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/ThingTemplate.h:52:
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameLogic/WeaponSet.h:40:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:34:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/Player.h:62:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameLogic/AI.h:41:
 /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameLogic/Damage.h:123:10: warning: 35 enumeration values not handled in switch: 'DAMAGE_EXPLOSION', 'DAMAGE_CRUSH', 'DAMAGE_ARMOR_PIERCING'... [-Wswitch]
   123 |         switch( type )
       |                 ^~~~
@@ -291,10 +87,214 @@ In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Re
   148 |                 case DAMAGE_KILL_GARRISONED:
   149 |                         return FALSE;
   150 |         }
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp:35:
-In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/ThingTemplate.h:52:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:34:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/Player.h:69:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/Team.h:38:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameLogic/Object.h:50:
 /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/GameLogic/WeaponSet.h:246:160: warning: implicit conversion of NULL constant to 'UnsignedInt' (aka 'unsigned int') [-Wnull-conversion]
   246 |         inline UnsignedInt getNthCommandSourceMask( WeaponSlotType n ) const { return m_curWeaponTemplateSet ? m_curWeaponTemplateSet->getNthCommandSourceMask( n ) : NULL; }
       |                                                                                ~~~~~~                                                                                 ^~~~
       |                                                                                                                                                                       0
-4 warnings generated.
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:1039:4: warning: 'sprintf' is deprecated: This function is provided for compatibility reasons only.  Due to security concerns inherent in the design of sprintf(3), it is highly recommended that you use snprintf(3) instead. [-Wdeprecated-declarations]
+ 1039 |                         sprintf( text, "%s max", r.cheat );
+      |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk/usr/include/_stdio.h:278:1: note: 'sprintf' has been explicitly marked deprecated here
+  278 | __deprecated_msg("This function is provided for compatibility reasons only.  Due to security concerns inherent in the design of sprintf(3), it is highly recommended that you use snprintf(3) instead.")
+      | ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk/usr/include/sys/cdefs.h:218:48: note: expanded from macro '__deprecated_msg'
+  218 |         #define __deprecated_msg(_msg) __attribute__((__deprecated__(_msg)))
+      |                                                       ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:1041:4: warning: 'sprintf' is deprecated: This function is provided for compatibility reasons only.  Due to security concerns inherent in the design of sprintf(3), it is highly recommended that you use snprintf(3) instead. [-Wdeprecated-declarations]
+ 1041 |                         sprintf( text, "%s %d", r.cheat, amount );
+      |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk/usr/include/_stdio.h:278:1: note: 'sprintf' has been explicitly marked deprecated here
+  278 | __deprecated_msg("This function is provided for compatibility reasons only.  Due to security concerns inherent in the design of sprintf(3), it is highly recommended that you use snprintf(3) instead.")
+      | ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk/usr/include/sys/cdefs.h:218:48: note: expanded from macro '__deprecated_msg'
+  218 |         #define __deprecated_msg(_msg) __attribute__((__deprecated__(_msg)))
+      |                                                       ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:1049:3: warning: 'sprintf' is deprecated: This function is provided for compatibility reasons only.  Due to security concerns inherent in the design of sprintf(3), it is highly recommended that you use snprintf(3) instead. [-Wdeprecated-declarations]
+ 1049 |                 sprintf( digits, "%d", amount );
+      |                 ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk/usr/include/_stdio.h:278:1: note: 'sprintf' has been explicitly marked deprecated here
+  278 | __deprecated_msg("This function is provided for compatibility reasons only.  Due to security concerns inherent in the design of sprintf(3), it is highly recommended that you use snprintf(3) instead.")
+      | ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk/usr/include/sys/cdefs.h:218:48: note: expanded from macro '__deprecated_msg'
+  218 |         #define __deprecated_msg(_msg) __attribute__((__deprecated__(_msg)))
+      |                                                       ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:1357:10: warning: 372 enumeration values not handled in switch: 'MSG_INVALID', 'MSG_FRAME_TICK', 'MSG_RAW_MOUSE_BEGIN'... [-Wswitch]
+ 1357 |         switch( msg->getType() )
+      |                 ^~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameConsole.cpp:1357:10: note: add missing switch cases
+ 1357 |         switch( msg->getType() )
+      |                 ^
+8 warnings generated.
+[1043/1669] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GameText.cpp.o
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameText.cpp:48:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled/PreRTS.h:139:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/STLTypedefs.h:62:
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameMemory.h:770:7: warning: 'this' pointer cannot be null in well-defined C++ code; pointer may be assumed to always convert to true [-Wundefined-bool-conversion]
+  770 |                 if (this)
+      |                 ~~  ^~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameText.cpp:380:19: warning: equality comparison with extraneous parentheses [-Wparentheses-equality]
+  380 |         if( (m_textCount == 0) )
+      |              ~~~~~~~~~~~~^~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameText.cpp:380:19: note: remove extraneous parentheses around the comparison to silence this warning
+  380 |         if( (m_textCount == 0) )
+      |             ~            ^   ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GameText.cpp:380:19: note: use '=' to turn this equality comparison into an assignment
+  380 |         if( (m_textCount == 0) )
+      |                          ^~
+      |                          =
+2 warnings generated.
+[1044/1669] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GlobalLanguage.cpp.o
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:55:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled/PreRTS.h:139:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/STLTypedefs.h:62:
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameMemory.h:770:7: warning: 'this' pointer cannot be null in well-defined C++ code; pointer may be assumed to always convert to true [-Wundefined-bool-conversion]
+  770 |                 if (this)
+      |                 ~~  ^~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:75:67: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   75 |         { "UnicodeFontName",                                                                    INI::parseAsciiString,NULL,                                                                     offsetof( GlobalLanguage, m_unicodeFontName ) },
+      |                                                                                                                                                                                                 ^                         ~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:78:33: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   78 |         { "MilitaryCaptionSpeed",                                               SPEED_FIELD( GlobalLanguage, m_militaryCaptionSpeed ) },
+      |                                                                                 ^                            ~~~~~~~~~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameCommon.h:557:78: note: expanded from macro 'SPEED_FIELD'
+  557 |         std::remove_reference< decltype( ((cls *)0)->member ) >::type::parse, NULL, offsetof( cls, member )
+      |                                                                                     ^              ~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:79:55: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   79 |         { "UseHardWordWrap",                                            INI::parseBool,                                 NULL,           offsetof( GlobalLanguage, m_useHardWrap) },
+      |                                                                                                                                         ^                         ~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:80:64: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   80 |         { "ResolutionFontAdjustment",                                           INI::parseReal,                                 NULL,           offsetof( GlobalLanguage, m_resolutionFontSizeAdjustment) },
+      |                                                                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:82:62: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   82 |         { "CopyrightFont",                                      GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_copyrightFont ) },
+      |                                                                                                         ^                         ~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:83:60: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   83 |         { "MessageFont",                                        GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_messageFont) },                                     
+      |                                                                                                         ^                         ~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:84:70: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   84 |         { "MilitaryCaptionTitleFont",           GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_militaryCaptionTitleFont) },
+      |                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:85:60: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   85 |         { "MilitaryCaptionDelayMS",                                     INI::parseInt,                                  NULL,           offsetof( GlobalLanguage, m_militaryCaptionDelayMS ) },
+      |                                                                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:86:66: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   86 |         { "MilitaryCaptionFont",                        GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_militaryCaptionFont) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:87:75: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   87 |         { "SuperweaponCountdownNormalFont",     GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_superweaponCountdownNormalFont) },
+      |                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:88:74: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   88 |         { "SuperweaponCountdownReadyFont",      GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_superweaponCountdownReadyFont) },
+      |                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:89:74: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   89 |         { "NamedTimerCountdownNormalFont",      GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_namedTimerCountdownNormalFont) },
+      |                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:90:73: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   90 |         { "NamedTimerCountdownReadyFont",       GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_namedTimerCountdownReadyFont) },
+      |                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:91:66: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   91 |         { "DrawableCaptionFont",                        GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_drawableCaptionFont) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:92:65: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   92 |         { "DefaultWindowFont",                          GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_defaultWindowFont) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:93:70: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   93 |         { "DefaultDisplayStringFont",           GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_defaultDisplayStringFont) },
+      |                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:94:63: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   94 |         { "TooltipFontName",                            GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_tooltipFontName) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:95:66: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   95 |         { "NativeDebugDisplay",                         GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_nativeDebugDisplay) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:96:65: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   96 |         { "DrawGroupInfoFont",                          GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_drawGroupInfoFont) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:97:64: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   97 |         { "CreditsTitleFont",                           GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_creditsTitleFont) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:98:69: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   98 |         { "CreditsMinorTitleFont",                              GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_creditsPositionFont) },
+      |                                                                                                         ^                         ~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GlobalLanguage.cpp:99:65: warning: offset of on non-standard-layout type 'GlobalLanguage' [-Winvalid-offsetof]
+   99 |         { "CreditsNormalFont",                          GlobalLanguage::parseFontDesc,  NULL,   offsetof( GlobalLanguage, m_creditsNormalFont) },
+      |                                                                                                 ^                         ~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h:16:24: note: expanded from macro 'offsetof'
+   16 | #define offsetof(t, d) __builtin_offsetof(t, d)
+      |                        ^                     ~
+23 warnings generated.
+[1045/1669] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GraphDraw.cpp.o
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameClient/GraphDraw.cpp:48:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled/PreRTS.h:139:
+In file included from /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/STLTypedefs.h:62:
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Common/GameMemory.h:770:7: warning: 'this' pointer cannot be null in well-defined C++ code; pointer may be assumed to always convert to true [-Wundefined-bool-conversion]
+  770 |                 if (this)
+      |                 ~~  ^~~~
+1 warning generated.
