@@ -1,85 +1,3 @@
-[1359/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FileTransfer.cpp.o
-[1360/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FirewallHelper.cpp.o
-[1361/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameData.cpp.o
-[1362/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameDataManager.cpp.o
-[1363/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameMetrics.cpp.o
-[1364/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameResendPolicy.cpp.o
-[1365/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GUIUtil.cpp.o
-[1366/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameDataMatch.cpp.o
-[1367/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameInfo.cpp.o
-[1368/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameMessageParser.cpp.o
-[1369/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Chat.cpp.o
-[1370/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/GSConfig.cpp.o
-[1371/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/LadderDefs.cpp.o
-[1372/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/LobbyUtils.cpp.o
-[1373/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/MainMenuUtils.cpp.o
-[1374/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/PeerDefs.cpp.o
-[1375/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/StagingRoomGameInfo.cpp.o
-[1376/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/BuddyThread.cpp.o
-[1377/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/GameResultsThread.cpp.o
-[1378/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/PeerThread.cpp.o
-[1379/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/PersistentStorageThread.cpp.o
-[1380/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/PingThread.cpp.o
-[1381/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/ThreadUtils.cpp.o
-[1382/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/IPEnumeration.cpp.o
-[1383/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpyOverlay.cpp.o
-[1384/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/KeepAliveSchedule.cpp.o
-[1385/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/LANAPI.cpp.o
-[1386/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/LANAPIhandlers.cpp.o
-[1387/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/LANAPICallbacks.cpp.o
-[1388/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/LANGameInfo.cpp.o
-[1389/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NAT.cpp.o
-[1390/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetCommandList.cpp.o
-[1391/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetCommandMsg.cpp.o
-[1392/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetCommandRef.cpp.o
-[1393/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetCommandWrapperList.cpp.o
-[1394/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetMessageStream.cpp.o
-[1395/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetPacket.cpp.o
-[1396/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/Network.cpp.o
-[1397/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/NetworkUtil.cpp.o
-[1398/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/Online/OnlineBuddy.cpp.o
-[1399/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/Online/OnlinePeer.cpp.o
-[1400/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/StallJudgement.cpp.o
-[1401/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/Online/OnlineStats.cpp.o
-[1402/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/Transport.cpp.o
-[1403/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/User.cpp.o
-[1404/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/WOLBrowser/WebBrowserPosix.cpp.o
-[1405/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/udp.cpp.o
-[1406/1689] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Precompiled/PreRTS.cpp.o
-[1407/1689] Linking CXX static library libmilesaudio.a
-[1408/1689] Linking CXX static library libd3dx9runtime.a
-[1409/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/aabtree.cpp.o
-[1410/1689] Linking C static library libgamespy.a
-[1411/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/aabtreebuilder.cpp.o
-[1412/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/agg_def.cpp.o
-[1413/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/animatedsoundmgr.cpp.o
-[1414/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/animobj.cpp.o
-[1415/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/assetmgr.cpp.o
-[1416/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/assetstatus.cpp.o
-[1417/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/bitmaphandler.cpp.o
-[1418/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/bmp2d.cpp.o
-[1419/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/boxrobj.cpp.o
-[1420/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/bwrender.cpp.o
-[1421/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/camera.cpp.o
-[1422/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/collect.cpp.o
-[1423/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/coltest.cpp.o
-[1424/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/composite.cpp.o
-[1425/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dazzle.cpp.o
-[1426/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ddsfile.cpp.o
-[1427/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/decalmsh.cpp.o
-[1428/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/decalsys.cpp.o
-[1429/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/distlod.cpp.o
-[1430/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8caps.cpp.o
-[1431/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8fvf.cpp.o
-[1432/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8indexbuffer.cpp.o
-[1433/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8polygonrenderer.cpp.o
-[1434/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8renderer.cpp.o
-[1435/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8rendererdebugger.cpp.o
-[1436/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8texman.cpp.o
-[1437/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8vertexbuffer.cpp.o
-[1438/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx8wrapper.cpp.o
-[1439/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dynamesh.cpp.o
-[1440/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ffprobe.cpp.o
 [1441/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ffshadercache.cpp.o
 [1442/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/font3d.cpp.o
 [1443/1689] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/formconv.cpp.o
@@ -298,3 +216,85 @@ ffmpeg-build-posix: FFmpeg 8.1.2 installed into /Users/runner/work/CnCGeneralsZH
 [1647/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DRallyMarkers.cpp.o
 [1648/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DReachOverlay.cpp.o
 [1649/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DRoadBuffer.cpp.o
+[1650/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o
+[1651/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplay.cpp.o
+[1652/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShroud.cpp.o
+[1653/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DSmudge.cpp.o
+[1654/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DParticleSys.cpp.o
+[1655/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DStatusCircle.cpp.o
+[1656/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainBackground.cpp.o
+[1657/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainTracks.cpp.o
+[1658/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainVisual.cpp.o
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainVisual.cpp:106:36: warning: when type is in parentheses, array cannot have dynamic size
+  106 |       Real *workspace = NEW( Real[ sqr(workspaceWidth) ] );
+      |                            ~       ^~~~~~~~~~~~~~~~~~~   ~
+1 warning generated.
+[1659/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTreeBuffer.cpp.o
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DTreeBuffer.cpp:1454:38: warning: 'size' argument to memset is '0'; did you mean to transpose the last two arguments? [-Wmemset-transposed-args]
+ 1454 |         memset(this, sizeof(W3DTreeBuffer), 0);
+      |                                             ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DTreeBuffer.cpp:1454:38: note: parenthesize the third argument to silence
+1 warning generated.
+[1660/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DVideoBuffer.cpp.o
+[1661/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DSnow.cpp.o
+[1662/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3dWaypointBuffer.cpp.o
+[1663/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o
+[1664/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Water/W3DWater.cpp.o
+[1665/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Water/W3DWaterTracks.cpp.o
+[1666/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/WorldHeightMap.cpp.o
+[1667/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/camerashakesystem.cpp.o
+[1668/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameLogic/W3DGameLogic.cpp.o
+[1669/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameLogic/W3DGhostObject.cpp.o
+[1670/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameLogic/W3DTerrainLogic.cpp.o
+[1671/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/VideoDevice/Bink/BinkVideoPlayer.cpp.o
+[1672/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudEmbers.cpp.o
+[1673/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloud.cpp.o
+[1674/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudSharedShader.cpp.o
+[1675/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlay.cpp.o
+[1676/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlayShader.cpp.o
+[1677/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudShared.cpp.o
+[1678/1689] Building CXX object CMakeFiles/test_online.dir/Tests/test_online.cpp.o
+[1679/1689] Building CXX object CMakeFiles/test_online.dir/Tests/test_gameengine_stubs.cpp.o
+[1680/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DView.cpp.o
+[1681/1689] Building CXX object CMakeFiles/test_online.dir/Tests/test_user_data_guard.cpp.o
+[1682/1689] Building CXX object CMakeFiles/test_gameengine.dir/Tests/test_gameengine_stubs.cpp.o
+[1683/1689] Building CXX object CMakeFiles/test_gameengine.dir/Tests/test_user_data_guard.cpp.o
+[1684/1689] Building CXX object CMakeFiles/test_gameengine.dir/Tests/test_gameengine.cpp.o
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Tests/test_gameengine.cpp:19296:30: warning: unknown escape sequence '\R' [-Wunknown-escape-sequence]
+ 19296 |         const wchar_t *line = L"\"D:\Run\generals.exe\" -win -multiInstance -logPrefix b_ -maxframes 600";
+       |                                     ^~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Tests/test_gameengine.cpp:19296:34: warning: unknown escape sequence '\g' [-Wunknown-escape-sequence]
+ 19296 |         const wchar_t *line = L"\"D:\Run\generals.exe\" -win -multiInstance -logPrefix b_ -maxframes 600";
+       |                                         ^~
+2 warnings generated.
+[1685/1689] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlayAdapter.cpp.o
+[1686/1689] Linking CXX static library libw3ddevice.a
+[1687/1689] Linking CXX executable test_gameengine
+ld: warning: ignoring duplicate libraries: 'libgameengine.a'
+[1688/1689] Linking CXX executable test_online
+ld: warning: ignoring duplicate libraries: 'libgameengine.a', 'libmbedtls.a', 'libonlineconnection.a'
+4 tests, 41 checks, 0 failed
+  FFT bands: height RMS 1.5/0.75/0.18; slope RMS 0.025095042/0.067304427/0.086043521; long power >512 38.311%
+  FFT unresolved slope power: independent discrete box error 1.42108547e-14; per-cascade zero-LOD and bounded mip hierarchy checked
+  SKIPPED spirv-val: ZH_SPIRV_VAL is not set (CMake found no spirv-val; install spirv-tools)
+  reference set    46 programs: generated 46, compiled 46, spirv-val SKIPPED, MSL 46 (slots kept 46), Metal 46/46
+  beyond it        23 programs: generated 23, compiled 23, spirv-val SKIPPED, MSL 23 (slots kept 23), Metal 23/23
+  23 vertex x 46 pixel programs: 1034 pairs the game can form, 1034 linked on Metal
+  foam environment constant/linear maximum finite-bin losses 0.0626234/0.0518354
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+32 tests, 687477 checks, 0 failed
+Test project /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/build/ios/host-graphics
+    Start  94: test_hazard_cloud_bake
+1/4 Test  #94: test_hazard_cloud_bake ...........   Passed    0.03 sec
+    Start  95: test_hazard_cloud_shared
+2/4 Test  #95: test_hazard_cloud_shared .........   Passed    0.01 sec
+    Start 106: test_online
+3/4 Test #106: test_online ......................   Passed    0.46 sec
+    Start 109: test_gameengine
