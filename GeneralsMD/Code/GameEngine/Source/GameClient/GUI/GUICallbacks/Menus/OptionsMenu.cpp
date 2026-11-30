@@ -5295,23 +5295,29 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		RenderWaterFoam::Available() ? 1 : 0,
 		RenderEffects::WorldEffectsAvailable() ? 1 : 0);
 #endif
-#if defined(__linux__)
-	// The game side of the haze, the atmosphere and the weather is built for Linux only so far.
+#if defined(__linux__) || defined(ZH_PLATFORM_IOS)
+	// Both SDL GPU hosts have the native haze/atmosphere producer. Gate the three rows on a real
+	// environment capability so an unsupported device keeps its saved value instead of showing a
+	// control that cannot draw anything.
 	findOptionWidget(*findOptionDef("Atmosphere"))->winEnable(RenderPost::EnvironmentAvailable());
 	findOptionWidget(*findOptionDef("Weather"))->winEnable(RenderPost::EnvironmentAvailable());
 	findOptionWidget(*findOptionDef("MapLight"))->winEnable(RenderPost::EnvironmentAvailable());
 #endif
 #if !defined(_WIN32)
-	// Ground Foliage is drawn through Direct3D 11 only (W3DGrassBuffer::available), which no other host has.
-	findOptionWidget(*findOptionDef("GroundFoliage"))->winEnable(FALSE);
+	// The POSIX caps refuse every multisample type and the SDL scene is always single-sampled, so
+	// this box can only change the saved preference. Grey it and say why.
+	findOptionWidget(*findOptionDef("MSAA"))->winEnable(FALSE);
+	findOptionWidget(*findOptionDef("MSAA"))->winSetTooltip(TheGameText->fetch("TOOLTIP:GraphicsUnavailable"));
+	// SDL3 draws grass outside Classic and headless (W3DGrassBuffer::available). Keep that condition
+	// here so the box follows the renderer instead of being greyed for every non-Windows host.
+	findOptionWidget(*findOptionDef("GroundFoliage"))->winEnable(TheGlobalData && TheGlobalData->m_direct3D11
+		&& !TheGlobalData->m_classicGraphics && !TheGlobalData->m_headless);
 	// Ground Relief uploads through Direct3D 11 too; the POSIX runtime refuses the map, and asking
 	// again for every ground draw would only rebuild relief nobody can use.
 	findOptionWidget(*findOptionDef("TerrainRelief"))->winEnable(FALSE);
 #endif
 #if defined(__APPLE__)
-	// W3DSnow draws the weather on Windows and Linux only, and the Razer service ChromaLighting talks to
-	// does not run on Apple hosts: a box here would change nothing.
-	findOptionWidget(*findOptionDef("Weather"))->winEnable(FALSE);
+	// The Razer service ChromaLighting talks to does not run on Apple hosts.
 	findOptionWidget(*findOptionDef("ChromaLighting"))->winEnable(FALSE);
 #endif
 #if defined(ZH_PLATFORM_IOS)

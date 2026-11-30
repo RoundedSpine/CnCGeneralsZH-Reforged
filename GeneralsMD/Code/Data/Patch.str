@@ -2122,6 +2122,10 @@ TOOLTIP:VolumetricSmoke
 "Smoke and dust shade the ground, the units and the smoke behind them by how thick they are. Direct3D 11 only, with a small cost in big fights. Applies when you press Accept."
 END
 
+TOOLTIP:GraphicsUnavailable
+"Unavailable with the current graphics mode. Your saved choice is kept."
+END
+
 GUI:LightingStyle
 "Lighting"
 END

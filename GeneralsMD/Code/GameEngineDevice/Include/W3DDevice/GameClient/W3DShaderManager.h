@@ -118,7 +118,7 @@ public:
 	/// The Warm Light haze for this frame (levels, sun, shroud), once a frame from
 	/// W3DDisplay::draw before the views render, whatever screen filter is running.
 	static void pushProtoHaze(void);
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	static void invalidateNativePostEnvironment(void);
 #endif
 	/// The horizon's colour at this time of day under the map's own light: the Atmosphere's fade,
@@ -278,7 +278,7 @@ protected:
 	static TextureClass *m_fadePatternTexture;	///<shape/pattern of the fade
 };
 
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 #include <cstdint>
 // Producer policy is independent of transient post-scene readiness. These pure
 // helpers also let fixtures exercise the decisions without a running game.
