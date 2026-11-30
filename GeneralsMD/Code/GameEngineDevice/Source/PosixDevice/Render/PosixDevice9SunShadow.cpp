@@ -137,6 +137,15 @@ bool PosixDevice9::End_Sun_Shadow(bool *submission_ok)
     if (restored) Gpu->Set_Target(scene);
     if (submission_ok) *submission_ok = submitted;
     SunReady = submitted && restored && !SunFailed;
+#if defined(ZH_PLATFORM_IOS)
+    // One line per accepted map size: a release IPA has no DEBUG_LOG, so without this
+    // a sun map that silently never starts looks the same as one that works.
+    static unsigned reportedCaptureSize = 0;
+    if (SunReady && Sun->Target.Width != reportedCaptureSize) {
+        reportedCaptureSize = Sun->Target.Width;
+        fprintf(stderr,"[SDL_SHADOW] capture_ready size=%u draws=%u\n",Sun->Target.Width,Sun->Draws);
+    }
+#endif
     return SunReady;
 }
 
@@ -246,9 +255,10 @@ bool PosixDevice9::Set_Sun_Shadow_Parameters(float bias, float strength, float w
     std::memcpy(Sun->Parameters,parameters,sizeof(parameters));
     std::memcpy(Sun->Softness,softness,sizeof(softness));
     Sun->Receiving = true;
-    if (!SunReported) {
+    static unsigned reportedReceiverSize = 0;
+    if (Sun->Target.Width != reportedReceiverSize) {
+        reportedReceiverSize = Sun->Target.Width;
         fprintf(stderr,"[SDL_SHADOW] receivers_ready size=%u strength=%.3f\n",Sun->Target.Width,strength);
-        SunReported = true;
     }
     return true;
 }

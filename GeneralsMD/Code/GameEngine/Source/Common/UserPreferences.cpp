@@ -112,11 +112,28 @@ static void traceIOSOptions(const char *phase, const UserPreferences &prefs, con
 {
 	const size_t length = strlen(filename.str());
 	if (length < 11 || strcasecmp(filename.str() + length - 11, "Options.ini") != 0) return;
-	fprintf(stderr, "[IOS_OPTIONS] phase=%s ok=%d errno=%d path=%s classic=%s lighting=%s volumetric_smoke=%s\n",
+	fprintf(stderr, "[IOS_OPTIONS] phase=%s ok=%d errno=%d path=%s classic=%s lighting=%s volumetric_smoke=%s"
+		" volumes=%s decals=%s prop_shadows=%s infantry_shadows=%s projectile_shadows=%s particle_shadows=%s"
+		" shadow_quality=%s static_lod=%s ambient_occlusion=%s atmosphere=%s weather=%s map_light=%s"
+		" ground_foliage=%s msaa=%s\n",
 		phase, int(ok), error, filename.str(),
 		prefs.getAsciiString("ClassicGraphics", "unset").str(),
 		prefs.getAsciiString("LightingStyle", "unset").str(),
-		prefs.getAsciiString("VolumetricSmokeShadows", "unset").str());
+		prefs.getAsciiString("VolumetricSmokeShadows", "unset").str(),
+		prefs.getAsciiString("UseShadowVolumes", "unset").str(),
+		prefs.getAsciiString("UseShadowDecals", "unset").str(),
+		prefs.getAsciiString("ShadowsForProps", "unset").str(),
+		prefs.getAsciiString("UseShadowVolumesForSkins", "unset").str(),
+		prefs.getAsciiString("ShadowsForProjectiles", "unset").str(),
+		prefs.getAsciiString("ShadowsForParticles", "unset").str(),
+		prefs.getAsciiString("ShadowQuality", "unset").str(),
+		prefs.getAsciiString("StaticGameLOD", "unset").str(),
+		prefs.getAsciiString("AmbientOcclusion", "unset").str(),
+		prefs.getAsciiString("Atmosphere", "unset").str(),
+		prefs.getAsciiString("Weather", "unset").str(),
+		prefs.getAsciiString("MapLight", "unset").str(),
+		prefs.getAsciiString("GroundFoliage", "unset").str(),
+		prefs.getAsciiString("MSAA", "unset").str());
 }
 #endif
 
