@@ -40,6 +40,7 @@ static void drawFramerateBar(void);
 #include "Platform/RenderParticles.h"
 #include "Platform/RenderPost.h"
 #include <stdlib.h>
+#include <cstdio>
 #include <algorithm>
 #include "Lib/Clock.h"
 #if defined(_WIN32)
@@ -1388,6 +1389,27 @@ void W3DDisplay::init( void )
 
 	// the setup this run draws: every option as it stands now the preset is in, and what ClassicGraphics took back
 	logOptionCatalog();
+#if defined(ZH_PLATFORM_IOS)
+	// The debug log above is compiled out of the IPA.  iOS needs one unconditional line that says
+	// what the renderer will actually use, so a shadow or effects complaint can be told apart from
+	// a saved preference that is waiting for a restart or the next map.
+	fprintf(stderr, "[IOS_GRAPHICS] phase=active detail=%s classic=%d lighting=%d volumes=%d decals=%d"
+		" prop_shadows=%d infantry_shadows=%d projectile_shadows=%d particle_shadows=%d"
+		" shadow_map=%d shadow_map_only=%d shadow_quality=%d volumetric_smoke=%d"
+		" ambient_occlusion=%d atmosphere=%d weather=%d map_light=%d ground_foliage=%d msaa=%d"
+		" env_cap=%d post='%s'\n",
+		TheGameLODManager->getStaticGameLODLevelName(TheGameLODManager->getStaticLODLevel()),
+		(Int)TheGlobalData->m_classicGraphics, TheGlobalData->m_lightingStyle,
+		(Int)TheGlobalData->m_useShadowVolumes, (Int)TheGlobalData->m_useShadowDecals,
+		(Int)TheGlobalData->m_shadowsForProps, (Int)TheGlobalData->m_useShadowVolumesForSkins,
+		(Int)TheGlobalData->m_shadowsForProjectiles, (Int)TheGlobalData->m_shadowsForParticles,
+		(Int)TheGlobalData->m_shadowMap, (Int)TheGlobalData->m_shadowMapOnly,
+		TheGlobalData->m_shadowQuality, (Int)TheGlobalData->m_volumetricSmokeShadows,
+		(Int)TheGlobalData->m_ambientOcclusion, (Int)TheGlobalData->m_atmosphere,
+		(Int)TheGlobalData->m_weatherEffects, (Int)TheGlobalData->m_mapLight,
+		(Int)TheGlobalData->m_groundFoliage, TheGlobalData->m_msaaLevel,
+		RenderPost::EnvironmentAvailable() ? 1 : 0, TheGlobalData->m_direct3D11PostChain.str());
+#endif
 	DEBUG_LOG(("OPTIONS in force: detail %s reduction %d particles %d volumes %d decals %d lightmap %d softwater %d scaffolds %d sway %d heat %d dynamicLOD %d trees %d; shadow map %d post chain '%s' smooth motion %d\n",
 						 TheGameLODManager->getStaticGameLODLevelName(TheGameLODManager->getStaticLODLevel()),
 						 TheGlobalData->m_textureReductionFactor, TheGlobalData->m_maxParticleCount,

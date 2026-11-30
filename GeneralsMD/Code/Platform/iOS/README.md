@@ -133,9 +133,11 @@ view replacement removes the appearance-transition warnings.
 
 The iOS renderer now attempts the existing SDL sun-shadow path, including its
 caster/camera state restoration and capability checks. Failed capture or receiver
-setup retains the existing legacy fallback. `[SDL_SHADOW] receivers_ready` confirms
-that a map was accepted by the receiver setup; failure reasons remain logged.
-Classic graphics and the geometry-shadow settings still control eligibility.
+setup retains the existing legacy fallback. `[SDL_SHADOW] capture_ready` reports a
+submitted sun map; `[SDL_SHADOW] receivers_ready` confirms that a map was accepted
+by the receiver setup. Both print once per accepted map size, and failure reasons
+remain logged. Classic graphics and the geometry-shadow settings still control
+eligibility.
 
 Ambient Occlusion now has an SDL GPU path at the opaque-scene boundary, before
 water, particles and UI. It reconstructs world positions from independent scene
@@ -148,9 +150,10 @@ saved preferences. `[GRAPHICS_CAPS]` reports AO, Firelight, heat and other nativ
 capabilities when opening Options; MSAA remains unavailable. The default post chain
 is `bloom,ao`: full-resolution FXAA and sharpening are omitted on iOS because of their
 sampling cost, while an explicit `-dx11post` chain can opt back into either filter.
-`[IOS_GRAPHICS]` logs the requested settings; `[SDL_AO] ready` identifies
-successful resource setup. The shroud texture attenuates AO with the same cubic visibility factor as the
-Windows pass; missing GPU shroud data skips AO instead of ignoring the fog.
+`[IOS_GRAPHICS] phase=active` logs the effective settings after startup, including
+shadow, AO, atmosphere, weather, map-light, foliage and post values. The shroud
+texture attenuates AO with the same cubic visibility factor as the Windows pass;
+missing GPU shroud data skips AO instead of ignoring the fog.
 
 Actions enables `ZH_IOS_GRAPHICS_TESTS=1` to build and run `test_sdl_ao` on the host
 before cross-compilation. It compiles the production shaders to SPIR-V and MSL,
@@ -177,8 +180,9 @@ Classic Graphics requires an app restart to change. While a Classic run forces
 lighting and volumetric smoke off, Options edits and displays their saved choices
 for the next Reforged start. Reforged lighting changes map lights on the next map;
 its Windows post-process grade is not yet ported. If these choices revert after a
-restart, `[IOS_OPTIONS]` records the selected, written, loaded and active values,
-the preferences path, and any write failure. Volumetric Smoke is the sun-shadow
+restart, `[IOS_OPTIONS]` records the saved values on each load and write, the
+preferences path, and any write failure; `[IOS_GRAPHICS] phase=active` records the
+effective values after startup. Volumetric Smoke is the sun-shadow
 smoke path; it is separate from atmosphere and the hazard-cloud style.
 Choosing a Reforged-only effect now unticks Classic for the next start without
 changing the rest of the custom settings. Accept, restart, and load a new map for
