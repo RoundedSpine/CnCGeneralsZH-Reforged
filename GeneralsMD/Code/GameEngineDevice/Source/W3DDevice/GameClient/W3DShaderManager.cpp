@@ -289,7 +289,7 @@ static GlowTuning glowTuning(void)
 	return tuning;
 }
 
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 /* The Warm Light option's ground haze (MapLight, DX11Post_Set_Haze).  It lies in the ground below the level most
 	of the map stands on: full at the lowest ground, thinning to nothing PROTO_HAZE_ABOVE_MIDDLE over
 	the median height of the playable cells, never thinner than PROTO_HAZE_MIN_RISE.  The median and
@@ -308,7 +308,7 @@ static const Real PROTO_HAZE_RELIEF = 60.0f;		// depth at which the haze is at f
 static const Real PROTO_HAZE_REACH = 700.0f;		// eye distance at which it stops thickening
 static const Real PROTO_HAZE_COLOUR[3] = { 0.88f, 0.84f, 0.76f };
 
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 static RenderPost::Environment s_nativeEnvironment;
 static NativePostEnvironmentPolicy::MapEpoch s_nativeMapEpoch;
 #endif
@@ -744,7 +744,7 @@ static void pushSunShafts(Bool denserDust)
 }
 #endif
 
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 void W3DShaderManager::invalidateNativePostEnvironment(void)
 {
 	s_nativeMapEpoch.invalidate(); s_nativeEnvironment = {};
@@ -794,7 +794,7 @@ void W3DShaderManager::pushProtoHaze(void)
 	if ((TheGlobalData->m_mapLight || TheGlobalData->m_ambientOcclusion || TheGlobalData->m_atmosphere || weatherHaze
 			|| !TheGlobalData->m_classicGraphics) && Direct3D11_Is_Active())
 		pushShroudFrame();
-#elif defined(__linux__)
+#elif (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	s_nativeEnvironment = {};
 	WorldHeightMap *map = TheTerrainRenderObject != NULL ? TheTerrainRenderObject->getMap() : NULL;
 	if (s_nativeMapEpoch.observe(map, map ? map->getDataPtr() : NULL,
@@ -3537,7 +3537,7 @@ W3DShaderManager::W3DShaderManager(void)
 //=============================================================================
 void W3DShaderManager::init(void)
 {
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	invalidateNativePostEnvironment();
 #endif
 	int i,j;
@@ -3613,7 +3613,7 @@ void W3DShaderManager::init(void)
 //=============================================================================
 void W3DShaderManager::shutdown(void)
 {
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	invalidateNativePostEnvironment();
 #endif
 	RenderPost::SetSceneStandIn(NULL, NULL);

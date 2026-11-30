@@ -132,6 +132,11 @@ W3DPropBuffer::W3DPropBuffer(void)
 {
 	m_initialized = false;
 	m_numProps = 0;
+	m_numPropTypes = 0;
+	m_anythingChanged = FALSE;
+	m_doCull = FALSE;
+	m_light = NULL;
+	m_propShroudMaterialPass = NULL;
 	clearAllProps();
 	m_light = NEW_REF( LightClass, (LightClass::DIRECTIONAL) );
 	m_propShroudMaterialPass = NEW_REF(W3DShroudMaterialPassClass,());

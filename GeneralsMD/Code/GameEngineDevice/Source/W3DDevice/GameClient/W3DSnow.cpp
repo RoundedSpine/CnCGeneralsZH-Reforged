@@ -63,7 +63,7 @@ W3DSnowManager::W3DSnowManager(void)
 	m_weatherMap=NULL;
 	m_weatherMapData=NULL;
 	m_weatherMapWidth=0;
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	m_weatherMapHeight=0;
 #endif
 	m_weatherSandCells=0;
@@ -203,7 +203,7 @@ void W3DSnowManager::updateIniSettings(void)
 
 void W3DSnowManager::reset( void )
 {
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	W3DShaderManager::invalidateNativePostEnvironment();
 	m_weatherOn = FALSE; m_weatherKind = WEATHER_KIND_NONE; m_weatherTime = 0.0;
 	m_weatherMap = NULL; m_weatherMapData = NULL; m_weatherMapWidth = m_weatherMapHeight = 0;
@@ -221,7 +221,7 @@ void W3DSnowManager::update(void)
 	//find current time offset, adjusting for overflow
 	m_time=fmod(m_time,m_fullTimePeriod);
 
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	// Stable capability: weather also updates before any view and with the user post chain off.
 	m_weatherOn = TheGlobalData->m_weatherEffects && !TheGlobalData->m_classicGraphics && RenderPost::EnvironmentAvailable();
 #else
@@ -278,7 +278,7 @@ void W3DSnowManager::updateWeather(void)
 	m_weatherTime = fmod(m_weatherTime + WW3D::Get_Frame_Time() / 1000.0, 3600.0);
 
 	WorldHeightMap *map = TheTerrainRenderObject != NULL ? TheTerrainRenderObject->getMap() : NULL;
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	if (map != NULL && (map != m_weatherMap || map->getDataPtr() != m_weatherMapData ||
 		map->getXExtent() != m_weatherMapWidth || map->getYExtent() != m_weatherMapHeight))
 #else
@@ -288,7 +288,7 @@ void W3DSnowManager::updateWeather(void)
 		m_weatherMap = map;
 		m_weatherMapData = map->getDataPtr();
 		m_weatherMapWidth = map->getXExtent();
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 		m_weatherMapHeight = map->getYExtent();
 #endif
 		map->countSandCells(&m_weatherSandCells, &m_weatherCells);
@@ -337,7 +337,7 @@ void W3DSnowManager::renderWeather(RenderInfoClass &rinfo)
 
 	// No sun's shadow on what falls: with it every pixel of every quad pays the blocker search, for a
 	// shade nobody could see on a streak.
-#if defined(__linux__)
+#if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	SunShadow::ReceiverExclusion precipitation(DX8Wrapper::_Get_D3D_Device());
 #else
 	Direct3D11_Set_Emissive(true);
@@ -345,7 +345,7 @@ void W3DSnowManager::renderWeather(RenderInfoClass &rinfo)
 	drawWeatherLayer(rinfo, 0, light);
 	if (WEATHER_LAYERS[m_weatherKind][1].texture != NULL)
 		drawWeatherLayer(rinfo, 1, light);
-#if !defined(__linux__)
+#if !(defined(__linux__) || defined(ZH_PLATFORM_IOS))
 	Direct3D11_Set_Emissive(false);
 #endif
 }

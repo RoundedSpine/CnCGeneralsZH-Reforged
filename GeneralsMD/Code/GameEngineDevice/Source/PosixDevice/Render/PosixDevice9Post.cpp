@@ -119,6 +119,17 @@ void PosixDevice9::Begin_Post(const RenderPost::Settings &settings)
     s.Settings = {};
     if (!settings.Classic && !DX11Post_Parse_Chain(settings.Chain, s.Settings.Chain, s.Settings.Count))
         s.Settings.Count = 0;
+    // The option and the chain are independent inputs.  The default chain names AO for its early
+    // pass, but an explicit chain must not resurrect AO after the player turns the option off.
+    if (!s.WorldAO) {
+        unsigned kept = 0;
+        for (unsigned i = 0; i < s.Settings.Count; ++i) {
+            if (s.Settings.Chain[i] != DX11_POST_AO) {
+                s.Settings.Chain[kept++] = s.Settings.Chain[i];
+            }
+        }
+        s.Settings.Count = kept;
+    }
     s.RequestedChain=s.Settings.Count!=0;
     if (!s.Settings.Count && (s.WorldAO || (s.EnvironmentCurrent &&
         (s.Environment.Haze.Strength > 0 || s.Environment.Atmosphere.Strength > 0)))) { s.Settings.Count = 1; s.Settings.Chain[0] = DX11_POST_COPY; }

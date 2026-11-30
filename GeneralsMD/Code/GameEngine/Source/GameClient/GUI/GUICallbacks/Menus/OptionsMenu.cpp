@@ -5526,12 +5526,38 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		RenderWaterFoam::Available() ? 1 : 0,
 		RenderEffects::WorldEffectsAvailable() ? 1 : 0);
 #endif
-#if defined(__linux__)
-	// The game side of the haze, the atmosphere and the weather is built for Linux only so far.
+#if defined(__linux__) || defined(ZH_PLATFORM_IOS)
+	// Both SDL GPU hosts have the native haze/atmosphere producer. Gate the three rows on a real
+	// environment capability so an unsupported device keeps its saved value instead of showing a
+	// control that cannot draw anything.
 	findOptionWidget(*findOptionDef("Atmosphere"))->winEnable(RenderPost::EnvironmentAvailable());
 	findOptionWidget(*findOptionDef("Weather"))->winEnable(RenderPost::EnvironmentAvailable());
 	findOptionWidget(*findOptionDef("MapLight"))->winEnable(RenderPost::EnvironmentAvailable());
 #endif
+#if !defined(_WIN32)
+	// The POSIX caps refuse every multisample type and the SDL scene is always single-sampled, so
+	// this box can only change the saved preference. Grey it and say why.
+	findOptionWidget(*findOptionDef("MSAA"))->winEnable(FALSE);
+	findOptionWidget(*findOptionDef("MSAA"))->winSetTooltip(TheGameText->fetch("TOOLTIP:GraphicsUnavailable"));
+	// SDL3 draws grass outside Classic and headless (W3DGrassBuffer::available). Keep that condition
+	// here so the box follows the renderer instead of being greyed for every non-Windows host.
+	findOptionWidget(*findOptionDef("GroundFoliage"))->winEnable(TheGlobalData && TheGlobalData->m_direct3D11
+		&& !TheGlobalData->m_classicGraphics && !TheGlobalData->m_headless);
+	// Ground Relief uploads through Direct3D 11 too; the POSIX runtime refuses the map, and asking
+	// again for every ground draw would only rebuild relief nobody can use.
+	findOptionWidget(*findOptionDef("TerrainRelief"))->winEnable(FALSE);
+#endif
+#if defined(__APPLE__)
+	// The Razer service ChromaLighting talks to does not run on Apple hosts.
+	findOptionWidget(*findOptionDef("ChromaLighting"))->winEnable(FALSE);
+#endif
+#if defined(ZH_PLATFORM_IOS)
+	// iOS shows one full-screen window of the device's own size: there is no window mode or fullscreen
+	// scaling to choose.
+	findOptionWidget(*findOptionDef("WindowMode"))->winEnable(FALSE);
+	findOptionWidget(*findOptionDef("FullscreenScaling"))->winEnable(FALSE);
+#endif
+
 	// what the player cannot change this time is settled; from here a grey is the screen's own
 	lookBuildLocked();
 	lookShowViews();

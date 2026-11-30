@@ -339,8 +339,8 @@ static Bool treeShadowStretch(Real &stretchX, Real &stretchY)
 static Bool treeSilhouetteShadows(IDirect3DVertexShader9 *treeVertexShader)
 {
 	return (TheGlobalData->m_useShadowDecals || TheGlobalData->m_useShadowVolumes) && treeVertexShader != 0
-						&& TheW3DShadowManager != NULL
-		&& (!TheGlobalData->m_classicGraphics || TheGlobalData->m_useShadowVolumes);		
+		&& TheW3DShadowManager != NULL
+		&& (!TheGlobalData->m_classicGraphics || TheGlobalData->m_useShadowVolumes);
 }
 
 
@@ -1461,11 +1461,15 @@ W3DTreeBuffer::W3DTreeBuffer(void)
 		m_curNumTreeVertices[i]=0;
 		m_curNumTreeIndices[i]=0;
 	}
+	// clearAllTrees releases these resources on the first run; a whole-object memset would also
+	// clear the vtable of this Snapshot, so null the released pointers explicitly.
+	for	(i=0; i<MAX_TYPES; i++) {
+		m_treeTypes[i].m_mesh = NULL;
+	}
+	m_treeVertexDeclaration = NULL;
 	m_treeTexture = NULL;
 	m_dwTreeVertexShader = 0;
 	m_dwTreePixelShader = 0;
-	// the memset above has its arguments the wrong way round and writes nothing, so anything
-	// clearAllTrees releases has to be null before it is called
 	m_numModelShadows = 0;
 	m_numShadowTextures = 0;
 	clearAllTrees();
@@ -2568,7 +2572,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 
 	// Shadows are wanted under either option: the loop used to be gated on m_useShadowDecals alone,
 	// so with volume shadows picked trees were the one thing in the scene standing on nothing.
-	Bool drawShadows = !sunCamera && !mapped && (!TheWaterRenderObj || !TheWaterRenderObj->isModernFullMirror()) && (TheGlobalData->m_useShadowDecals || TheGlobalData->m_useShadowVolumes);
+	Bool drawShadows = !sunCamera && !mapped && (TheGlobalData->m_useShadowDecals || TheGlobalData->m_useShadowVolumes);
 	Bool silhouetteShadows = drawShadows && treeSilhouetteShadows(m_dwTreeVertexShader);
 
 	// Draw tree shadows.
