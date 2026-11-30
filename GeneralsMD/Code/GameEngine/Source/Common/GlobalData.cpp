@@ -842,6 +842,7 @@ GlobalData::GlobalData()
 	m_onlineLoginOnStart = FALSE;
 	m_testNotice.clear();
 	m_lanLobbyOnStart = FALSE;
+	m_noMultiplayer = FALSE;
 	m_skirmishLobbyOnStart = FALSE;
 	m_optionsMenuOnStart = FALSE;
 	m_mapLight = FALSE;
@@ -1235,6 +1236,8 @@ GlobalData::GlobalData()
 	m_playSizzle = TRUE;
 	m_afterIntro = FALSE;
 	m_allowExitOutOfMovies = FALSE;
+	m_skipIntro = FALSE;
+	m_skipCutscenes = FALSE;
 	m_loadScreenRender = FALSE;
   m_musicVolumeFactor = 0.5f;
  	m_SFXVolumeFactor = 0.5f;
@@ -1290,6 +1293,7 @@ GlobalData::GlobalData()
 	m_incomeReadout = 0;		// INCOME_READOUT_OFF: the money alone, as retail
 	m_minimapSize = 100;
 	m_showEmptyBuildingPips = TRUE;
+	m_showAllyViews = TRUE;		// the owner's call (todo 848): on unless a player turns it off
 	m_hitFlash = FALSE;
 	m_damageNumbers = FALSE;
 	m_idleWorkerCamera = TRUE;		// retail's: the camera goes to the worker; off is what the fork added
