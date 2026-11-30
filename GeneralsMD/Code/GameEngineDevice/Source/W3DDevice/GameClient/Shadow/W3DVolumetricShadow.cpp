@@ -4606,8 +4606,8 @@ void W3DVolumetricShadowManager::renderShadowMap( CameraClass &sceneCamera )
 			begun ? "capturing" : "begin_failed";
 		char key[256];
 		std::snprintf( key, sizeof(key), "%d/%d/%d/%d/%d/%d/%d/%d/%d/%u/%d/%d/%s",
-			int(TheGlobalData->m_shadowMap), int(geometryShadows), int(captureShadows),
-			int(TheGlobalData->m_volumetricSmokeShadows), int(attempted), int(begun),
+			int(TheGlobalData->m_shadowMap), int(geometryShadows), int(TheGlobalData->m_volumetricSmokeShadows),
+			int(captureShadows), int(attempted), int(begun),
 			int(wholeMap), int(wholeMapRefused), TheGlobalData->m_shadowQuality, texels,
 			int(rayTraced), int(TheGlobalData->m_shadowMapOnly), reason );
 		static char lastKey[sizeof(key)];
@@ -4617,8 +4617,8 @@ void W3DVolumetricShadowManager::renderShadowMap( CameraClass &sceneCamera )
 			std::fprintf(stderr, "[IOS_SHADOW_STATE] phase=gate requested=%d geometry=%d smoke=%d capture=%d"
 				" attempted=%d begun=%d whole_map=%d whole_map_refused=%d quality=%d size=%u"
 				" raytraced=%d map_only=%d reason=%s\n",
-				int(TheGlobalData->m_shadowMap), int(geometryShadows), int(captureShadows),
-				int(TheGlobalData->m_volumetricSmokeShadows), int(attempted), int(begun),
+				int(TheGlobalData->m_shadowMap), int(geometryShadows), int(TheGlobalData->m_volumetricSmokeShadows),
+				int(captureShadows), int(attempted), int(begun),
 				int(wholeMap), int(wholeMapRefused), TheGlobalData->m_shadowQuality, texels,
 				int(rayTraced), int(TheGlobalData->m_shadowMapOnly), reason );
 		}

@@ -135,9 +135,11 @@ The iOS renderer now attempts the existing SDL sun-shadow path, including its
 caster/camera state restoration and capability checks. Failed capture or receiver
 setup retains the existing legacy fallback. `[SDL_SHADOW] capture_ready` reports a
 submitted sun map; `[SDL_SHADOW] receivers_ready` confirms that a map was accepted
-by the receiver setup. Both print once per accepted map size, and failure reasons
-remain logged. Classic graphics and the geometry-shadow settings still control
-eligibility.
+by the receiver setup. Both print once per accepted map size. `[SDL_SHADOW]
+receivers_mapped` then reports the first per-scene receiver counts for that map
+after its draws are recorded, so setup success is not mistaken for receivers
+actually using the map. Failure reasons remain logged. Classic graphics and the
+geometry-shadow settings still control eligibility.
 
 Ambient Occlusion now has an SDL GPU path at the opaque-scene boundary, before
 water, particles and UI. It reconstructs world positions from independent scene

@@ -456,6 +456,7 @@ protected:
 	uint64_t SunSolidReceivers = 0, SunGroundReceivers = 0;
 	uint64_t SunCameraReceivers = 0, SunAlphaReceivers = 0, SunCloakCasters = 0;
 	uint64_t SunReceiversAtSceneStart = 0;
+	uint64_t SunSolidReceiversAtSceneStart = 0, SunGroundReceiversAtSceneStart = 0;
 	std::string SunReceiverFailure, SunCaptureFailure;
 	void Fail_Sun_Receiver(const char *reason);
 	bool Sun_Receives_Target(const struct SdlTarget &target) const;
