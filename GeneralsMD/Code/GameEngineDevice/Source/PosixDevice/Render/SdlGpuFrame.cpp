@@ -33,6 +33,8 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <cstdio>
+#include <cstring>
 #include <map>
 #include <exception>
 namespace {
@@ -257,12 +259,40 @@ SdlGpuFrame * SdlGpuFrame::Create(RenderWindow window, unsigned int width, unsig
 		return NULL;
 	}
 	ZH_IOS_TraceWindow("gpu.claim.end", frame->Window, frame->GpuDevice);
-	const SdlGpuDepthFormat depth = Sdl_Select_Depth_Format(
-		[frame](SDL_GPUTextureFormat format, SDL_GPUTextureType type, SDL_GPUTextureUsageFlags usage) {
-			return SDL_GPUTextureSupportsFormat(frame->GpuDevice, format, type, usage);
-		});
+	auto supportsDepthFormat = [frame](SDL_GPUTextureFormat format, SDL_GPUTextureType type, SDL_GPUTextureUsageFlags usage) {
+		return SDL_GPUTextureSupportsFormat(frame->GpuDevice, format, type, usage);
+	};
+	const SdlGpuDepthFormat depth = Sdl_Select_Depth_Format(supportsDepthFormat);
 	frame->DepthFormat = depth.Format;
 	frame->DepthSampleable = depth.Sampleable;
+#if defined(ZH_PLATFORM_IOS)
+	{
+		const SDL_GPUTextureType type = SDL_GPU_TEXTURETYPE_2D;
+		const SDL_GPUTextureUsageFlags render = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+		const SDL_GPUTextureUsageFlags sampled = render | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+		const bool r32Resolve = supportsDepthFormat(SDL_GPU_TEXTUREFORMAT_R32_FLOAT, type,
+			SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+		const bool d24Plain = supportsDepthFormat(SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT, type, render);
+		const bool d32s8Plain = supportsDepthFormat(SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, type, render);
+		const bool d24Sampled = supportsDepthFormat(SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT, type, sampled);
+		const bool d32s8Sampled = supportsDepthFormat(SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, type, sampled);
+		const bool stencil = frame->DepthFormat == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT ||
+			frame->DepthFormat == SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
+		char key[160];
+		std::snprintf(key, sizeof(key), "%u/%d/%d/%d/%d/%d/%d/%d/%u", unsigned(frame->DepthFormat),
+			int(frame->DepthSampleable), int(stencil), int(r32Resolve), int(d24Plain), int(d32s8Plain),
+			int(d24Sampled), int(d32s8Sampled), unsigned(BACK_BUFFER_FORMAT));
+		static char lastKey[sizeof(key)];
+		if (std::strcmp(lastKey, key) != 0) {
+			std::memcpy(lastKey, key, sizeof(key));
+			std::fprintf(stderr, "[IOS_DEPTH_FORMAT] role=scene selected=%u sampleable=%d stencil=%d"
+				" r32_resolve=%d d24s8_plain=%d d32s8_plain=%d d24s8_sampled=%d d32s8_sampled=%d"
+				" colour=%u sample_count=1\n", unsigned(frame->DepthFormat), int(frame->DepthSampleable),
+				int(stencil), int(r32Resolve), int(d24Plain), int(d32s8Plain), int(d24Sampled),
+				int(d32s8Sampled), unsigned(BACK_BUFFER_FORMAT));
+		}
+	}
+#endif
 	if (frame->DepthFormat == SDL_GPU_TEXTUREFORMAT_INVALID) {
 		error = "no supported depth/stencil render-target format";
 		delete frame;

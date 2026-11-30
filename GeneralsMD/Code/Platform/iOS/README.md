@@ -145,15 +145,20 @@ depth, uses 14 taps at a 22-world-unit radius at half resolution, filters with
 depth-aware horizontal/vertical passes, and multiplies scene RGB while preserving
 alpha. Reflection/custom views are excluded; unsupported formats or failed shader
 setup disable AO with a diagnostic. The pass respects the AO option and Classic
-graphics. The AO control queries device capability; unavailable effects keep their
-saved preferences. `[GRAPHICS_CAPS]` reports AO, Firelight, heat and other native
-capabilities when opening Options; MSAA remains unavailable. The default post chain
+graphics. The AO control queries device capability; unsupported rows are normalized
+on Accept instead of preserving a value the renderer cannot use. `[GRAPHICS_CAPS]`
+reports AO, Firelight, heat and other native capabilities when opening Options;
+MSAA remains unavailable. The default post chain
 is `bloom,ao`: full-resolution FXAA and sharpening are omitted on iOS because of their
 sampling cost, while an explicit `-dx11post` chain can opt back into either filter.
 `[IOS_GRAPHICS] phase=active` logs the effective settings after startup, including
-shadow, AO, atmosphere, weather, map-light, foliage and post values. The shroud
-texture attenuates AO with the same cubic visibility factor as the Windows pass;
-missing GPU shroud data skips AO instead of ignoring the fog.
+shadow, AO, atmosphere, weather, map-light, foliage and post values. Backend
+diagnostics fire only when their state changes: `[IOS_SHADOW_STATE]` explains why
+a sun capture did or did not start, `[IOS_AO_STATE]` reports begin/world/final AO
+decisions, `[IOS_DEPTH_FORMAT]` reports the selected depth format and format
+capabilities, and `[IOS_POST_SAMPLES]` reports the post chain's actual sample count
+and formats. The shroud texture attenuates AO with the same cubic visibility factor
+as the Windows pass; missing GPU shroud data skips AO instead of ignoring the fog.
 
 Actions enables `ZH_IOS_GRAPHICS_TESTS=1` to build and run `test_sdl_ao` on the host
 before cross-compilation. It compiles the production shaders to SPIR-V and MSL,

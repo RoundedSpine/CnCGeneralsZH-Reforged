@@ -38,6 +38,8 @@
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include <assert.h>
+#include <cstdio>
+#include <cstring>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "always.h"
@@ -4575,7 +4577,8 @@ void W3DVolumetricShadowManager::renderShadowMap( CameraClass &sceneCamera )
 		 device captures on the shadow options alone and reached here at launch, before any map was
 		 loaded, where getDrawnExtent read a null heightmap. */
 	const Bool terrainLoaded = TheTerrainRenderObject != NULL && TheTerrainRenderObject->getMap() != NULL;
-	if (TheGlobalData->m_shadowMap && captureShadows && TheTacticalView != NULL && terrainLoaded)
+	const Bool attempted = TheGlobalData->m_shadowMap && captureShadows && TheTacticalView != NULL && terrainLoaded;
+	if (attempted)
 	{
 		if (wholeMap && !wholeMapRefused && SunShadow::Begin( DX8Wrapper::_Get_D3D_Device(), SHADOW_MAP_WHOLE_MAP_TEXELS ))
 		{
@@ -4589,6 +4592,35 @@ void W3DVolumetricShadowManager::renderShadowMap( CameraClass &sceneCamera )
 			begun = SunShadow::Begin( DX8Wrapper::_Get_D3D_Device(), chosenTexels );
 		}
 	}
+#if defined(ZH_PLATFORM_IOS)
+	// DEBUG_LOG is compiled out of the IPA. Report the decision tuple only when it changes so
+	// a no-shadow report can say whether the option, the view, the terrain or the backend stopped it.
+	{
+		const char *reason = !TheGlobalData->m_shadowMap ? "option_off" :
+			!captureShadows ? "no_caster_option" :
+			TheTacticalView == NULL ? "no_tactical_view" :
+			!terrainLoaded ? "no_terrain" :
+			begun ? "capturing" : "begin_failed";
+		char key[256];
+		std::snprintf( key, sizeof(key), "%d/%d/%d/%d/%d/%d/%d/%d/%d/%u/%d/%d/%s",
+			int(TheGlobalData->m_shadowMap), int(geometryShadows), int(captureShadows),
+			int(TheGlobalData->m_volumetricSmokeShadows), int(attempted), int(begun),
+			int(wholeMap), int(wholeMapRefused), TheGlobalData->m_shadowQuality, texels,
+			int(rayTraced), int(TheGlobalData->m_shadowMapOnly), reason );
+		static char lastKey[sizeof(key)];
+		if (std::strcmp(lastKey, key) != 0)
+		{
+			std::memcpy(lastKey, key, sizeof(key));
+			std::fprintf(stderr, "[IOS_SHADOW_STATE] phase=gate requested=%d geometry=%d smoke=%d capture=%d"
+				" attempted=%d begun=%d whole_map=%d whole_map_refused=%d quality=%d size=%u"
+				" raytraced=%d map_only=%d reason=%s\n",
+				int(TheGlobalData->m_shadowMap), int(geometryShadows), int(captureShadows),
+				int(TheGlobalData->m_volumetricSmokeShadows), int(attempted), int(begun),
+				int(wholeMap), int(wholeMapRefused), TheGlobalData->m_shadowQuality, texels,
+				int(rayTraced), int(TheGlobalData->m_shadowMapOnly), reason );
+		}
+	}
+#endif
 	if (!begun)
 	{
 		//no Direct3D 11 device, or it refused the surface: the volumes keep the frame, no smoke is

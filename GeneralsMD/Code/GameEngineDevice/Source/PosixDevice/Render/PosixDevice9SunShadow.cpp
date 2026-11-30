@@ -143,7 +143,8 @@ bool PosixDevice9::End_Sun_Shadow(bool *submission_ok)
     static unsigned reportedCaptureSize = 0;
     if (SunReady && Sun->Target.Width != reportedCaptureSize) {
         reportedCaptureSize = Sun->Target.Width;
-        fprintf(stderr,"[SDL_SHADOW] capture_ready size=%u draws=%u\n",Sun->Target.Width,Sun->Draws);
+        fprintf(stderr,"[SDL_SHADOW] capture_ready size=%u draws=%u depth=%u samples=1\n",
+            Sun->Target.Width,Sun->Draws,unsigned(Sun->Target.DepthFormat));
     }
 #endif
     return SunReady;
@@ -258,7 +259,9 @@ bool PosixDevice9::Set_Sun_Shadow_Parameters(float bias, float strength, float w
     static unsigned reportedReceiverSize = 0;
     if (Sun->Target.Width != reportedReceiverSize) {
         reportedReceiverSize = Sun->Target.Width;
-        fprintf(stderr,"[SDL_SHADOW] receivers_ready size=%u strength=%.3f\n",Sun->Target.Width,strength);
+        fprintf(stderr,"[SDL_SHADOW] receivers_ready size=%u strength=%.3f solid=%llu ground=%llu camera=%llu alpha=%llu cloak=%llu\n",
+            Sun->Target.Width,strength,(unsigned long long)SunSolidReceivers,(unsigned long long)SunGroundReceivers,
+            (unsigned long long)SunCameraReceivers,(unsigned long long)SunAlphaReceivers,(unsigned long long)SunCloakCasters);
     }
     return true;
 }

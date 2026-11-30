@@ -21,6 +21,19 @@
 #include <cmath>
 #include <cstdio>
 
+#if defined(ZH_PLATFORM_IOS)
+namespace {
+// Release IPAs have no DEBUG_LOG. These diagnostics fire only when the effective state changes.
+void logIOSStateChange(char (&last)[256], const char *line)
+{
+	if (std::strcmp(last, line) == 0) return;
+	std::strncpy(last, line, sizeof(last) - 1);
+	last[sizeof(last) - 1] = '\0';
+	std::fprintf(stderr, "%s\n", line);
+}
+}
+#endif
+
 // Color-only owner: no borrowed camera pointer, water snapshot or depth-provider lifetime.
 struct PosixDevice9::ModelView {
     SdlTarget Target = {};
@@ -143,6 +156,30 @@ void PosixDevice9::Begin_Post(const RenderPost::Settings &settings)
     s.Settings.Grade = settings.Grade; s.Settings.InternalHDR = settings.InternalHDR;
     s.Presentation = Gpu->Back_Buffer_Target();
     s.Routed = s.Processor.Prepare(*Gpu, s.Presentation, s.Settings, s.Scene) && s.Processor.Active();
+#if defined(ZH_PLATFORM_IOS)
+    {
+        bool chainAO = false;
+        unsigned effectsMask = 0;
+        for (unsigned i = 0; i < s.Settings.Count; ++i) {
+            if (s.Settings.Chain[i] == DX11_POST_AO) chainAO = true;
+            effectsMask |= 1u << s.Settings.Chain[i];
+        }
+        const bool capable = Post_World_AO_Available();
+        const bool worldEnabled = s.WorldAO && s.Routed && capable;
+        const char *worldReason = !settings.WorldAO ? "option_off" : settings.Classic ? "classic" :
+            !capable ? "capability" : !s.Routed ? "post_not_routed" : "enabled";
+        const char *chainReason = !s.Settings.Count ? "no_chain" : !s.Routed ? "post_not_routed" :
+            chainAO ? "enabled" : "no_ao_in_chain";
+        char line[256];
+        std::snprintf(line, sizeof(line), "[IOS_AO_STATE] phase=begin requested=%d classic=%d capable=%d"
+            " world_enabled=%d world_reason=%s chain_ao=%d chain_reason=%d routed=%d chain_count=%u"
+            " effects_mask=%u", int(settings.WorldAO), int(settings.Classic), int(capable),
+            int(worldEnabled), worldReason, int(chainAO), chainReason, int(s.Routed),
+            s.Settings.Count, effectsMask);
+        static char last[256];
+        logIOSStateChange(last, line);
+    }
+#endif
     if (s.Routed) {
         Gpu->Set_Target(s.Scene);
         // Begin_Render already cleared presentation. Keep the redirected colour/depth equally initialized.
@@ -315,10 +352,38 @@ void PosixDevice9::Post_Sky(bool drawSky)
 }
 void PosixDevice9::Post_Opaque_Scene(bool allowWorldAO)
 {
+#if defined(ZH_PLATFORM_IOS)
+    const char *reason = !allowWorldAO ? "caller_gate" : !Post_Active() ? "post_inactive" :
+        !Post->InView ? "not_in_view" : !Post->WorldAO ? "option_off" : nullptr;
+    if (reason) {
+        char line[224];
+        std::snprintf(line, sizeof(line), "[IOS_AO_STATE] phase=world applied=0 reason=%s depth=%u samples=0 shroud=0",
+            reason, 0u);
+        static char last[256];
+        logIOSStateChange(last, line);
+        return;
+    }
+    SdlPostSceneInputs inputs = {};
+    if (!Read_Post_Inputs(SdlSceneCapturePhase::OpaqueScene,inputs)) {
+        char line[224];
+        std::snprintf(line, sizeof(line), "[IOS_AO_STATE] phase=world applied=0 reason=depth_inputs_unavailable depth=%u samples=0 shroud=0", 0u);
+        static char last[256];
+        logIOSStateChange(last, line);
+        return;
+    }
+    const bool applied = Post->Processor.Apply_World_AO(*Gpu,Post->Scene,inputs);
+    char line[224];
+    std::snprintf(line, sizeof(line), "[IOS_AO_STATE] phase=world applied=%d reason=%s depth=%u samples=%u shroud=%d",
+        int(applied), applied ? "ran" : "ao_pass_failed", inputs.DepthFormat, inputs.ActualSamples,
+        int(inputs.Shroud != nullptr));
+    static char last[256];
+    logIOSStateChange(last, line);
+#else
     if (!allowWorldAO || !Post_Active() || !Post->InView || !Post->WorldAO) return;
     SdlPostSceneInputs inputs;
     if (Read_Post_Inputs(SdlSceneCapturePhase::OpaqueScene,inputs))
         Post->Processor.Apply_World_AO(*Gpu,Post->Scene,inputs);
+#endif
 }
 void PosixDevice9::Post_Before_Transparent()
 {

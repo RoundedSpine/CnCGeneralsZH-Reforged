@@ -2115,7 +2115,7 @@ GUI:ShadowQuality3
 END
 
 TOOLTIP:ShadowQuality
-"How sharp unit and building shadows are. High takes about 64 MB of video memory, Low frees memory on a weak card. Ray Traced follows every pixel's line to the sun past the real shape of each tank and building, so their shadows stay sharp at any zoom; it costs up to 1.6 ms a frame and is still experimental. Direct3D 11 only, and not with Classic Graphics. Applies when you press Accept."
+"Sets the sun-shadow map: Low 1024, Medium 2048, High 4096 (about 64 MB); Ray Traced uses High plus one ray per pixel on Direct3D 11 and is experimental. Without Direct3D 11 it draws High; in a Reforged run Accept rebuilds the map on the next frame, while Classic Graphics uses EA stencil shadows and ignores this setting until you turn Classic off and restart."
 END
 
 GUI:VolumetricSmoke
@@ -9439,7 +9439,7 @@ OPTIONTIP:CastShadows
 END
 
 OPTIONTIP:ShadowQuality
-"How sharp shadow edges are. Low draws them soft and blocky; Ray Traced keeps them crisp at any zoom."
+"Sets sun-shadow sharpness: Low, Medium and High use 1024, 2048 and 4096 texels; Ray Traced adds a ray per pixel on Direct3D 11 only. In a Reforged run this applies on Accept and the map is rebuilt on the next frame; Classic Graphics uses EA stencil shadows, so turn Classic off and restart to use it."
 END
 
 OPTIONTIP:FlatShadows

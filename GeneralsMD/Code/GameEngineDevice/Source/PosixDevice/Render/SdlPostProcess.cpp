@@ -22,6 +22,15 @@ unsigned format_slot(unsigned format)
     if (format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM) return 1;
     return format == FLOAT_FORMAT ? 2 : 3;
 }
+#if defined(ZH_PLATFORM_IOS)
+void logIOSPostState(char (&last)[256], const char *line)
+{
+    if (std::strcmp(last, line) == 0) return;
+    std::strncpy(last, line, sizeof(last) - 1);
+    last[sizeof(last) - 1] = '\0';
+    std::fprintf(stderr, "%s\n", line);
+}
+#endif
 }
 
 struct SdlPostProcess::Impl
@@ -287,6 +296,19 @@ bool SdlPostProcess::Prepare(SdlGpuFrame &frame, const SdlTarget &presentation,
     s.Scene = scene; s.Frame = frame.Scene_Frame(); s.Generation = frame.Scene_Generation();
     s.Occlusion.Prepare(requested.MainViewKey);
     s.Enabled = s.Armed = true; s.LastError.clear();
+#if defined(ZH_PLATFORM_IOS)
+    {
+        unsigned effectsMask = 0;
+        for (unsigned i = 0; i < requested.Count; ++i) effectsMask |= 1u << requested.Chain[i];
+        char line[256];
+        std::snprintf(line, sizeof(line), "[IOS_POST_SAMPLES] actual_samples=%u sample_count=1"
+            " presentation_format=%u scene_format=%u size=%ux%u chain_count=%u hdr=%d chain_ao=%d"
+            " effects_mask=%u", requested.ActualSamples, format, scene.ColourFormat,
+            presentation.Width, presentation.Height, requested.Count, int(hdr), int(chainAO), effectsMask);
+        static char last[256];
+        logIOSPostState(last, line);
+    }
+#endif
     return true;
 }
 
@@ -345,6 +367,19 @@ bool SdlPostProcess::Finish(SdlGpuFrame &frame, const SdlTarget &scene, const Sd
             }
             if (!earlyOccluded && !applied)
                 s.fail(beforePost ? s.Occlusion.Error() : "final AO bypassed: fresh BeforePost depth was not supplied");
+#if defined(ZH_PLATFORM_IOS)
+            {
+                const char *reason = earlyOccluded ? "early_result" : applied ? "ran_final" :
+                    beforePost ? "final_ao_failed" : "no_beforepost_depth";
+                char line[240];
+                std::snprintf(line, sizeof(line), "[IOS_AO_STATE] phase=final applied=%d early=%d"
+                    " depth_supplied=%d reason=%s output_format=%u samples=1",
+                    int(applied), int(earlyOccluded), int(beforePost != nullptr), reason,
+                    SdlGpuFrame::Target_Colour_Format(destination));
+                static char last[256];
+                logIOSPostState(last, line);
+            }
+#endif
             if (!applied && !s.pass(POST_SHADER_COPY, source, scene.Width, scene.Height, destination)) return false;
         } else if (!s.pass(PostShader_Simple_Effect(s.Settings.Chain[i]), source,
             scene.Width, scene.Height, destination)) return false;
