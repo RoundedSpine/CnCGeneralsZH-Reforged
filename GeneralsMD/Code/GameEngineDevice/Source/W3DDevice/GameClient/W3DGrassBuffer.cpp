@@ -119,6 +119,7 @@ static_assert(BUSH_VARIANTS == 6 && BUSH_CORNERS == 37, "W3DGrassBuffer::m_bushC
 #define ROOT_SHADE					0.65f		///< the roots' share of the light
 #define NORMAL_TO_UP				0.5f		///< how far a card's normal goes from the ground's toward straight up
 #define GRASS_RADIUS				480.0f	///< around the tactical view's focus
+#define EDGE_FADE_CELLS			12			///< the heightmap's last cells, over which the cover thins to nothing
 #define FAR_RADIUS					1100.0f	///< the big trees': out past the edges of the view, as the map's own trees are drawn
 #define BIG_MESH_REACH			16.0f		///< how far a fir's tiers or a dead tree's branches lean past its chunk
 #define GRASS_FADE_WIDTH		140.0f	///< the last stretch of it, thinned on the CPU and folded on the GPU
@@ -129,6 +130,7 @@ static_assert(BUSH_VARIANTS == 6 && BUSH_CORNERS == 37, "W3DGrassBuffer::m_bushC
 #define SWAY_PERIOD_SHARE		0.6f		///< of the breeze's period: grass flutters faster than a tree sways
 #define ROAD_MARGIN					5.0f
 #define FOOTPRINT_MARGIN		3.0f
+#define BRIDGE_RAMP_GAP			10.0f		///< ground this close under a bridge's deck is under its ends or ramps
 #define DEFAULT_ROAD_WIDTH	30.0f
 #define GRASS_ALPHAREF			0x80		///< the atlas is straight alpha cut at a half
 #define GRASS_SUN_ALPHAREF	0x40		///< and in the sun's map, a quarter: endDraw invalidates the cached states, so the next draw sets its own
@@ -223,6 +225,42 @@ namespace
 				geom.getMinorRadius() + FOOTPRINT_MARGIN, angle, range);
 		const Real r = geom.getBoundingCircleRadius() + FOOTPRINT_MARGIN;
 		return clearCapsule(grid, pos.x, pos.y, pos.x, pos.y, r, range);
+	}
+
+	/// A bridge's footprint: the box its four corners make, FOOTPRINT_MARGIN wider each way (a model need not
+	/// be centred on the line it was drawn along), cleared only where the ground comes within BRIDGE_RAMP_GAP
+	/// of the deck, which is its ends and ramps resting on it.  A valley floor far under the span keeps its cover.
+	void clearBridge(Grid &grid, Bridge *bridge)
+	{
+		BridgeInfo info;
+		bridge->getBridgeInfo(&info);
+		const Real cx = (info.fromLeft.x + info.fromRight.x + info.toLeft.x + info.toRight.x) * 0.25f;
+		const Real cy = (info.fromLeft.y + info.fromRight.y + info.toLeft.y + info.toRight.y) * 0.25f;
+		const Real alongX = (info.toLeft.x + info.toRight.x - info.fromLeft.x - info.fromRight.x) * 0.5f;
+		const Real alongY = (info.toLeft.y + info.toRight.y - info.fromLeft.y - info.fromRight.y) * 0.5f;
+		const Real acrossX = info.fromLeft.x - info.fromRight.x, acrossY = info.fromLeft.y - info.fromRight.y;
+		const Real length = sqrtf(alongX * alongX + alongY * alongY);
+		const Real width = sqrtf(acrossX * acrossX + acrossY * acrossY);
+		if (length <= 0.0f || width <= 0.0f || TheTerrainLogic == NULL) {
+			return;
+		}
+		const Real c = alongX / length, s = alongY / length;
+		const Real halfX = length * 0.5f + FOOTPRINT_MARGIN, halfY = width * 0.5f + FOOTPRINT_MARGIN;
+		const Real ex = fabsf(c) * halfX + fabsf(s) * halfY, ey = fabsf(s) * halfX + fabsf(c) * halfY;
+		const Range r = cellRange(grid, cx - ex, cy - ey, cx + ex, cy + ey);
+		for (Int j = r.loY; j <= r.hiY; ++j) {
+			for (Int i = r.loX; i <= r.hiX; ++i) {
+				Coord3D at;
+				at.x = grid.originX + (i + 0.5f) * grid.cellSize;
+				at.y = grid.originY + (j + 0.5f) * grid.cellSize;
+				at.z = 0.0f;
+				const Real u = (at.x - cx) * c + (at.y - cy) * s, v = -(at.x - cx) * s + (at.y - cy) * c;
+				if (fabsf(u) <= halfX && fabsf(v) <= halfY
+						&& bridge->getBridgeHeight(&at, NULL) - TheTerrainLogic->getGroundHeight(at.x, at.y) <= BRIDGE_RAMP_GAP) {
+					clearCell(grid, i, j);
+				}
+			}
+		}
 	}
 
 	/// W3DTreeBuffer::doLighting without the vertex colour: the map's terrain lights on one normal.
@@ -562,6 +600,14 @@ void W3DGrassBuffer::classify(WorldHeightMap *map, const W3DTreeBuffer *trees)
 	for (Int y = 0; y < m_height - 1; y++) {
 		for (Int x = 0; x < m_width - 1; x++) {
 			const Int ndx = y * m_width + x;
+			// the heightmap's last EDGE_FADE_CELLS lose more cells the nearer the edge, everything a cell
+			// grows with them (the border's dead trees and firs too), so the cover ends in a ragged fringe and
+			// not a straight line where the land past the edge carries on bare
+			const Int edgeCells = min(min(x, y), min(m_width - 2 - x, m_height - 2 - y));
+			if (edgeCells < EDGE_FADE_CELLS
+					&& unit(hash(x, y, SALT_KIND + 0x42)) * EDGE_FADE_CELLS >= edgeCells + 0.5f) {
+				continue;
+			}
 			const Int baseTile = tiles[ndx] >> 2;
 			const TileInfo &base = (baseTile >= 0 && baseTile < NUM_SOURCE_TILES) ? tileInfo[baseTile] : none;
 			const Short b = blends ? blends[ndx] : 0;
@@ -789,8 +835,8 @@ void W3DGrassBuffer::logCounts(void)
 }
 
 //-------------------------------------------------------------------------------------------------
-/** The map's own roads, by the pairs of points W3DRoadBuffer::addMapObjects reads, and the
-	structures it places. */
+/** The map's own roads, by the pairs of points W3DRoadBuffer::addMapObjects reads, the structures
+	it places, and the ground under its bridges' ends and ramps (clearBridge). */
 //-------------------------------------------------------------------------------------------------
 void W3DGrassBuffer::clearRoadsAndMapStructures(void)
 {
@@ -817,6 +863,10 @@ void W3DGrassBuffer::clearRoadsAndMapStructures(void)
 		if (tmpl && tmpl->isKindOf(KINDOF_STRUCTURE)) {
 			clearGeometry(grid, *obj->getLocation(), tmpl->getTemplateGeometryInfo(), obj->getAngle(), NULL);
 		}
+	}
+	// a bridge's ends and ramps rest on the ground, and tufts and stones came up through their stone
+	for (Bridge *bridge = TheTerrainLogic ? TheTerrainLogic->getFirstBridge() : NULL; bridge; bridge = bridge->getNext()) {
+		clearBridge(grid, bridge);
 	}
 }
 

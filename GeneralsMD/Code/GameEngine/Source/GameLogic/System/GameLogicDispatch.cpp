@@ -62,8 +62,8 @@
 #include "GameLogic/ApocalypseDirector.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
-#include "GameLogic/LaneWarDirector.h"
-#include "GameLogic/LaneWarStats.h"
+#include "GameLogic/DirectStrikeDirector.h"
+#include "GameLogic/DirectStrikeStats.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
@@ -261,7 +261,7 @@ static void doMoveTo( Object *obj, const Coord3D *pos )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-static void doSetRallyPoint( Object *obj, const Coord3D& pos )
+static void doSetRallyPoint( Object *obj, const Coord3D& pos, Object *enterTarget = NULL )
 {
 	Bool isLocalPlayer = obj->isLocallyControlled();
 
@@ -281,7 +281,9 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 	NameKeyType key = NAMEKEY( "BasicHumanLocomotor" );
 	LocomotorSet locomotorSet;
 	locomotorSet.addLocomotor( TheLocomotorStore->findLocomotorTemplate( key ) );
-	if( TheAI->pathfinder()->clientSafeQuickDoesPathExist( locomotorSet, obj->getPosition(), &pos ) == FALSE )
+	// A building's middle is inside its footprint, where no path ends; each unit's own door check
+	// answers for a rally point set on one, when it comes out.
+	if( enterTarget == NULL && TheAI->pathfinder()->clientSafeQuickDoesPathExist( locomotorSet, obj->getPosition(), &pos ) == FALSE )
 	{
 
 		// user feedback
@@ -329,8 +331,10 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 	ExitInterface *exitInterface = obj->getObjectExitInterface();
 	if( exitInterface )
 	{
-		// set the rally point
+		// set the rally point, and what stands on it to get into (setRallyPoint forgets the last one)
 		exitInterface->setRallyPoint( &pos );
+		if( enterTarget )
+			exitInterface->setRallyPointTarget( enterTarget->getID() );
 
 	}
 
@@ -442,11 +446,11 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 
 	TheScriptActions->closeWindows(FALSE); // Close victory or defeat windows.
 
-	// a Lane War match showed its own end over the world (LaneWarEndScreen) and goes straight back to
+	// a Direct Strike match showed its own end over the world (DirectStrikeEndScreen) and goes straight back to
 	// the screen it was started from, without the stock score screen
-	const Bool laneWarEnd = showScoreScreen && !isInShellGame() && TheLaneWarDirector->isActive();
+	const Bool directStrikeEnd = showScoreScreen && !isInShellGame() && TheDirectStrikeDirector->isActive();
 	Bool shellGame = FALSE;
-	if ((!isInShellGame() || !isInGame()) && showScoreScreen && !laneWarEnd)
+	if ((!isInShellGame() || !isInGame()) && showScoreScreen && !directStrikeEnd)
 	{
 		shellGame = TRUE;
 		TheTransitionHandler->setGroup("FadeWholeScreen");
@@ -472,7 +476,7 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 
 	TheGameEngine->reset();
 	setGameMode(GAME_NONE);
-	if (laneWarEnd)
+	if (directStrikeEnd)
 		TheShell->showShell();	// what the score screen's OK does as it pops: the screen under it runs its init
 //	m_background->bringForward();
 //	if(shellGame)
@@ -563,23 +567,10 @@ static const SignalLook SIGNAL_LOOKS[ SIGNAL_KIND_COUNT ] =
 	{ RADAR_EVENT_INFORMATION,	"GUI:SignalAttentionPlaced" },
 };
 
-static const char *SIGNAL_SMOKE_TEMPLATE = "BeaconSmokeFFFFFF";
-/// the smoke, the mark on the ground and the radar ping all go together, as long as the feed's line
+/// the mark on the ground and the radar ping go together, as long as the feed's line
 static const Real SIGNAL_SECONDS = 10.0f;
 
-/// the smoke is fed for the first half of the signal and its last puff fades out over the second
-static const UnsignedInt SIGNAL_HALF_FRAMES = (UnsignedInt)( SIGNAL_SECONDS * LOGICFRAMES_PER_SECOND / 2 );
-
 static const UnsignedInt SIGNAL_COOLDOWN_FRAMES = LOGICFRAMES_PER_SECOND;
-
-// The beacon template draws a column nine units wide that needs five seconds to climb, which at the
-// signal's first three seconds and the default camera height is a dark speck.  Measured on screen,
-// not derived: these make it a plume a tank's width across that a player finds at a glance.
-static const Real SIGNAL_SMOKE_SIZE_SCALE = 5.0f;
-static const Real SIGNAL_SMOKE_DENSITY_SCALE = 3.0f;
-static const Real SIGNAL_SMOKE_RISE_SCALE = 3.0f;
-static const Real SIGNAL_SMOKE_ALPHA_MIN = 0.6f;
-static const Real SIGNAL_SMOKE_ALPHA_MAX = 0.8f;
 
 //-------------------------------------------------------------------------------------------------
 /** Is a signal on this frame too soon after the player's last one?  A last frame ahead of now is
@@ -949,7 +940,20 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 			// checks it - without it a doctored client could set rally points on enemy factories.
 			if (obj && obj->getControllingPlayer() == thisPlayer)
 			{
-				doSetRallyPoint( obj, dest );
+				// A third argument (issue #299, after v4.x) names a building or transport to send what
+				// comes out into; an older message, a replay's included, has two.  The rally point is then
+				// where the logic has it, not where the message says, and whether each unit may get in is
+				// asked when it comes out.
+				Object *enterTarget = NULL;
+				if (msg->getArgumentCount() >= 3 && msg->getArgumentDataType( 2 ) == ARGUMENTDATATYPE_OBJECTID)
+				{
+					enterTarget = TheGameLogic->findObjectByID( msg->getArgument( 2 )->objectID );
+					if (enterTarget == NULL || enterTarget == obj || enterTarget->getContain() == NULL || enterTarget->isEffectivelyDead())
+						enterTarget = NULL;
+					else
+						dest = *enterTarget->getPosition();
+				}
+				doSetRallyPoint( obj, dest, enterTarget );
 			}
 
 			break;
@@ -999,7 +1003,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 				break;
 			// No gifts in Direct Strike or Apocalypse: each director decides from the map, the same on every
 			// machine.  The bots' own bank-to-bank sharing never sends this message and is left alone.
-			if( ( TheLaneWarDirector != NULL && TheLaneWarDirector->isActive() )
+			if( ( TheDirectStrikeDirector != NULL && TheDirectStrikeDirector->isActive() )
 					|| ( TheApocalypseDirector != NULL && TheApocalypseDirector->isActive() ) )
 			{
 				DEBUG_LOG(( "MONEY TRANSFER: frame %d player %d refused, mode match\n", getFrame(), thisPlayer->getPlayerIndex() ));
@@ -1056,9 +1060,9 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 		}
 
 		//---------------------------------------------------------------------------------------------
-		// A Lane War purchase (fork): (Int LaneWarOrderKind, then that kind's integers).  Only integers
+		// A Direct Strike purchase (fork): (Int DirectStrikeOrderKind, then that kind's integers).  Only integers
 		// count, at most six after the kind (a move takes five); the director checks what they mean
-		case GameMessage::MSG_LANEWAR_ORDER:
+		case GameMessage::MSG_DIRECTSTRIKE_ORDER:
 		{
 			if( msg->getArgumentCount() < 1 || msg->getArgumentDataType( 0 ) != ARGUMENTDATATYPE_INTEGER )
 				break;
@@ -1070,7 +1074,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 					break;
 				args[ argCount++ ] = msg->getArgument( i )->integer;
 			}
-			TheLaneWarDirector->onOrder( thisPlayer, msg->getArgument( 0 )->integer, args, argCount );
+			TheDirectStrikeDirector->onOrder( thisPlayer, msg->getArgument( 0 )->integer, args, argCount );
 			break;
 		}
 
@@ -2710,6 +2714,10 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 				if (!obj) {
 					continue;
 				}
+				// a Direct Strike wave unit is the director's alone: no player's order reaches it, whatever a client sends
+				if (TheDirectStrikeDirector->isActive() && !obj->isSelectable()) {
+					continue;
+				}
 
 				TheGameLogic->selectObject(obj, createNewGroup && firstObject, player->getPlayerMask());
 				firstObject = FALSE;
@@ -2887,28 +2895,14 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 			const SignalLook &look = SIGNAL_LOOKS[ kind ];
 			Coord3D pos = msg->getArgument( 0 )->location;
 
-			ParticleSystem *smoke = TheParticleSystemManager->createParticleSystem(
-				TheParticleSystemManager->findTemplate( SIGNAL_SMOKE_TEMPLATE ) );
-			if( smoke )
-			{
-				smoke->setPosition( &pos );
-				smoke->tintAllColors( clientPlayerColor( thisPlayer ) );
-				// the tint leaves the first key alone, and in this template that key is an orange flash
-				smoke->m_colorKey[ 0 ].color = smoke->m_colorKey[ 1 ].color;
-				smoke->setFiniteSystemLifetime( SIGNAL_HALF_FRAMES );
-				smoke->setLifetimeRange( SIGNAL_HALF_FRAMES, SIGNAL_HALF_FRAMES );
-				// the template's second alpha key is its fade to nothing, timed for a five second puff
-				smoke->m_alphaKey[ 1 ].frame.setRaw( ConvertFramesToRetail( SIGNAL_HALF_FRAMES ) );	// the template keeps retail frames
-				smoke->m_alphaKey[ 0 ].var.setRange( SIGNAL_SMOKE_ALPHA_MIN, SIGNAL_SMOKE_ALPHA_MAX );
-				smoke->setSizeMultiplier( SIGNAL_SMOKE_SIZE_SCALE );
-				smoke->setBurstCountMultiplier( SIGNAL_SMOKE_DENSITY_SCALE );
-				Coord3D rise = { 1.0f, 1.0f, SIGNAL_SMOKE_RISE_SCALE };
-				smoke->setVelocityMultiplier( &rise );
-				TheInGameUI->addSignalMark( (SignalKind)kind, pos, clientPlayerColor( thisPlayer ), smoke->getSystemID() );
-			}
+			// the mark on the ground, no smoke (the owner had the coloured column taken out, 2026-11-29),
+			// gone on the frame the radar's mark dies
+			TheInGameUI->addSignalMark( (SignalKind)kind, pos, clientPlayerColor( thisPlayer ),
+				getFrame() + (UnsignedInt)( LOGICFRAMES_PER_SECOND * SIGNAL_SECONDS ) );
 
-			// the signal's own mark on the radar: its types are borrowed, and a "defend" is no finished building
-			TheRadar->createEvent( &pos, look.radarEvent, SIGNAL_SECONDS, RADAR_MARK_SIGNAL );
+			// the signal's own mark on the radar, in the sender's colour: its types are borrowed (the
+			// radar tells the three apart by them), and a "defend" is no finished building
+			TheRadar->createPlayerEvent( thisPlayer, &pos, look.radarEvent, SIGNAL_SECONDS, RADAR_MARK_SIGNAL );
 
 			UnicodeString announcement;
 			announcement.format( TheGameText->fetch( look.announcementLabel ), thisPlayer->getPlayerDisplayName().str() );
@@ -3090,11 +3084,11 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, AIGroup *orderedGroup 
 		// --------------------------------------------------------------------------------------------
 		case GameMessage::MSG_SELF_DESTRUCT:
 		{
-			// Direct Strike: his units die with him, his team's buildings go to a teammate (LaneWarStats.h)
-			const Bool laneWar = TheLaneWarDirector->isActive();
-			if (laneWar)
-				TheLaneWarStats->onPlayerLeft(thisPlayer);
-			thisPlayer->surrender(msg->getArgument(0)->boolean && !laneWar);
+			// Direct Strike: his units die with him, his team's buildings go to a teammate (DirectStrikeStats.h)
+			const Bool directStrike = TheDirectStrikeDirector->isActive();
+			if (directStrike)
+				TheDirectStrikeStats->onPlayerLeft(thisPlayer);
+			thisPlayer->surrender(msg->getArgument(0)->boolean && !directStrike);
 			// There is no reason to do any notification here, it now takes place in the victory conditions.
 			// bonehead.
 			break;

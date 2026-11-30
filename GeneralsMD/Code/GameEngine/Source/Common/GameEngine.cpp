@@ -42,6 +42,7 @@
 #include <thread>		// the picture cap spins its last millisecond on std::this_thread::yield
 
 #include "Lib/WideCharFns.h"
+#include "Common/EarlyCommandLine.h"
 
 #include "Common/ActionManager.h"
 #include "Common/AudioAffect.h"
@@ -101,6 +102,7 @@
 #include "GameLogic/Armor.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"		// the headless run summary reports the match's pathfinder totals
+#include "GameLogic/AodDirector.h"		// -aodlevel
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/Damage.h"
@@ -115,6 +117,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
 
+#include "GameClient/CampaignManager.h"		// -campaign
 #include "GameClient/ChromaKeyboard.h"
 #include "GameClient/CinemaDirector.h"
 #include "GameClient/Display.h"
@@ -957,6 +960,13 @@ static void startAutoSkirmish( Int numPlayersWanted )
 	TheSkirmishGameInfo->setSupplyPileLimit( TheGlobalData->m_supplyPileLimit );
 	TheSkirmishGameInfo->setStartShrouded( TheGlobalData->m_startShrouded );
 	TheSkirmishGameInfo->setDayNight( TheGlobalData->m_dayNight );
+	// -nosupplyregrow: the Supply Regrow box off for an -autoskirmish run; the replay's header carries it as RG=0
+	TheSkirmishGameInfo->setSupplyRegrow( findEarlyCommandLineOption( L"-nosupplyregrow" ) == NULL );
+	// -dsmixed: Direct Strike's Mixed box for an -autoskirmish run; the replay's header carries it as MX
+	TheSkirmishGameInfo->setDirectStrikeMixed( findEarlyCommandLineOption( L"-dsmixed" ) != NULL );
+	// -aodlevel <0..6>: Art of Defense's difficulty for an -autoskirmish run, Easy without it; the replay's header carries it as AL
+	char aodLevel[ 16 ];
+	TheSkirmishGameInfo->setAodLevel( findEarlyCommandLineValue( L"-aodlevel", aodLevel, sizeof( aodLevel ) ) ? Aod_clampLevel( atoi( aodLevel ) ) : AOD_LEVEL_EASY );
 	TheSkirmishGameInfo->setSuperweaponRestriction( (UnsignedShort)TheGlobalData->m_superweapons );
 	TheSkirmishGameInfo->setGameSpeedPercent( TheGlobalData->m_autoSkirmishGameSpeedPercent );
 	if (TheGlobalData->m_startingCash > 0)
@@ -1088,6 +1098,15 @@ static void startAutoNetGame( void )
 			TheGameEngine->setQuitting( TRUE );
 		}
 	}
+}
+
+/** -----------------------------------------------------------------------------------------------
+ * The same door, for -control's "netagain": a second -netgame match in the same process, on the
+ * same slot list and seed, once the first is cleared.  A test route for what a match leaves behind.
+ */
+void GameEngine_startNetGame( void )
+{
+	startAutoNetGame();
 }
 
 /** -----------------------------------------------------------------------------------------------
@@ -1458,6 +1477,9 @@ void GameEngine::init( int argc, char *argv[] )
 		/* The Apocalypse mode's zombies, their locomotors and weapons: every name new, so OVERWRITE,
 			 which MULTIFILE would refuse for an object that is not a reskin. */
 		ini.load( AsciiString( "Data\\INI\\ApocalypseReforged.ini" ), INI_LOAD_OVERWRITE, &xferCRC );
+		/* Art of Defense's resistances, armours only its director lays over a wave unit's own (AodDirector::resistShare):
+			 new names, so OVERWRITE, which MULTIFILE would drop as patches of armours never defined. */
+		ini.load( AsciiString( "Data\\INI\\AodReforged.ini" ), INI_LOAD_OVERWRITE, &xferCRC );
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -1633,6 +1655,20 @@ void GameEngine::init( int argc, char *argv[] )
 		// load the initial shell screen
 		//TheShell->push( AsciiString("Menus/MainMenu.wnd") );
 		
+		// -campaign <campaign> <mission>: the menu's campaign start (setCampaignAndMission), then -file's path
+		// with the mission's map, so its load screen, briefing and movies are the campaign's own
+		if (TheGlobalData->m_initialCampaign.isNotEmpty() && TheCampaignManager)
+		{
+			AsciiString mission = TheGlobalData->m_initialMission;
+			mission.toLower();	// the INI's names are kept lower case, and getMission compares as is
+			TheCampaignManager->setCampaignAndMission( TheGlobalData->m_initialCampaign, mission );
+			TheCampaignManager->setGameDifficulty( DIFFICULTY_NORMAL );
+			if (TheCampaignManager->getCurrentMission())
+				TheWritableGlobalData->m_initialFile = TheCampaignManager->getCurrentMap();
+			DEBUG_LOG(("-campaign: %s %s -> '%s'\n", TheGlobalData->m_initialCampaign.str(),
+				TheGlobalData->m_initialMission.str(), TheGlobalData->m_initialFile.str()));
+		}
+
 		// This allows us to run a map/reply from the command line
 		if (TheGlobalData->m_initialFile.isEmpty() == FALSE)
 		{
@@ -1740,6 +1776,14 @@ void GameEngine::init( int argc, char *argv[] )
 		RELEASE_CRASH(("Uncaught Exception during initialization."));
 	}
 
+	// Options > Skip Intro: -nologo's path, straight to the main menu with no EA logo and no sizzle.
+	if(TheGlobalData->m_skipIntro && TheGlobalData->m_playIntro)
+	{
+		TheWritableGlobalData->m_playIntro = FALSE;
+		TheWritableGlobalData->m_playSizzle = FALSE;
+		DEBUG_LOG(("GameEngine::init - Skip Intro: no EA logo, no sizzle\n"));
+	}
+
 	if(!TheGlobalData->m_playIntro)
 		TheWritableGlobalData->m_afterIntro = TRUE;
 
@@ -1802,6 +1846,13 @@ void GameEngine::init( int argc, char *argv[] )
 /** -----------------------------------------------------------------------------------------------
 	* Reset all necessary parts of the game engine to be ready to accept new game data 
 	*/
+static Bool theKeepNetworkThroughReset = FALSE;
+
+void GameEngine_keepNetworkThroughReset( Bool keep )
+{
+	theKeepNetworkThroughReset = keep;
+}
+
 void GameEngine::reset( void )
 {
 
@@ -1816,7 +1867,7 @@ void GameEngine::reset( void )
 		background->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
 	}
 	Bool deleteNetwork = false;
-	if (TheGameLogic->isInMultiplayerGame())
+	if (TheGameLogic->isInMultiplayerGame() && !theKeepNetworkThroughReset)
 		deleteNetwork = true;
 
 	// the clear-game tick resets from inside the tick; its sounds and effects have no game to play in
@@ -2264,6 +2315,25 @@ static UnsignedInt theShadowNotedDraws = 0;
 static Int64 thePassStart = 0;			///< execute's pass start, moved on by every extra picture
 static Int thePassPictures = 0;			///< the extra pictures this pass presented before its last
 
+/* Phase 7.0's split of the sync point (GameEngine.h, ParkPart): this picture's parts, taken and zeroed
+	 by GameEngine_noteFrameTime, and their sums over the pictures with a tick and those without. */
+static Real theParkMS[ PARK_COUNT ];
+static double theParkTickSum[ PARK_COUNT ];
+static double theParkNoTickSum[ PARK_COUNT ];
+static Int theSerialTicks = 0;
+static double theSerialTickSum = 0.0, theSerialFlushSum = 0.0;
+
+void GameEngine_noteParkMS( ParkPart part, Real ms )
+{
+	theParkMS[ part ] += ms;
+}
+
+void GameEngine_notePark( ParkPart part, Int64 start )
+{
+	const Int64 now = Clock_Ticks();
+	theParkMS[ part ] += engineElapsedMS( start, now );
+}
+
 void GameEngine_noteFrameTime( Real ms, UnsignedInt logicFrame );
 
 void GameEngine_noteExtraPicture( void )
@@ -2310,9 +2380,20 @@ void GameEngine_noteFrameTime( Real ms, UnsignedInt logicFrame )
 			++s_slowPassSkipped;
 	}
 
+	// this picture's sync point parts, its own whether or not anything counts them
+	Real park[ PARK_COUNT ];
+	for( Int i = 0; i < PARK_COUNT; ++i )
+	{
+		park[ i ] = theParkMS[ i ];
+		theParkMS[ i ] = 0.0f;
+	}
+
 	if( !theFrameTimesStarted )
 		return;
 	theFrameTimes.note( ms, logicFrame );
+	double *parkSum = thePassLogicTicks > 0 ? theParkTickSum : theParkNoTickSum;
+	for( Int i = 0; i < PARK_COUNT; ++i )
+		parkSum[ i ] += park[ i ];
 #ifdef DEBUG_LOGGING
 	// the sun's depth pass of this picture alone: an extra picture noted its share of the pass already
 	theShadowPassTimes.note( TheShadowMapMS - theShadowNotedMS, logicFrame );
@@ -2350,6 +2431,15 @@ static UnsignedInt theObjectPeakFrame = 0;
 static double theObjectSum = 0.0;
 static Int theObjectTicks = 0;
 
+void GameEngine_noteSerialTick( Real tickMS, Real flushMS )
+{
+	if( !theFrameTimesStarted )
+		return;
+	++theSerialTicks;
+	theSerialTickSum += tickMS;
+	theSerialFlushSum += flushMS;
+}
+
 void GameEngine_noteLogicTime( Real ms, UnsignedInt logicFrame )
 {
 	if( !theFrameTimesStarted )
@@ -2379,6 +2469,10 @@ static void startFrameTimeStats( void )
 	theObjectPeakFrame = 0;
 	theObjectSum = 0.0;
 	theObjectTicks = 0;
+	for( Int i = 0; i < PARK_COUNT; ++i )
+		theParkTickSum[ i ] = theParkNoTickSum[ i ] = 0.0;
+	theSerialTicks = 0;
+	theSerialTickSum = theSerialFlushSum = 0.0;
 	theFrameTimesStarted = TRUE;
 #ifdef DEBUG_LOGGING
 	memset( &theParticleCost, 0, sizeof(theParticleCost) );
@@ -2419,6 +2513,30 @@ static void reportFrameTimeStats( void )
 	DEBUG_LOG(("HEADLESS PASSES OVERLAPPED: %d | %.2f/%.2f/%.2f/%.2f ms mean/p50/p99/p99.9, every pass with the tick beside the render\n",
 						 theOverlapped.count(), PASS_SPLIT( theOverlapped )));
 	#undef PASS_SPLIT
+	// phase 7.0: the sync above, part by part, means over the same pictures; "other" is what no part names
+	for( Int withTick = 1; withTick >= 0; --withTick )
+	{
+		const FrameTimeHistogram &sync = withTick ? theTickSync : theRenderSync;
+		const double *sum = withTick ? theParkTickSum : theParkNoTickSum;
+		if( sync.count() <= 0 )
+			continue;
+		Real part[ PARK_COUNT ];
+		Real named = 0.0f;
+		for( Int i = 0; i < PARK_COUNT; ++i )
+		{
+			part[ i ] = (Real)( sum[ i ] / sync.count() );
+			named += part[ i ];
+		}
+		DEBUG_LOG(("HEADLESS PARK %s: %d | radar %.2f audio %.2f input %.2f gui %.2f drawables %.2f drawreads %.2f display %.2f messages %.2f view %.2f particles %.2f reads %.2f flush %.2f ui %.2f other %.2f | sync %.2f ms mean\n",
+							 withTick ? "TICK" : "NOTICK", sync.count(),
+							 part[ PARK_RADAR ], part[ PARK_AUDIO ], part[ PARK_INPUT ], part[ PARK_GUI ],
+							 part[ PARK_DRAWABLES ], part[ PARK_DRAWREADS ], part[ PARK_DISPLAY ], part[ PARK_MESSAGES ],
+							 part[ PARK_VIEW ], part[ PARK_PARTICLES ], part[ PARK_READS ], part[ PARK_FLUSH ], part[ PARK_UI ],
+							 sync.meanMS() - named, sync.meanMS()));
+	}
+	if( theSerialTicks > 0 )
+		DEBUG_LOG(("HEADLESS SERIAL TICKS: %d | tick %.2f flush %.2f ms mean, the tick as the logic thread timed it and the flush after it, both in the pass's logic time\n",
+							 theSerialTicks, (Real)( theSerialTickSum / theSerialTicks ), (Real)( theSerialFlushSum / theSerialTicks )));
 	if (TheGlobalData)
 	{
 		const char *lodName = "off";
@@ -3358,6 +3476,16 @@ void GameEngine::planLogicPass( LogicPassPlan &plan )
 		mayCatchUp = (m_maxFPS > 0);
 	}
 
+	/* -control's step holds an offline match in lockstep: no clock, the frames a step asks for run back
+		 to back and nothing runs between steps.  Never a network game; step refuses one. */
+	if (ControlServer_isLockstep() && !networkPaced)
+	{
+		s_logicAccumMs = 0.0f;
+		fastMode = TRUE;
+		logicFrameDue = ControlServer_stepFramesOwed() > 0;
+		mayCatchUp = TRUE;
+	}
+
 	if (!logicMayRun)
 	{
 		// A paused game, or one waiting on the network, is not falling behind - it is stopped.
@@ -3384,8 +3512,9 @@ void GameEngine::planLogicPass( LogicPassPlan &plan )
 	 draw would move the frame the picture is numbered by while it is drawn. */
 Bool GameEngine::planOverlappedTick( void )
 {
+	// a -control step runs its frames back to back after the draw, in planLogicPass's lockstep branch
 	if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame()
-			|| TheGameLogic->isLoadingMap() || isVideoPass())
+			|| TheGameLogic->isLoadingMap() || isVideoPass() || ControlServer_isLockstep())
 		return FALSE;
 #ifdef DEBUG_CRC
 	// VERIFY_CRC's two CRCs stand round the client update, and a tick beside its draw would be inside them
@@ -3478,6 +3607,7 @@ void GameEngine::update( void )
 			TheRadar->UPDATE();
 #ifdef DEBUG_LOGGING
 			tRadarEnd = Clock_Ticks();
+			GameEngine_noteParkMS( PARK_RADAR, engineElapsedMS( tClientStart, tRadarEnd ) );
 #endif
 
 			/// @todo Move audio init, update, etc, into GameClient update
@@ -3485,6 +3615,7 @@ void GameEngine::update( void )
 			TheAudio->UPDATE();
 #ifdef DEBUG_LOGGING
 			tAudioEnd = Clock_Ticks();
+			GameEngine_noteParkMS( PARK_AUDIO, engineElapsedMS( tRadarEnd, tAudioEnd ) );
 #endif
 			TheGameClient->UPDATE();
 			if (TheGlobalData->m_drawDelayMS > 0)
@@ -3588,6 +3719,18 @@ void GameEngine::update( void )
 				// -maxframes' frame ends the burst, its CRC logged as it finishes (noteFrameLimit)
 				if (noteFrameLimit() && frameLimitOvershoot() == 0)
 					break;
+
+				/* -control's step: its frames back to back, no picture between them, until it has had them
+					 all.  A long one hands the pass back now and then, so the window keeps answering Windows. */
+				if (ControlServer_isLockstep() && !networkPaced)
+				{
+					const Real LOCKSTEP_BURST_MS = 250.0f;
+					tCatchupNow = Clock_Ticks();
+					if (ControlServer_stepFramesOwed() <= 0 || !TheGameLogic->isInGame()
+							|| engineElapsedMS( tCatchupStart, tCatchupNow ) > LOCKSTEP_BURST_MS)
+						break;
+					continue;
+				}
 
 				if (!mayCatchUp)
 					break;

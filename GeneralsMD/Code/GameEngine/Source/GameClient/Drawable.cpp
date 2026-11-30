@@ -57,7 +57,7 @@
 
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"		// for logic frame count
-#include "GameLogic/LaneWarDirector.h"
+#include "GameLogic/DirectStrikeDirector.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 
@@ -72,6 +72,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/Module/SlowDeathBehavior.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "Common/Upgrade.h"
 #include "GameLogic/Module/StealthUpdate.h"
@@ -138,6 +139,95 @@ static Bool theStealthCloakDrawn = TRUE;
 void Drawable::noteStealthCloakDrawn( Bool drawn )
 {
 	theStealthCloakDrawn = drawn;
+}
+
+// The burn-away at the end of a death (Drawable::takeDissolve).  Wall seconds, short like the fork's
+// other smoke and fire (about two and a half seconds), cut to what is left before the object goes.
+static const Real DISSOLVE_SECONDS = 2.2f;
+static const char *const DISSOLVE_SMOKE = "ReforgedDissolveSmoke";
+static const Real DISSOLVE_NO_Z = -1.0e30f;	// m_dissolveZ before any walk has seen the object dead
+// whether the main pass can draw it (noteDissolveDrawn); until it says so the dead sink as in 2003
+static Bool theDissolveDrawn = FALSE;
+// the logic frame the sync walk last saw and the clock then, so the draw moves the burn between ticks
+static UnsignedInt theDissolveFrame = 0;
+static UnsignedInt theDissolveFrameMs = 0;
+static UnsignedInt stealthClockNow( Bool &onPicture );
+
+void Drawable::noteDissolveDrawn( Bool drawn )
+{
+	theDissolveDrawn = drawn;
+}
+
+/** GameClient::update's sync walk, outside the tick's window, for a dead object.  Until its death
+	* starts the retail sink the height it lies at is kept; the frame the sink starts, the burn begins
+	* there, with a wisp of smoke.  The object goes on sinking and is destroyed on its own frame: only
+	* the drawing changes, so the CRC and every replay stay as they were. */
+void Drawable::takeDissolve( const Object *object )
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if( now != theDissolveFrame )
+	{
+		Bool onPicture = FALSE;
+		theDissolveFrame = now;
+		theDissolveFrameMs = stealthClockNow( onPicture );
+	}
+	if( !theDissolveDrawn )
+	{
+		// Classic switched on mid-burn, or a device without it: back to the sink where the object is
+		m_dissolveStartFrame = 0;
+		m_dissolveZ = object->getPosition()->z;
+		return;
+	}
+	if( m_dissolveStartFrame != 0 )
+		return;
+	const UnsignedInt wanted = (UnsignedInt)( DISSOLVE_SECONDS * LOGICFRAMES_PER_SECOND );
+	UnsignedInt framesLeft = 0;
+	Bool sinking = FALSE;
+	Bool reported = FALSE;
+	for( BehaviorModule **module = object->getBehaviorModules(); *module && !reported; ++module )
+	{
+		const SlowDeathBehaviorInterface *death = (*module)->getSlowDeathBehaviorInterface();
+		reported = death != NULL && death->getSinkForDraw( framesLeft, sinking );
+	}
+	// from the sink's first frame, or the burn's length before the destruction when that comes first:
+	// a hulk destroyed a second into its sink burned for that second only
+	if( !reported || ( !sinking && framesLeft > wanted ) )
+	{
+		// not while held: a soldier snagged in a tree has been dropped already (SlowDeathBehavior::update)
+		if( !object->isDisabledByType( DISABLED_HELD ) || m_dissolveZ == DISSOLVE_NO_Z )
+			m_dissolveZ = object->getPosition()->z;
+		return;
+	}
+	// a save loaded mid-sink, or a death that started sinking between two walks: where it is now
+	if( m_dissolveZ == DISSOLVE_NO_Z )
+		m_dissolveZ = object->getPosition()->z;
+	m_dissolveStartFrame = now;
+	const UnsignedInt least = (UnsignedInt)( LOGICFRAMES_PER_SECOND / 4 );
+	// never past the object's own end: a burn cut off by the destruction pops out half done
+	m_dissolveFrames = framesLeft < least ? max( (UnsignedInt)1, framesLeft ) : min( wanted, framesLeft );
+	m_dissolve = 0.0f;
+
+	// a wisp off it while it burns, as wide as it is
+	const ParticleSystemTemplate *smoke = TheParticleSystemManager ? TheParticleSystemManager->findTemplate( DISSOLVE_SMOKE ) : NULL;
+	if( smoke && !getFullyObscuredByShroud() )
+	{
+		ParticleSystem *system = TheParticleSystemManager->createParticleSystem( smoke );
+		if( system )
+		{
+			const GeometryInfo &geometry = getTemplate()->getTemplateGeometryInfo();
+			Coord3D at = *object->getPosition();
+			at.z = m_dissolveZ + geometry.getMaxHeightAbovePosition() * 0.3f;
+			system->setPosition( &at );
+			Coord3D half;
+			half.x = max( 1.0f, geometry.getMajorRadius() * 0.7f );
+			half.y = max( 1.0f, ( geometry.getGeomType() == GEOMETRY_BOX ? geometry.getMinorRadius() : geometry.getMajorRadius() ) * 0.7f );
+			half.z = max( 1.0f, geometry.getMaxHeightAbovePosition() * 0.3f );
+			system->setEmissionVolumeBox( half );
+			// a soldier's wisp is a third of a tank's
+			system->setSizeMultiplier( clamp( 0.35f, geometry.getMajorRadius() / 12.0f, 1.6f ) );
+			system->setFiniteSystemLifetime( m_dissolveFrames );
+		}
+	}
 }
 
 // The stealth fade clock now: a recorded picture's own time inside a -video range, as the shader's
@@ -892,6 +982,10 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatus statusBit
 	m_objectForDraw.safeOcclusionFrame = 0;
 	m_objectForDraw.layer = LAYER_GROUND;
 	m_objectForDraw.layerHeight = 0.0f;
+	m_dissolveStartFrame = 0;
+	m_dissolveFrames = 1;
+	m_dissolveZ = DISSOLVE_NO_Z;
+	m_dissolve = 0.0f;
 	m_lookForDraw.hidden = FALSE;
 	m_lookForDraw.fullyObscured = FALSE;
 	m_lookForDraw.drawsInMirror = FALSE;
@@ -1078,11 +1172,20 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatus statusBit
 	* on, taken away by the destructor.  updateDrawable also runs from the tick (StealthUpdate's disguise
 	* calls it), so a call on the logic thread or one of its workers returns at once: the map and the
 	* floating text list are the main thread's alone, and its next walk counts the drop.  The frames are
-	* logic frames read on the client side; nothing here is written back. */
+	* logic frames read on the client side; nothing here is written back.
+	*
+	* Only units and structures a weapon can hurt take a figure.  Helpers carry bodies too, and lose
+	* health no player would call damage: a Dragon Tank's fire wall is a row of UNATTACKABLE segments
+	* with an ImmortalBody that burn each other down to 1 health (a field of figures over bare ground),
+	* and a crate's parachute (UNATTACKABLE, 100000 health) is killed the moment it lands, on the
+	* Supply Drop Zone's pad.  A change of max health is no hit either: a body rescaled with
+	* PRESERVE_RATIO (a lobby handicap when a garrison hands a building to its new owner, Hold the Line
+	* ending on a whole army) loses health in proportion, and that drop only moves the mark. */
 //-------------------------------------------------------------------------------------------------
 struct DamageNumberState
 {
 	Real lastHealth;
+	Real lastMaxHealth;
 	Real pending;
 	UnsignedInt shownFrame;
 };
@@ -1095,20 +1198,27 @@ static void showDamageNumber( Drawable *draw, const Object *obj, UnsignedInt now
 	const BodyModuleInterface *body = obj->getBodyModule();
 	if( body == NULL || TheInGameUI == NULL || TheGlobalData->m_headless )
 		return;
+	if( obj->isKindOf( KINDOF_UNATTACKABLE ) || !( obj->isKindOf( KINDOF_INFANTRY ) || obj->isKindOf( KINDOF_VEHICLE )
+			|| obj->isKindOf( KINDOF_AIRCRAFT ) || obj->isKindOf( KINDOF_STRUCTURE ) ) )
+		return;
 	const UnsignedInt gather = LOGICFRAMES_PER_SECOND * 2 / 5;		// at most a figure every 0.4 wall seconds
 	const Real health = body->getHealth();
+	const Real maxHealth = body->getMaxHealth();
 	std::map<DrawableID, DamageNumberState>::iterator it = theDamageNumbers.find( draw->getID() );
 	if( it == theDamageNumbers.end() )
 	{
 		// first sight sets the mark and shows nothing; shownFrame a whole gather back (unsigned, so it
 		// wraps alike early on) lets the first hit rise at once
-		DamageNumberState fresh = { health, 0.0f, now - gather };
+		DamageNumberState fresh = { health, maxHealth, 0.0f, now - gather };
 		theDamageNumbers.insert( std::make_pair( draw->getID(), fresh ) );
 		return;
 	}
 	DamageNumberState &state = it->second;
-	state.pending += max( 0.0f, state.lastHealth - health );
+	// a hit landing on the very look the max health changed goes uncounted; the rescale is the likelier drop
+	if( maxHealth == state.lastMaxHealth )
+		state.pending += max( 0.0f, state.lastHealth - health );
 	state.lastHealth = health;
+	state.lastMaxHealth = maxHealth;
 	if( state.pending > 0.0f && now - state.shownFrame >= gather )
 	{
 		// what the player cannot see takes no figure: a stealthed unit, or one under fog or shroud
@@ -1703,18 +1813,20 @@ const Vector3 * Drawable::getTintColor( void ) const
 
 }
 //-------------------------------------------------------------------------------------------------
+/** The tint an order's target blips in: the local player's house colour, made once a sync point by
+	* Drawable_flashOrderTargets. One for every drawable, since every flash is the same player's order. */
+static Vector3 s_orderFlashTint( 0.55f, -0.2f, -0.2f );
+
+//-------------------------------------------------------------------------------------------------
 /** get SELECTION color value to add to ALL LIGHTS when drawing */
 //-------------------------------------------------------------------------------------------------
 const Vector3 * Drawable::getSelectionColor( void )	const
 {
 	if( LogicThread::isInsideWindow() )
 		return m_lookForDraw.hasSelectionColor ? &m_lookForDraw.selectionColor : NULL;
-	// the target of the local player's order, lit for a blip (Drawable_flashOrderTargets)
-	// summed into every scene light and the ambient like the Hit Flash: red comes from taking green and
-	// blue away, since a positive tint on all three only pushes a bright target toward white
-	static const Vector3 ORDER_FLASH_RED( 0.5f, -0.6f, -0.6f );
+	// the target of the local player's order, lit for a blip in his own colour (Drawable_flashOrderTargets)
 	if( m_orderFlash )
-		return &ORDER_FLASH_RED;
+		return &s_orderFlashTint;
 	if (m_selectionFlashEnvelope)
 	{
 		if (m_selectionFlashEnvelope->isEffective())
@@ -1780,15 +1892,15 @@ void Drawable::startCollapse()
 }
 
 //-------------------------------------------------------------------------------------------------
-void Drawable::reactToImpact( const Coord3D &pos, Real radius, const Coord3D *source )
+void Drawable::reactToImpact( const Coord3D &pos, Real radius, const Coord3D *source, DamageType damageType )
 {
 	if( !m_takesImpacts )
 		return;
 	const Bool hasSource = source != NULL;
 	const Coord3D from = hasSource ? *source : pos;
-	doClientWork( [this, pos, radius, hasSource, from]() {
+	doClientWork( [this, pos, radius, hasSource, from, damageType]() {
 		for( DrawModule **dm = getDrawModulesNonDirty(); *dm; ++dm )
-			(*dm)->reactToImpact( pos, radius, hasSource ? &from : NULL );
+			(*dm)->reactToImpact( pos, radius, hasSource ? &from : NULL, damageType );
 	}, WORK_AFTER_FLUSH );
 }
 
@@ -2017,8 +2129,9 @@ void Drawable::updateDrawable( void )
 
 	// Hit Flash: the body stamps the frame it last took damage (healing does not stamp it), and a new
 	// stamp lights the drawable through the selection flash's envelope.  Read here, outside the render
-	// window, like the dead check above; the logic never sees the option.
-	if( TheGlobalData->m_hitFlash && obj )
+	// window, like the dead check above; the logic never sees the option.  Skipped when the tick runs
+	// this (StealthUpdate's disguise), as Damage Numbers is: the next client walk takes the stamp.
+	if( TheGlobalData->m_hitFlash && obj && !LogicThread::t_isLogicThread && !LogicThread::t_isLogicWorker )
 	{
 		const BodyModuleInterface *body = obj->getBodyModule();
 		const UnsignedInt hitFrame = body ? body->getLastDamageTimestamp() : 0xffffffff;
@@ -3787,6 +3900,19 @@ void Drawable::draw( View *view )
 #endif
 	}
 
+	// Burning away where it stood (takeDissolve): held at that height while the object sinks, and how
+	// far the burn has gone, moved on between ticks by the clock and held still with the game paused.
+	if( m_dissolveStartFrame != 0 )
+	{
+		Real between = 0.0f;
+		if( theStealthClockMs > theDissolveFrameMs )
+			between = min( 1.0f, (Real)( theStealthClockMs - theDissolveFrameMs ) * (Real)LOGICFRAMES_PER_SECOND * 0.001f );
+		const Real burned = ( (Real)( theDissolveFrame - m_dissolveStartFrame ) + between ) / (Real)m_dissolveFrames;
+		m_dissolve = burned < 1.0f ? burned : 1.0f;
+		// by the difference, so an instance matrix's own lift is kept
+		transformMtx.Adjust_Z_Translation( m_dissolveZ - getTransformMatrix()->Get_Z_Translation() );
+	}
+
 	applyPhysicsXform(&transformMtx);
 
 	for (DrawModule** dm = getDrawModules(); *dm; ++dm)
@@ -3948,7 +4074,7 @@ Real Drawable_attackOrderSeconds( DrawableID id )
 	return -1.0f;
 }
 
-/** The objects the local player's orders were aimed at. Each one's model blips full red
+/** The objects the local player's orders were aimed at. Each one's model blips in his house colour
 	* ORDER_FLASH_BLIPS times, the instant the click lands, as quick click feedback: lit, dark, lit, off.
 	* The tint goes on and off outright through the selection colour (setOrderFlash, getSelectionColor),
 	* not the selection flash's envelope, which steps on logic frames and fades. A phase lasts its
@@ -3989,8 +4115,37 @@ void Drawable_noteOrderTarget( ObjectID target )
 	s_orderTargets.push_back( stamp );
 }
 
+/** The order flash's tint from the local player's house colour. W3DScene sums it into every scene
+	* light and the ambient, two to four times over on a face, so a plain positive colour only pushes a
+	* bright target toward white. The hue is the colour's offset from its own grey, stretched to the same
+	* reach for every house colour (a pale one would otherwise barely show), so the colour's own channels
+	* rise and the others fall, with a small lift on top. A grey house colour just brightens. Full red
+	* came out at (0.5, -0.6, -0.6) before and read too strong; it is (0.55, -0.2, -0.2) here. */
+static void updateOrderFlashTint( void )
+{
+	const Player *local = ThePlayerList ? ThePlayerList->getLocalPlayer() : NULL;
+	if( local == NULL )
+		return;
+	RGBColor house;
+	house.setFromInt( clientPlayerColor( local ) );
+	const Real grey = ( house.red + house.green + house.blue ) / 3.0f;
+	const Real dr = house.red - grey, dg = house.green - grey, db = house.blue - grey;
+	const Real reach = MAX( fabs( dr ), MAX( fabs( dg ), fabs( db ) ) );
+	const Real HUE = 0.5f;		// the largest channel's push off grey
+	const Real LIFT = 0.05f;
+	if( reach < 0.05f )
+	{
+		s_orderFlashTint.Set( 0.3f, 0.3f, 0.3f );
+		return;
+	}
+	const Real k = HUE / reach;
+	s_orderFlashTint.Set( dr * k + LIFT, dg * k + LIFT, db * k + LIFT );
+}
+
 void Drawable_flashOrderTargets( void )
 {
+	if( !s_orderTargets.empty() )
+		updateOrderFlashTint();
 	for( size_t i = 0; i < s_orderTargets.size(); ++i )
 	{
 		OrderTargetStamp& stamp = s_orderTargets[ i ];
@@ -4386,7 +4541,7 @@ void Drawable::drawIconUI( void )
 	if( barOnly && !TheGlobalData->m_directorRecord )
 		return;
 
-	// a Lane War plot unit is a piece on a board: the board shows nothing over it
+	// a Direct Strike plot unit is a piece on a board: the board shows nothing over it
 	if( m_iconUIHidden )
 		return;
 
@@ -4976,7 +5131,7 @@ void Drawable::drawUIText()
 
 	// Direct Strike puts every wave in a formation to hold it to its slowest unit's speed; the player
 	// never made it, so it wears no F there
-	if ( obj->getFormationID() != NO_FORMATION_ID && ( TheLaneWarDirector == NULL || !TheLaneWarDirector->isActive() ) )
+	if ( obj->getFormationID() != NO_FORMATION_ID && ( TheDirectStrikeDirector == NULL || !TheDirectStrikeDirector->isActive() ) )
 	{
 		//draw an F, here
 		Coord3D p;

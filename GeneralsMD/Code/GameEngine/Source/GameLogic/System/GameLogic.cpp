@@ -94,12 +94,14 @@
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ApocalypseDirector.h"
+#include "GameLogic/AodDirector.h"
 #include "GameLogic/DayNightCycle.h"
-#include "GameLogic/LaneWarDirector.h"
-#include "GameLogic/LaneWarStats.h"
+#include "GameLogic/DirectStrikeDirector.h"
+#include "GameLogic/DirectStrikeStats.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/DeliverPayloadAIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CreateModule.h"
@@ -264,6 +266,7 @@ GameLogic::GameLogic( void )
 	m_frame = 0;
 	m_frameForClient = 0;
 	m_frameObjectsChangedTriggerAreas = 0;
+	m_frameObjectsChangedTriggerAreasFromSave = 0;
 	m_width = 0;
 	m_height = 0;
 	m_objList = NULL;
@@ -287,6 +290,7 @@ GameLogic::GameLogic( void )
 	m_techRespawnDelay = 0;
 	m_supplyPileLimit = 0;
 	m_dayNight = FALSE;
+	m_supplyRegrow = TRUE;
 	m_loadedRandomPending = FALSE;
 	m_loadedSleepyPending = FALSE;
 	m_gamePaused = FALSE;
@@ -483,10 +487,12 @@ void GameLogic::reset( void )
 {
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();
-	TheLaneWarDirector->reset();
-	TheLaneWarStats->reset();
+	TheDirectStrikeDirector->reset();
+	TheDirectStrikeStats->reset();
 	TheApocalypseDirector->reset();
+	TheAodDirector->reset();
 	m_dayNight = FALSE;	// a load sets it from the save before its objects, a new game from its options
+	m_supplyRegrow = TRUE;	// the same
 	DayNight_resetPicture();	// the shadow's darkness back; the next map keeps its own light
 
 	// a load that failed part way must not hand its stream or heap order to the next one
@@ -523,6 +529,7 @@ void GameLogic::reset( void )
 	m_pendingTechBuildings.clear();
 
 	m_frameObjectsChangedTriggerAreas = 0;
+	m_frameObjectsChangedTriggerAreasFromSave = 0;
 
 	TheGhostObjectManager->reset();
 	ThePartitionManager->reset();
@@ -863,6 +870,90 @@ static void populateRandomSideAndColor( GameInfo *game )
 }
 
 // ------------------------------------------------------------------------------------------------
+/* EA's deal below places seat by seat: a team's first seat goes farthest from everyone, the rest to the
+	 free spot nearest that first one.  With three or four teams on a twelve-player map the nearest spots
+	 are often gone, so a seat landed in another team's corner and the player saw an enemy base among his
+	 allies (Jach, v4.5.0).  This pass trades spots between seats of different teams, two at a time or
+	 three round in a ring, while the trade shortens the teams' summed distances between their own members.
+	 Swaps alone stopped short on the generated map of seed 3 (half its 4v4v4 deals still mixed); with the
+	 rings every 4v4v4 deal there reaches the best split there is.  The set of spots used stays the deal's.
+	 Seat order and plain float sums, so every machine trades the same. */
+// ------------------------------------------------------------------------------------------------
+/// the summed distance from a spot to the seat's teammates where they stand; nothing for a seat with no team
+static Real teamPull( Int seat, Int at, const Int team[MAX_SLOTS], const Int spot[MAX_SLOTS],
+	const Real distance[MAX_SLOTS][MAX_SLOTS] )
+{
+	Real sum = 0.0f;
+	if (team[seat] < 0)
+		return sum;
+	for (Int m = 0; m < MAX_SLOTS; ++m)
+		if (m != seat && team[m] == team[seat] && spot[m] >= 0)
+			sum += distance[at][spot[m]];
+	return sum;
+}
+
+void TightenTeamStartSpots( const Int team[MAX_SLOTS], Int spot[MAX_SLOTS], const Bool movable[MAX_SLOTS],
+	const Real distance[MAX_SLOTS][MAX_SLOTS] )
+{
+	const Real MIN_GAIN = 1.0f;	// world units; a trade must earn this, so rounding cannot trade back and forth
+	for (Int pass = 0; pass < MAX_SLOTS * MAX_SLOTS; ++pass)	// each trade shortens the sum, this is a fence
+	{
+		Bool traded = FALSE;
+		// two seats of different teams swap; a teammate is never one of the pair, so each pull is exact
+		for (Int a = 0; a < MAX_SLOTS; ++a)
+		{
+			if (!movable[a] || spot[a] < 0)
+				continue;
+			for (Int b = a + 1; b < MAX_SLOTS; ++b)
+			{
+				if (!movable[b] || spot[b] < 0 || team[a] == team[b])
+					continue;
+				const Int sa = spot[a], sb = spot[b];
+				const Real gain = teamPull(a, sa, team, spot, distance) - teamPull(a, sb, team, spot, distance)
+					+ teamPull(b, sb, team, spot, distance) - teamPull(b, sa, team, spot, distance);
+				if (gain > MIN_GAIN)
+				{
+					spot[a] = sb;
+					spot[b] = sa;
+					traded = TRUE;
+				}
+			}
+		}
+		if (traded)
+			continue;
+		// no swap left: three seats of three teams pass their spots round, a to b's, b to c's, c to a's
+		for (Int a = 0; a < MAX_SLOTS && !traded; ++a)
+		{
+			if (!movable[a] || spot[a] < 0)
+				continue;
+			for (Int b = 0; b < MAX_SLOTS && !traded; ++b)
+			{
+				if (!movable[b] || spot[b] < 0 || team[b] == team[a])
+					continue;
+				for (Int c = 0; c < MAX_SLOTS && !traded; ++c)
+				{
+					if (!movable[c] || spot[c] < 0 || team[c] == team[a] || team[c] == team[b])
+						continue;
+					const Int sa = spot[a], sb = spot[b], sc = spot[c];
+					const Real gain = teamPull(a, sa, team, spot, distance) - teamPull(a, sb, team, spot, distance)
+						+ teamPull(b, sb, team, spot, distance) - teamPull(b, sc, team, spot, distance)
+						+ teamPull(c, sc, team, spot, distance) - teamPull(c, sa, team, spot, distance);
+					if (gain > MIN_GAIN)
+					{
+						spot[a] = sb;
+						spot[b] = sc;
+						spot[c] = sa;
+						traded = TRUE;
+					}
+				}
+			}
+		}
+		if (!traded)
+			return;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void populateRandomStartPosition( GameInfo *game )
 {
@@ -938,6 +1029,14 @@ static void populateRandomStartPosition( GameInfo *game )
 			hasStartSpotBeenPicked = TRUE;
 			taken[posIdx] = TRUE;
 		}
+	}
+	// the seats the deal below places; a spot a player picked in the room stays his
+	Bool dealt[MAX_SLOTS];
+	for (i=0; i<MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game->getConstSlot(i);
+		dealt[i] = slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER
+			&& !(slot->getStartPos() >= 0 && slot->getStartPos() < numPlayers);
 	}
 
 #if 0  //GS  The old way puts everyone as far apart as possible.
@@ -1106,6 +1205,29 @@ static void populateRandomStartPosition( GameInfo *game )
 	} //for i
 #endif 0
 
+	// then draw each team together where the seat-by-seat deal mixed them
+	{
+		Int team[MAX_SLOTS], spot[MAX_SLOTS];
+		for (i=0; i<MAX_SLOTS; ++i)
+		{
+			const GameSlot *slot = game->getConstSlot(i);
+			const Bool plays = slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER;
+			team[i] = plays ? slot->getTeamNumber() : -1;
+			spot[i] = plays && slot->getStartPos() >= 0 && slot->getStartPos() < numPlayers ? slot->getStartPos() : -1;
+		}
+		TightenTeamStartSpots(team, spot, dealt, startSpotDistance);
+		for (i=0; i<MAX_SLOTS; ++i)
+		{
+			if (dealt[i] && spot[i] != game->getConstSlot(i)->getStartPos())
+			{
+				DEBUG_LOG(("Start position %d moves from %d to %d, nearer its team %d\n", i, game->getConstSlot(i)->getStartPos(), spot[i], team[i]));
+				game->getSlot(i)->setStartPos(spot[i]);
+			}
+			if (spot[i] >= 0)
+				DEBUG_LOG(("Start spot: slot %d, team %d, start %d\n", i, team[i], spot[i]));
+		}
+	}
+
 	// now go back & assign observer spots
 	Int numPlayersInGame = 0;
 	for (i=0; i<MAX_SLOTS; ++i)
@@ -1218,7 +1340,7 @@ void GameLogic::refuseCorruptMap( void )
 /** A map object whose originalOwner reads "StartOwner:1,3,5" belongs to the playable player standing
 	on the first of those start positions (1-based, Player_N_Start) that anybody holds, or to the
 	neutral player when none is. A map cannot name a lobby slot for an object, since which slot takes
-	which start is chosen in the lobby; the random map generator's Lane War map owns each team's
+	which start is chosen in the lobby; the random map generator's Direct Strike map owns each team's
 	fortress and towers this way. The start positions are in the game setup every machine and the
 	replay agree on, and the player list is walked in its own order, so every machine picks the same
 	player. A load with no game setup (a map opened on its own) has no seats, and the map's own sides
@@ -1369,6 +1491,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 		TheWritableGlobalData->m_noTacticsSlotParity = -1;						// -notactics
 		TheWritableGlobalData->m_aiKnobsOffParity = -1;								// -aiknobsoff
 		TheWritableGlobalData->m_aiKnobsOffMask = 0;
+		TheWritableGlobalData->m_aiKnobsOffMask2 = 0;
 		TheWritableGlobalData->m_turbo = FALSE;												// -turbo
 		TheWritableGlobalData->m_noDraw = 0;													// -jumpToFrame, -noDraw
 #if defined(_DEBUG) || defined(_INTERNAL)
@@ -1435,8 +1558,10 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
       m_supplyPileLimit = TheGameInfo->getSupplyPileLimit();
       /* Only the game's own options decide it: the lobby box, or a network game's and a replay's DN
          from the host's string.  -daynight reaches it as TheSkirmishGameInfo's box for an
-         -autoskirmish run and nowhere else, so it is dead in a network game. */
+         -autoskirmish run and as every copy's own string in a -netgame, never in a lobby game. */
       m_dayNight = TheGameInfo->getDayNight();
+      // the host's box, read from the options every seat and the replay share; no switch reaches it
+      m_supplyRegrow = TheGameInfo->getSupplyRegrow();
     }
     else
     {
@@ -1448,6 +1573,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
       m_techRespawnDelay = 0;
       m_supplyPileLimit = 0;
       m_dayNight = FALSE;
+      m_supplyRegrow = TRUE;
     }
 
     /* Pro Rules hold in the modes people play each other in, when the lobby's check box is ticked,
@@ -1811,6 +1937,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 		// if there are no other teams (happens for debugging) don't end the game immediately
 		Int numTeams = 0; // this can be higher than expected, but is accurate for determining 0, 1, 2+
 		Int lastTeam = -1;
+		Int seated = 0;
 		if (game)
 		{
 			for (int i=0; i<MAX_SLOTS; ++i)
@@ -1818,6 +1945,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 				const GameSlot *slot = game->getConstSlot(i);
 				if (slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
 				{
+					++seated;
 					if (slot->getTeamNumber() == -1 || slot->getTeamNumber() != lastTeam)
 					{
 						++numTeams;
@@ -1827,9 +1955,16 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 			}
 		}
 
-		if (numTeams > 1)
+		/* An Apocalypse map wants them on one team too: its seats are one alliance against the dead, and
+			 without these scripts the last seat falling brought no end window, timer or score screen.  The
+			 director is not awake yet, so its marker decides, as for the day and night latch below.  An Art of
+			 Defense room puts every seat on one team (FitAodRoom), and two or more seats take the scripts as they
+			 did with no team each; a seat alone goes without, as before. */
+		const Bool aodMap = TheTerrainLogic->getTriggerAreaByName( "AOD_Exit" ) != NULL;
+		if (numTeams > 1 || TheTerrainLogic->getWaypointByName( "Apocalypse_Centre" ) != NULL || (aodMap && seated > 1))
 		{
 			// add in the multiplayer victory/defeat scripts
+			DEBUG_LOG(("startNewGame: the multiplayer victory and defeat scripts go in (%d lobby teams)\n", numTeams));
 			AsciiString path = "Data\\Scripts\\MultiplayerScripts.scb";
 			CachedFileInputStream theInputStream;
 			if (theInputStream.open(path))
@@ -1866,6 +2001,8 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 					scripts[i]->deleteInstance();
 				}
 			}
+			else
+				DEBUG_LOG(("startNewGame: no %s, so this match has no end window and no end timer\n", path.str()));
 		}
 
 		/*
@@ -2085,7 +2222,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 
 	/* The cycle off before the map's own objects are made on a map that carries either mode's marker, the
 		 ones the directors' newMap first looks for below: a drawable made while the cycle reads on takes no
-		 NIGHT state (Drawable's time of day, Object's objectTime 2), so a night Apocalypse or Lane War map
+		 NIGHT state (Drawable's time of day, Object's objectTime 2), so a night Apocalypse or Direct Strike map
 		 with the box ticked kept its placed objects on day models after the latch below turned it off.
 		 The waypoints and trigger areas are the map file's, read by TerrainLogic::loadMap. */
 	if (!loadingSaveGame && m_dayNight
@@ -2274,22 +2411,27 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
-	// a Lane War map turns the mode on (LaneWarDirector.h): no starting base, and only the fortresses
+	// a Direct Strike map turns the mode on (DirectStrikeDirector.h): no starting base, and only the fortresses
 	// decide the match
-	TheLaneWarDirector->newMap( loadingSaveGame );
-	if (TheLaneWarDirector->isActive())
-		TheVictoryConditions->setVictoryConditions(VICTORY_LANEWAR);
+	TheDirectStrikeDirector->newMap( loadingSaveGame );
+	if (TheDirectStrikeDirector->isActive())
+		TheVictoryConditions->setVictoryConditions(VICTORY_DIRECTSTRIKE);
 
 	// an Apocalypse map turns that mode on (ApocalypseDirector.h): the seats lose together, the dead never
 	TheApocalypseDirector->newMap( loadingSaveGame );
 	if (TheApocalypseDirector->isActive())
 		TheVictoryConditions->setVictoryConditions(VICTORY_NOUNITS | VICTORY_NOBUILDINGS | VICTORY_APOCALYPSE);
 
+	// an Art of Defense map turns that mode on (AodDirector.h): the seats win together once every wave is seen off
+	TheAodDirector->newMap( loadingSaveGame );
+	if (TheAodDirector->isActive())
+		TheVictoryConditions->setVictoryConditions(VICTORY_NOUNITS | VICTORY_NOBUILDINGS | VICTORY_AOD);
+
 	/* The day and night cycle stands down under both modes, which run their own light through the same
 		 tables.  Settled once here, so DayNight_isOn reads one saved Bool and nothing a load fills in
 		 later; the objects placed so far looked on frame 0, which is day either way. */
 	if (!loadingSaveGame)
-		m_dayNight = m_dayNight && !TheLaneWarDirector->isActive() && !TheApocalypseDirector->isActive();
+		m_dayNight = m_dayNight && !TheDirectStrikeDirector->isActive() && !TheApocalypseDirector->isActive();
 
 	progressCount = LOAD_PROGRESS_LOOP_INITIAL_NETWORK_BUILDINGS;
 	// place initial network buildings/units
@@ -2352,7 +2494,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 
 
 
-				if (!TheLaneWarDirector->isActive())
+				if (!TheDirectStrikeDirector->isActive())
 					placeNetworkBuildingsForPlayer(i, slot, player, pt);
 			}
 
@@ -3301,15 +3443,17 @@ void GameLogic::writeMismatchDump( Int numPlayers, UnsignedInt crcFrame )
 	{
 		"objects",
 		"partition (logic random seed, shroud)",
-		"players (battle plans, skill points, science points, money)",
+		"players (battle plans, skill points, science points, money, handicap, talents)",
 		"AI (pathfinder, AI data, AI groups)",
-		"scripts (and the Lane War director on a lane map)",
+		"scripts (and the Direct Strike director on a lane map)",
 	};
 	fprintf( fp, "World CRC at the end of each part:\n" );
 	for( Int s = 0; s < CRC_SECTION_COUNT; ++s )
 		fprintf( fp, "  0x%8.8X after %s\n", snap->m_sectionCRC[s], sectionNames[s] );
 
-	fprintf( fp, "\nPlayers on that frame:\n%7s %12s %12s %15s  %s\n", "player", "money", "skillPoints", "sciencePoints", "name" );
+	// plan is "-" without battle plan bonuses, else armor/sight scalars and the bombard/hold/search counts
+	fprintf( fp, "\nPlayers on that frame:\n%7s %12s %12s %15s %8s %7s %39s  %s\n",
+		"player", "money", "skillPoints", "sciencePoints", "handicap", "talents", "plan (armor sight bomb hold search)", "name" );
 	for( size_t i = 0; i < snap->m_players.size(); ++i )
 	{
 		const CRCPlayerEntry &p = snap->m_players[i];
@@ -3317,9 +3461,35 @@ void GameLogic::writeMismatchDump( Int numPlayers, UnsignedInt crcFrame )
 		AsciiString name;
 		if( player )
 			name.translate( player->getPlayerDisplayName() );
-		fprintf( fp, "%7d %12u %12d %15d  %s\n", (Int)i, p.m_money, p.m_skillPoints, p.m_sciencePurchasePoints, name.str() );
+		AsciiString plan( "-" );
+		if( p.m_battlePlan )
+			plan.format( "%.9g %.9g %d %d %d", p.m_armorScalar, p.m_sightRangeScalar, p.m_bombardment, p.m_holdTheLine, p.m_searchAndDestroy );
+		fprintf( fp, "%7d %12u %12d %15d %8.9g %7d %39s  %s\n", (Int)i, p.m_money, p.m_skillPoints, p.m_sciencePurchasePoints,
+			p.m_handicap, p.m_talents, plan.str(), name.str() );
 	}
 	fprintf( fp, "\n" );
+
+	/* The partition section is the shroud alone (PartitionCell::crc).  Each player's shroud levels in cell
+		 order, a hash per band of cell rows: the first band that differs between two dumps is the player and
+		 the rows that diverged, and the "all" column is that player's bands folded together. */
+	const Int shroudPlayers = (Int)( snap->m_shroudBands.size() / CRC_SHROUD_BANDS );
+	if( shroudPlayers > 0 )
+	{
+		fprintf( fp, "Shroud by player, %d cell rows a band (band b is rows b*%d on):\n%7s %10s  %s\n",
+			snap->m_shroudRowsPerBand, snap->m_shroudRowsPerBand, "player", "all", "bands, from cell row 0" );
+		for( Int p = 0; p < shroudPlayers; ++p )
+		{
+			const UnsignedInt *bands = &snap->m_shroudBands[ p * CRC_SHROUD_BANDS ];
+			UnsignedInt all = 2166136261u;
+			for( Int b = 0; b < CRC_SHROUD_BANDS; ++b )
+				all = ( all ^ bands[b] ) * 16777619u;
+			fprintf( fp, "%7d 0x%8.8X ", p, all );
+			for( Int b = 0; b < CRC_SHROUD_BANDS; ++b )
+				fprintf( fp, " %8.8X", bands[b] );
+			fprintf( fp, "\n" );
+		}
+		fprintf( fp, "\n" );
+	}
 
 	/* What the machine was told to do between the frame before and this one (CRCSnapshot::m_commands).
 		 Same lines in both dumps and a different world: the same orders ran differently.  A line that
@@ -4814,11 +4984,11 @@ static Bool kickVoteAgreed( Int votes, Int voters )
 	return voters >= MIN_KICK_VOTERS && votes >= voters;
 }
 
-/// a kicked player has left the game: in Direct Strike his team's buildings go to a teammate first (LaneWarStats.h)
+/// a kicked player has left the game: in Direct Strike his team's buildings go to a teammate first (DirectStrikeStats.h)
 static void kickPlayer( Player *player )
 {
-	if( TheLaneWarDirector->isActive() )
-		TheLaneWarStats->onPlayerLeft( player );
+	if( TheDirectStrikeDirector->isActive() )
+		TheDirectStrikeStats->onPlayerLeft( player );
 	player->killPlayer();
 }
 
@@ -5438,6 +5608,9 @@ void GameLogic::update( void )
 
 	setFPMode();
 
+	// the relationship memo's backstop: a relation written past Team::noteRelationsChanged lives a frame at most
+	Team::noteRelationsChanged();
+
 #if defined(_WIN32)
 	if( !s_loggedDenormalMode )
 	{
@@ -5586,10 +5759,11 @@ void GameLogic::update( void )
 		 happens on a render pass and making an object has to happen in here, so the two are split. */
 	ControlServer_runCommands();
 
-	// Lane War, after both so a unit put on a plot this frame is held this frame
-	TheLaneWarDirector->update();
-	TheLaneWarStats->update();
+	// Direct Strike, after both so a unit put on a plot this frame is held this frame
+	TheDirectStrikeDirector->update();
+	TheDirectStrikeStats->update();
 	TheApocalypseDirector->update();
+	TheAodDirector->update();
 	// the day and night cycle's re-looks after a sight step (DayNightCycle.h)
 	DayNight_update();
 
@@ -6234,7 +6408,14 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	xferCRC->xferAsciiString(&marker);
 	xferCRC->xferSnapshot( ThePartitionManager );
 	if (recordSnapshot)
+	{
 		m_crcSnapshots.setSectionCRC( CRC_SECTION_PARTITION, xferCRC->getCRC() );
+		// read only, beside the CRC: each player's shroud by bands of rows, so two dumps name who and where
+		const Int rowsPerBand = (ThePartitionManager->getCellCountY() + CRC_SHROUD_BANDS - 1) / CRC_SHROUD_BANDS;
+		UnsignedInt *bands = m_crcSnapshots.beginShroudBands( ThePlayerList->getPlayerCount(), rowsPerBand );
+		if (bands)
+			ThePartitionManager->getShroudBandCRCs( ThePlayerList->getPlayerCount(), CRC_SHROUD_BANDS, rowsPerBand, bands );
+	}
 	if (isInGameLogicUpdate())
 	{
 		CRCGEN_LOG(("CRC after partition manager for frame %d is 0x%8.8X\n", m_frame, xferCRC->getCRC()));
@@ -6265,6 +6446,11 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 			const Player *player = ThePlayerList->getNthPlayer( i );
 			m_crcSnapshots.addPlayer( player->getMoney()->countMoney(), player->getSkillPoints(),
 																player->getSciencePurchasePoints() );
+			const BattlePlanBonuses *plan = player->getBattlePlanBonuses();
+			m_crcSnapshots.setLastPlayerDetail( plan != NULL, plan ? plan->m_armorScalar : 0.0f, plan ? plan->m_sightRangeScalar : 0.0f,
+																					plan ? plan->m_bombardment : 0, plan ? plan->m_holdTheLine : 0,
+																					plan ? plan->m_searchAndDestroy : 0, player->getLobbyHandicap(),
+																					player->getTalentCount() );
 		}
 	}
 	if (isInGameLogicUpdate())
@@ -6285,15 +6471,15 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	marker = "MARKER:TheScriptEngine";
 	xferCRC->xferAsciiString(&marker);
 	xferCRC->xferSnapshot( TheScriptEngine );
-	// only on a Lane War map, so every other game's CRC is what it was
-	if (TheLaneWarDirector->isActive())
+	// only on a Direct Strike map, so every other game's CRC is what it was
+	if (TheDirectStrikeDirector->isActive())
 	{
 		marker = "MARKER:TheLaneWarDirector";
 		xferCRC->xferAsciiString(&marker);
-		xferCRC->xferSnapshot( TheLaneWarDirector );
+		xferCRC->xferSnapshot( TheDirectStrikeDirector );
 		marker = "MARKER:TheLaneWarStats";
 		xferCRC->xferAsciiString(&marker);
-		xferCRC->xferSnapshot( TheLaneWarStats );
+		xferCRC->xferSnapshot( TheDirectStrikeStats );
 	}
 	// only on an Apocalypse map, the same way
 	if (TheApocalypseDirector->isActive())
@@ -6301,6 +6487,13 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 		marker = "MARKER:TheApocalypseDirector";
 		xferCRC->xferAsciiString(&marker);
 		xferCRC->xferSnapshot( TheApocalypseDirector );
+	}
+	// only on an Art of Defense map, the same way
+	if (TheAodDirector->isActive())
+	{
+		marker = "MARKER:TheAodDirector";
+		xferCRC->xferAsciiString(&marker);
+		xferCRC->xferSnapshot( TheAodDirector );
 	}
 	if (recordSnapshot)
 		m_crcSnapshots.setSectionCRC( CRC_SECTION_SCRIPTS, xferCRC->getCRC() );
@@ -6922,22 +7115,35 @@ void GameLogic::prepareLogicForObjectLoad( void )
 	* 17: xfer m_supplyPileLimit
 	* 18: xfer the logic random stream and the pathfinder's request queue and flow maps
 	* 19: xfer the AI groups and the AI's group and formation counters (AI::xferGroups)
-	* 20: xfer TheLaneWarDirector
-	* 21: xfer TheLaneWarStats
+	* 20: xfer TheDirectStrikeDirector
+	* 21: xfer TheDirectStrikeStats
 	* 22: xfer TheApocalypseDirector
 	* 23: xfer m_dayNight
+	* 24: xfer m_frameObjectsChangedTriggerAreas
+	* 25: xfer TheAodDirector
+	* 26: xfer m_supplyRegrow
 	*/
 // ------------------------------------------------------------------------------------------------
 void GameLogic::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 23;
+	const XferVersion currentVersion = 26;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
 	// logic frame number
 	xfer->xferUnsignedInt( &m_frame );
+
+	// Last frame an object was made, destroyed or crossed a trigger area: a guard watching an area
+	// scans only within the guard scan rate of it (AIGuard.cpp).  The load makes and places every
+	// object, which stamped the load's frame on it; the save's goes back in loadPostProcess.  A save
+	// from before this has none and keeps that stamp.
+	m_frameObjectsChangedTriggerAreasFromSave = m_frameObjectsChangedTriggerAreas;
+	if ( version >= 24 )
+		xfer->xferUnsignedInt( &m_frameObjectsChangedTriggerAreasFromSave );
+	else if ( xfer->getXferMode() == XFER_LOAD )
+		m_frameObjectsChangedTriggerAreasFromSave = m_frame;
 
 	// the day and night cycle, before the objects: an object that looks again while it loads takes the
 	// scale of the saved frame, as it did in the game that was saved
@@ -7421,19 +7627,29 @@ void GameLogic::xfer( Xfer *xfer )
     TheAI->xferGroups( xfer );
 
   if ( version >= 20 )
-    xfer->xferSnapshot( TheLaneWarDirector );
+    xfer->xferSnapshot( TheDirectStrikeDirector );
   else if ( xfer->getXferMode() == XFER_LOAD )
-    TheLaneWarDirector->reset();	// a save from before the director plays as it was made, with no director
+    TheDirectStrikeDirector->reset();	// a save from before the director plays as it was made, with no director
 
   if ( version >= 21 )
-    xfer->xferSnapshot( TheLaneWarStats );
+    xfer->xferSnapshot( TheDirectStrikeStats );
   else if ( xfer->getXferMode() == XFER_LOAD )
-    TheLaneWarStats->reset();	// a lane save from before the record starts counting from the load
+    TheDirectStrikeStats->reset();	// a lane save from before the record starts counting from the load
 
   if ( version >= 22 )
     xfer->xferSnapshot( TheApocalypseDirector );
   else if ( xfer->getXferMode() == XFER_LOAD )
     TheApocalypseDirector->reset();	// a save from before the mode plays as it was made
+
+  if ( version >= 25 )
+    xfer->xferSnapshot( TheAodDirector );
+  else if ( xfer->getXferMode() == XFER_LOAD )
+    TheAodDirector->reset();	// a save from before the mode plays as it was made
+
+  if ( version >= 26 )
+    xfer->xferBool( &m_supplyRegrow );
+  else if ( xfer->getXferMode() == XFER_LOAD )
+    m_supplyRegrow = TRUE;	// a save from before the box regrows its piles as it always did
 
 }  // end xfer
 
@@ -7466,7 +7682,12 @@ void GameLogic::loadPostProcess( void )
 	Object *obj;
 	for( obj = getFirstObject(); obj; obj = obj->getNextObject() )
 		if( obj->getID() >= m_nextObjID )
+		{
+			// only an object the load made itself, one the save never held, has an ID past the save's counter
+			DEBUG_LOG(( "GameLogic::loadPostProcess - %s %u was made by the load, past the save's object counter %u\n",
+				obj->getTemplate()->getName().str(), (UnsignedInt)obj->getID(), (UnsignedInt)m_nextObjIDFromSave ));
 			m_nextObjID = (ObjectID)((UnsignedInt)obj->getID() + 1);
+		}
 
 	TheAI->loadPostProcessGroups();
 
@@ -7481,26 +7702,32 @@ void GameLogic::loadPostProcess( void )
 #endif
 
 	// a save from version 18 on gives the heap entry by entry, which is a heap already
-	const Bool sleepyFromSave = m_loadedSleepyPending;
+	Bool sleepyFromSave = m_loadedSleepyPending;
 	if( sleepyFromSave )
 	{
 		for( std::vector< std::pair< ObjectID, Int > >::const_iterator it = m_loadedSleepyOrder.begin(); it != m_loadedSleepyOrder.end(); ++it )
 		{
+			/* The index is the save's: one from another build, or a broken file, can name an object the load
+				 does not have, a module this object does not have, one with no update, or the same module twice
+				 (a second heap entry pointing at it after it dies).  None of that may be read, and none of it may
+				 throw either: the heap is half built here, every other module is off it, and the failed load's
+				 clear-out destroys a container whose rider's physics wakes on the DESTROYED status - "sleepy
+				 update module illegal index" (report 4724).  Such a save plays on from a heap rebuilt from the
+				 object list, as a save from before version 18 does. */
 			Object *owner = findObjectByID( it->first );
-			if( owner == NULL )
-				throw SC_INVALID_DATA;
-			// The index is the save's: one from another build, or a broken file, can name a module this
-			// object does not have, or one with no update. Refuse the save rather than read past the list.
-			BehaviorModule **modules = owner->getBehaviorModules();
+			BehaviorModule **modules = owner ? owner->getBehaviorModules() : NULL;
 			Int moduleCount = 0;
-			while( modules[ moduleCount ] )
+			while( modules && modules[ moduleCount ] )
 				++moduleCount;
-			if( it->second < 0 || it->second >= moduleCount )
-				throw SC_INVALID_DATA;
-			UpdateModulePtr u = (UpdateModulePtr)( modules[ it->second ]->getUpdate() );
-			// and the same module twice would leave a second heap entry pointing at it after it dies
+			UpdateModulePtr u = ( it->second >= 0 && it->second < moduleCount ) ? (UpdateModulePtr)( modules[ it->second ]->getUpdate() ) : NULL;
 			if( u == NULL || u->friend_getSleepySlot() != -1 )
-				throw SC_INVALID_DATA;
+			{
+				DEBUG_LOG(( "GameLogic::loadPostProcess - the save's sleepy heap names object %u module %d, which the load does not have; rebuilding the heap from the objects\n",
+					(UnsignedInt)it->first, it->second ));
+				clearSleepyUpdates();
+				sleepyFromSave = FALSE;
+				break;
+			}
 			appendSleepyUpdate( u );
 		}
 		m_loadedSleepyOrder.clear();
@@ -7561,6 +7788,9 @@ void GameLogic::loadPostProcess( void )
 	// ties is not a heap of them.
 	if (!m_sleepyUpdates.empty())
 		remakeSleepyUpdate();
+
+	// last, after every object's own post-process has placed it
+	m_frameObjectsChangedTriggerAreas = m_frameObjectsChangedTriggerAreasFromSave;
 
 }  // end loadPostProcess
 

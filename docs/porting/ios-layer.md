@@ -44,7 +44,7 @@ re-check this list; do not add features here.
 
 ## Edits to upstream files (all behind `ZH_PLATFORM_IOS` or `__APPLE__` unless noted)
 - `.github/workflows/build-ios.yml` (+12/-36)
-- `BuildFingerprint.manifest` (+36/-0)
+- `BuildFingerprint.manifest` (regenerated from the merged tree; see the sync note below)
 - `CMakeLists.txt` (+72/-5)
 - `GameEngine/Include/GameClient/LookAtXlat.h` (+18/-1)
 - `GameEngine/Include/GameClient/View.h` (+3/-0)
@@ -79,6 +79,20 @@ re-check this list; do not add features here.
 - `GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp` (greys the options that cannot work on Apple/iOS; see `ios-options-audit.md`)
 - Sun shadow map on iOS (upstream turns it on for Linux only; `Begin()` returns false elsewhere, "preserve the existing macOS scene shadows"): the `__linux__` guards extended with `|| defined(ZH_PLATFORM_IOS)` in `Shadow/W3DVolumetricShadow.cpp` (10), `PosixDevice9SunShadow.cpp` (`Begin`), `W3DParticleSys.cpp` (glow after shade, 1) and `WW3D2/dx8wrapper.h` (4: the shader-constant cache must track which constants were ever sent, or a constant equal to the cache's zero start is never uploaded). Test: `Tests/test_ios_shadow_path.py`. This is the one place the layer enables an upstream feature that upstream keeps off on Apple.
 - Metal texel fetches: `WW3D2/sdl3target.h` (`sample_texel_fetches`, called from `SDL3_Shader_Retarget` under `ZH_PLATFORM_IOS`) gives a texture read only with `.Load()` a sampler and reads it at the texel's centre, because SDL_shadercross puts such a texture in a class of its own where slot 0 collides with sampled texture 0 ("cannot reserve 'texture' resource location at index 0": soft particles, water foam and every program reading `SceneDepth` were refused on the device). `PosixDevice/Render/SdlHazardCloudSharedShader.cpp`: the same, written by hand into the hazard-cloud text (from the reference branch). `W3DDevice/GameClient/ParticleGpuShader.cpp`: the GPU particle draw shader's `SceneDepth` read, through the draw pass's point sampler at slot 1. Tests: `Tests/test_ios_texel_fetch.cpp`, `Tests/test_ios_particle_depth.cpp`.
+
+## Sync with `main` (v4.5.2)
+Merged `origin/main` `07b153931` into this branch at `01e037ba4` (merge base
+`0be466cae4ceba8b1d50863f6c63aed1ccef6ce1`). The three conflicts were resolved as follows:
+- `BuildFingerprint.manifest`: regenerated from the merged tracked tree (`--check`: 6194 files).
+- `DisconnectMenu.cpp`: upstream version taken wholesale; its only iOS edits were `%lld` `snprintf` casts in functions upstream rewrote.
+- `OptionsMenu.cpp`: iOS capability greys kept ahead of upstream's new `lookBuildLocked(); lookShowViews(); lookRefreshRows();` call. Two fixes added: Terrain Relief is greyed off Windows (the POSIX/D3D11 stub refuses the relief map), and `lookBuildLocked()` treats the permanently greyed Sun Shafts row as locked off Windows so the quality slider cannot move it. See `ios-options-audit.md`.
+
+All iOS-only added files above are still present, and the build/link/packaging scripts
+(`.github/workflows/build-ios.yml`, `Tools/build-ios.sh`, `Tools/make-ios-ipa.sh`) are unchanged.
+Local checks passed: `optionsmenu_layout.py selfcheck` (97 catalog rows, 126 settings),
+the other layout selfchecks, `test_ios_network_permissions.py`, `test_ios_symbols.py`, and
+the fingerprint check. Device rendering, touch, lifecycle, audio, memory pressure and IPA
+packaging still require the macOS Actions workflow.
 
 ## Not carried from Stable_working (deliberately; not needed to build or launch the IPA)
 Render scale and MetalFX upscaling, the Stable_working SDL particle/heat/AO/atmosphere pipelines and their tests,

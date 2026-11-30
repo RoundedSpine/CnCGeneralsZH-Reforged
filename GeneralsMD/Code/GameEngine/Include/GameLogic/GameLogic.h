@@ -333,9 +333,13 @@ public:
 	Int getSupplyPileLimit( void ) const { return m_supplyPileLimit; }
 
 	/** The day and night cycle runs: the lobby's box (DN in the options string), stood down under the
-			Apocalypse and Lane War once their directors have read the map.  Fixed when the match starts and
+			Apocalypse and Direct Strike once their directors have read the map.  Fixed when the match starts and
 			saved ahead of the objects.  DayNight_isOn in DayNightCycle.h is the question to ask. */
 	Bool isDayNight( void ) const { return m_dayNight; }
+
+	/** Supply piles regrow: the lobby's box (RG=0 in the options string turns it off), on in every game
+			without options, a campaign or the shell map included.  Fixed when the match starts and saved. */
+	Bool isSupplyRegrow( void ) const { return m_supplyRegrow; }
 
 	/** A save carries the logic random stream as it stood, but the load itself draws from the stream
 			and the engine reset before it reseeded from the clock.  GameState calls this after every
@@ -519,6 +523,7 @@ private:
 	UnsignedInt m_techRespawnDelay;		///< frames a destroyed tech building stays down, 0 = for good
 	Int m_supplyPileLimit;						///< players who may gather from one supply pile at once, 0 = any number
 	Bool m_dayNight;									///< the lobby's day and night cycle box
+	Bool m_supplyRegrow;							///< the lobby's supply regrow box, on unless the options say off
 
 	/// a destroyed tech building waiting to stand again
 	struct PendingTechBuilding
@@ -557,6 +562,7 @@ private:
 #endif
 
 	UnsignedInt m_frameObjectsChangedTriggerAreas;					///< Last frame objects moved into/outof trigger areas, or were created/destroyed. jba.
+	UnsignedInt m_frameObjectsChangedTriggerAreasFromSave;	///< the save's, put back by loadPostProcess after the load made and moved every object
 
 	// ----------------------------------------------------------------------------------------------
 	struct ObjectTOCEntry
@@ -624,6 +630,11 @@ inline Object* GameLogic::findObjectByID( ObjectID id )
 }
 
 
+/** After the random start spots are dealt, swap the spots of two seats on different teams while the swap
+	* draws both teams closer together (team[] -1 for none; movable[] FALSE for a seat that picked its spot or
+	* plays no spot).  The greedy deal alone mixed teams on twelve-player maps. */
+void TightenTeamStartSpots( const Int team[MAX_SLOTS], Int spot[MAX_SLOTS], const Bool movable[MAX_SLOTS],
+	const Real distance[MAX_SLOTS][MAX_SLOTS] );
 
 // the singleton
 extern GameLogic *TheGameLogic;

@@ -57,6 +57,7 @@
 #include "GameLogic/AITNGuard.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/DirectStrikeDirector.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -1522,6 +1523,7 @@ StateReturnType AIIdleState::update()
 				if (enemy) 
 				{
 	 				ai->aiAttackObject(enemy, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+					ai->noteIdleChase();
 					// weird but true. return state_continue, because if we're here, we're actually an attack state
 					// since we just changed the state, it doesn't really matter what we return here.
 					return STATE_CONTINUE;
@@ -1649,6 +1651,16 @@ void AIInternalMoveToState::xfer( Xfer *xfer )
 	xfer->xferUnsignedInt(&m_blockedRepathTimestamp);
 	xfer->xferBool(&m_adjustDestinations);
 }  // end xfer
+
+// ------------------------------------------------------------------------------------------------
+void AIInternalMoveToState::xferIdle( Xfer *xfer, XferVersion version )
+{
+	xfer->xferBool(&m_adjustDestinations);
+	// an attack move that fails before its new path comes back measures its retry from this
+	// (AIAttackMoveToState::update), so a load must not zero it
+	if (version >= 3)
+		xfer->xferCoord3D(&m_pathGoalPosition);
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
@@ -2677,6 +2689,19 @@ void AIAttackApproachTargetState::xfer( Xfer *xfer )
 }  // end xfer
 
 // ------------------------------------------------------------------------------------------------
+/** The first approach is the only one that may turn the turret on whatever passes, and once it is
+	* over it stays over for the attack machine's life: onExit clears the flag and onEnter never sets it.
+	* Loaded back as the constructor's TRUE, a unit that had chased once scanned again on its next
+	* approach and drew the mood check's random offset, which split a loaded game from the one saved
+	* within a few hundred frames. */
+void AIAttackApproachTargetState::xferIdle( Xfer *xfer, XferVersion version )
+{
+	AIInternalMoveToState::xferIdle( xfer, version );
+	if (version >= 3)
+		xfer->xferBool(&m_isInitialApproach);
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
 void AIAttackApproachTargetState::loadPostProcess( void )
@@ -3090,6 +3115,15 @@ void AIAttackPursueTargetState::xfer( Xfer *xfer )
 	xfer->xferBool(&m_stopIfInRange);
 	xfer->xferBool(&m_isInitialApproach);
 }  // end xfer
+
+// ------------------------------------------------------------------------------------------------
+/** As AIAttackApproachTargetState::xferIdle: the first pursuit's flag, which only onExit touches. */
+void AIAttackPursueTargetState::xferIdle( Xfer *xfer, XferVersion version )
+{
+	AIInternalMoveToState::xferIdle( xfer, version );
+	if (version >= 3)
+		xfer->xferBool(&m_isInitialApproach);
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
@@ -3966,6 +4000,25 @@ void AIAttackMoveToState::clearUntouchables( void )
 		m_untouchableIDs[i] = INVALID_ID;
 }
 
+//----------------------------------------------------------------------------------------------------------
+/**
+ * Turkiye's talent 8A, the Firtina firing on the move.  A gun that has to stop to shoot spends an
+ * attack move parked behind the army, so a unit with FIRES_ON_THE_MOVE (StatusBitsUpgrade on the card)
+ * whose current weapon sits on a turret never stops for a fight here: the move runs on, and the turret
+ * takes whatever is in reach on its own clock, the way it does on a plain move (TurretAI's idle and hold
+ * states, friend_checkForIdleMoodTarget).  Nothing out of reach is chased.  Ground units only; an
+ * aircraft keeps its passes.  Read every time, never kept: the bit comes and goes with the card and the
+ * weapon with a weapon set.
+ */
+Bool AIAttackMoveToState::firesOnTheMove() const
+{
+	const Object *owner = getMachineOwner();
+	if (!owner->testStatus(OBJECT_STATUS_FIRES_ON_THE_MOVE) || owner->isUsingAirborneLocomotor())
+		return FALSE;
+	const AIUpdateInterface *ai = owner->getAI();
+	return ai != NULL && ai->getWhichTurretForCurWeapon() != TURRET_INVALID;
+}
+
 void AIAttackMoveToState::startEngaging( Object *victim, Bool allowChase )
 {
 	Object *owner = getMachineOwner();
@@ -4127,9 +4180,13 @@ Bool AIAttackMoveToState::hasLeftTheLeash( void )
 	if (!m_isEngaging)
 		return FALSE;
 
+	/* Direct Strike: nobody's hand is on a wave unit, every attack move there is the director's march, so a
+		 human seat's copies fight as a computer seat's do.  Leashed, a Bomb Truck that picked its target from
+		 further than the leash broke off half way there and crawled on at the wave's slowest pace (player
+		 report B8, 2026-11-28). */
 	Object *owner = getMachineOwner();
 	return AIAttackMove_leashBroken(
-						owner->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN,
+						owner->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN && !TheDirectStrikeDirector->isActive(),
 						owner->isUsingAirborneLocomotor(),
 						owner->getPosition()->x - m_engageOrigin.x,
 						owner->getPosition()->y - m_engageOrigin.y,
@@ -4308,7 +4365,16 @@ StateReturnType AIAttackMoveToState::update()
 
 	if (!m_attackMoveMachine->isInIdleState())
 	{
-		if (hasLeftTheLeash())
+		if (m_isEngaging && firesOnTheMove())
+		{
+
+			// the card came in mid-fight: break it off and drive on, the turret takes it from here
+			m_attackMoveMachine->setState( AI_IDLE );
+			stopEngaging();
+			ai->friend_setLastCommandSource(m_commandSrc);
+			shouldRepathThisFrame = true;
+		}
+		else if (hasLeftTheLeash())
 		{
 
 			// the victim is walking us off the attack move - let it go and get back on the path.
@@ -4336,9 +4402,10 @@ StateReturnType AIAttackMoveToState::update()
 			// Something is shooting us while we are busy with somebody else: turn on it instead,
 			// unless the one we are on is in reach and nearly dead (see aiTargetTier).
 			// On our own scan clock, so a fight cannot be restarted every frame by splash damage.
+			// A gun that fires on the move turns on nobody, not even from a crate pickup.
 			//
 			UnsignedInt now = TheGameLogic->getFrame();
-			if (now >= m_frameToScanOn)
+			if (now >= m_frameToScanOn && !firesOnTheMove())
 			{
 				Object *shooter = findRetaliationTarget();
 				Object *victim = TheGameLogic->findObjectByID(m_victimID);
@@ -4382,8 +4449,9 @@ StateReturnType AIAttackMoveToState::update()
 			return STATE_CONTINUE;
 		}
 
+		// a gun that fires on the move takes no fight from here (see firesOnTheMove); scansThisFrame asks the same
 		UnsignedInt now = TheGameLogic->getFrame();
-		if (now >= m_frameToScanOn)
+		if (now >= m_frameToScanOn && !firesOnTheMove())
 		{
 			m_frameToScanOn = now + ATTACK_MOVE_SCAN_RATE;
 			// Scan on our own clock rather than the unit's idle mood clock (seconds apart, long
@@ -6413,6 +6481,13 @@ StateReturnType AIAttackFireWeaponState::update()
 				{
 					getMachine()->setGoalObject(victim);
 					m_att->notifyNewVictimChosen(victim);
+					/* A dozer that goes to clear a mine on its own is given one shot (DozerAIUpdate's bored
+						 look), so the attack ended on the first mine of a field even with the next one picked
+						 here, and the dozer stood idle beside it.  A Demo Trap spares a dozer only while it is
+						 attacking with its disarm tools, so the next barrels of the cluster went off under it.
+						 The mine it moves on to gets its shot too. */
+					if (weapon->getMaxShotCount() <= 0)
+						weapon->setMaxShotCount(1);
 				}
 			}
 		}
@@ -6562,6 +6637,31 @@ void AIAttackState::xfer( Xfer *xfer )
 	Bool										m_isForceAttacking
 	*/
 }  // end xfer
+
+// ------------------------------------------------------------------------------------------------
+void AIGuard_xferSubStates( Xfer *xfer, StateMachine *machine, AttackExitConditionsInterface *exitConditions,
+	Bool follow, AIAttackState *&attackState, AIEnterState **enterState )
+{
+	Bool hasAttack = attackState != NULL;
+	xfer->xferBool( &hasAttack );
+	if (hasAttack)
+	{
+		if (attackState == NULL)
+			attackState = newInstance(AIAttackState)( machine, follow, TRUE, FALSE, exitConditions );
+		xfer->xferSnapshot( attackState );
+	}
+	if (enterState)
+	{
+		Bool hasEnter = *enterState != NULL;
+		xfer->xferBool( &hasEnter );
+		if (hasEnter)
+		{
+			if (*enterState == NULL)
+				*enterState = newInstance(AIEnterState)( machine );
+			xfer->xferSnapshot( *enterState );
+		}
+	}
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
@@ -6774,13 +6874,20 @@ StateReturnType AIAttackState::update()
 {
 	USE_PERF_TIMER(AIAttackState)
 	// if we've met the conditions specified by m_attackParameters, we consider ourselves "successful."
-	if (m_attackParameters && m_attackParameters->shouldExit(getMachine())) 
+	if (m_attackParameters && m_attackParameters->shouldExit(getMachine()))
 	{
 		return STATE_SUCCESS;
 	}
 
 	Object* source = getMachineOwner();
-	
+
+	// the aggressive stance's leash: a victim that has left the circle the unit took it in is let go,
+	// and the unit walks back to its post (AIUpdateInterface::isPastLeash)
+	if (m_isAttackingObject && source->getAI()->isPastLeash(getMachineGoalObject()))
+	{
+		return STATE_SUCCESS;
+	}
+
 	// if all of our weapons are out of ammo, can't attack.
 	// (this can happen for units which never auto-reload, like the Raptor, whose flight home then turns
 	// it back at once: JetAIUpdate's return and Locomotor::flyJet's hard turn)
