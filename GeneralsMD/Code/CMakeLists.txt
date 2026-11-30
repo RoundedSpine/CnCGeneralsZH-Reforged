@@ -279,6 +279,55 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   # than 19,000 lines of them.  B4 checked every pragma for meaning first: none that clang ignores
   # changes code.
   add_compile_options(-Wno-unknown-pragmas)
+  # Xcode's clang reports ~8,900 diagnostics in the inherited 2003 tree that MSVC /W3 has always
+  # accepted: offsetof over EA's non-standard-layout module data, string literals passed as char *,
+  # switches that intentionally cover only the values an old enum had, NULL used as an integer id,
+  # vendored zlib/GameSpy code with pre-prototype definitions, and similar porting-era patterns.
+  #
+  # These are suppressed by category, not by "-w": -Werror=unguarded-availability-new below stays
+  # live, and any diagnostic outside this list is still visible.  Do not widen this list without
+  # checking that the warning is legacy and not a new iOS regression; the categories here are the
+  # ones measured in the v4.5.2 device-IPA build log.
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(
+      -Wno-backslash-newline-escape
+      -Wno-comment
+      -Wno-dangling-else
+      -Wno-dangling-gsl
+      -Wno-delete-incomplete
+      -Wno-deprecated-declarations
+      -Wno-deprecated-non-prototype
+      -Wno-dynamic-class-memaccess
+      -Wno-enum-compare
+      -Wno-enum-compare-switch
+      -Wno-extern-initializer
+      -Wno-extra-tokens
+      -Wno-format-extra-args
+      -Wno-inconsistent-missing-override
+      -Wno-invalid-offsetof
+      -Wno-macro-redefined
+      -Wno-null-arithmetic
+      -Wno-null-conversion
+      -Wno-parentheses
+      -Wno-parentheses-equality
+      -Wno-pointer-bool-conversion
+      "-Wno-#pragma-messages"
+      -Wno-self-assign-field
+      -Wno-shift-negative-value
+      -Wno-sizeof-pointer-memaccess
+      -Wno-switch
+      -Wno-tautological-compare
+      -Wno-tautological-constant-out-of-range-compare
+      -Wno-tautological-pointer-compare
+      -Wno-tautological-undefined-compare
+      -Wno-trigraphs
+      -Wno-undefined-bool-conversion
+      -Wno-undefined-var-template
+      -Wno-unused-result
+      -Wno-unused-value
+      -Wno-writable-strings
+    )
+  endif()
   # C is gnu17, not the compiler's default.  GCC 15 defaults to gnu23, where bool, true and false are
   # keywords and an empty parameter list means (void), and the vendored C here (zlib 1.1.4, GameSpy)
   # predates both (issue 298, Arch).  Set before any target and add_subdirectory so they all inherit it.

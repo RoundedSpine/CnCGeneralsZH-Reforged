@@ -45,7 +45,7 @@ re-check this list; do not add features here.
 ## Edits to upstream files (all behind `ZH_PLATFORM_IOS` or `__APPLE__` unless noted)
 - `.github/workflows/build-ios.yml` (+12/-36)
 - `BuildFingerprint.manifest` (regenerated from the merged tree; see the sync note below)
-- `CMakeLists.txt` (+72/-5)
+- `CMakeLists.txt` (iOS ports plus the Clang legacy-warning policy; see the sync note below)
 - `GameEngine/Include/GameClient/LookAtXlat.h` (+18/-1)
 - `GameEngine/Include/GameClient/View.h` (+3/-0)
 - `GameEngine/Source/Common/GameEngine.cpp` (+12/-0)
@@ -88,6 +88,7 @@ Merged `origin/main` `07b153931` into this branch at `01e037ba4` (merge base
 - `DisconnectMenu.cpp`: upstream version taken wholesale; its only iOS edits were `%lld` `snprintf` casts in functions upstream rewrote.
 - `OptionsMenu.cpp`: iOS capability greys kept ahead of upstream's new `lookBuildLocked(); lookShowViews(); lookRefreshRows();` call. Two fixes added: Terrain Relief is greyed off Windows (the POSIX/D3D11 stub refuses the relief map), and `lookBuildLocked()` treats the permanently greyed Sun Shafts row as locked off Windows so the quality slider cannot move it. See `ios-options-audit.md`.
 - First macOS CI run after this merge failed compiling upstream's new `TerrainTextureClass::buildRelief`: it used Win32's `FAILED` macro, which the POSIX D3D9 layer does not define. Changed the two checks to `Render_Failed()` from `Platform/RenderTypes.h`, the port's existing cross-platform helper.
+- The successful device-IPA run emitted 8,887 clang warnings from inherited 2003-era sources (offsetof on non-standard-layout module data, string literals to `char *`, `switch` gaps, NULL integer ids, vendored zlib/GameSpy code, and similar patterns MSVC `/W3` accepts). `CMakeLists.txt` now disables only those 36 observed categories under Clang, leaving `-Werror=unguarded-availability-new` and all unclassified diagnostics active. No source behaviour was changed; step 4's `-Wall -Wextra` helper tests are unaffected.
 
 All iOS-only added files above are still present, and the build/link/packaging scripts
 (`.github/workflows/build-ios.yml`, `Tools/build-ios.sh`, `Tools/make-ios-ipa.sh`) are unchanged.
