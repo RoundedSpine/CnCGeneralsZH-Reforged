@@ -37,7 +37,11 @@ int main(){
     // UI drawn after scene tone mapping retains its white, without a second tone pass.
     frame->Clear_Rect(0,0,2,2,true,false,false,0xffffffff,1,0);
     std::vector<uint8_t> bgra;CHECK(frame->Read_Back(target.Colour,17,11,bgra));
-    if(!bgra.empty())CHECK(bgra[0]==255&&bgra[1]==255&&bgra[2]==255&&bgra[3]==255);
+    if(!bgra.empty()){
+        if(bgra[0]!=255||bgra[1]!=255||bgra[2]!=255||bgra[3]!=255)
+            fprintf(stderr,"HDR UI clear readback BGRA=(%u,%u,%u,%u)\n",bgra[0],bgra[1],bgra[2],bgra[3]);
+        CHECK(bgra[0]==255&&bgra[1]==255&&bgra[2]==255&&bgra[3]==255);
+    }
     std::vector<uint8_t> pattern(17*11*4,90);for(unsigned i=3;i<pattern.size();i+=4)pattern[i]=255;
     CHECK(frame->Upload_Back_Buffer(pattern));CHECK(frame->Read_Back(target.Colour,17,11,bgra));CHECK(pattern==bgra);
     CHECK(frame->Trim_Transient_Memory());CHECK(frame->Resize(31,19));target=frame->Back_Buffer_Target();clear();
