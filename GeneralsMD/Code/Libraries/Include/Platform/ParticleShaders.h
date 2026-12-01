@@ -354,12 +354,18 @@ inline std::string Evaluation(bool native=false,unsigned fadeMaxFrames=16){
 }
 inline std::string Vertex(bool native=false){
     std::string text=DRAW_VERTEX_PROGRAM;
+    Replace(text,"float4 Colour : COLOR0;","[[vk::location(0)]] float4 Colour : COLOR0;");
+    Replace(text,"float3 Coord : TEXCOORD0;","[[vk::location(2)]] float3 Coord : TEXCOORD0;");
+    Replace(text,"float HalfWidth : TEXCOORD1;","[[vk::location(3)]] float HalfWidth : TEXCOORD1;");
     if(native){Replace(text,"DrawPass : register(b0)","DrawPass : register(b0,space1)");Replace(text,"Particles : register(t0)","Particles : register(t0,space0)");}
     return text;
 }
 
 inline std::string Pixel(){
     std::string text=GPU_PARTICLE_PASS_CONSTANTS;
+    Replace(text,"float4 Colour : COLOR0;","[[vk::location(0)]] float4 Colour : COLOR0;");
+    Replace(text,"float3 Coord : TEXCOORD0;","[[vk::location(2)]] float3 Coord : TEXCOORD0;");
+    Replace(text,"float HalfWidth : TEXCOORD1;","[[vk::location(3)]] float HalfWidth : TEXCOORD1;");
     Replace(text,"DrawPass : register(b0)","DrawPass : register(b0,space3)");
     return text+R"(
 Texture2DArray<float4> Sprites:register(t0,space2);
