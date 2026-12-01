@@ -1,300 +1,300 @@
-[948/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/version.cpp.o
-[949/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/AircraftEffects.cpp.o
-[950/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/AirliftPanel.cpp.o
-[951/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/AllyViews.cpp.o
-[952/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ChromaKeyboard.cpp.o
-[953/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/CinemaDirector.cpp.o
-[954/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Color.cpp.o
-[955/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Credits.cpp.o
-[956/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/DirectStrikeEndScreen.cpp.o
-[957/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/DirectStrikeHud.cpp.o
-[958/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/DirectStrikeTheme.cpp.o
-[959/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Display.cpp.o
-[960/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/DisplayString.cpp.o
-[961/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/DisplayStringManager.cpp.o
-[962/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/DrawGroupInfo.cpp.o
-[963/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Drawable.cpp.o
-[964/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Drawable/DrawableManager.cpp.o
-[965/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Drawable/Update/BeaconClientUpdate.cpp.o
-[966/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Drawable/Update/AnimatedParticleSysBoneClientUpdate.cpp.o
-[967/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Drawable/Update/SwayClientUpdate.cpp.o
-[968/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Eva.cpp.o
-[969/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/FXList.cpp.o
-[970/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/AnimateWindowManager.cpp.o
-[971/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ChallengeGenerals.cpp.o
-[972/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBar.cpp.o
-[973/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp.o
-[974/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarCommandProcessing.cpp.o
-[975/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarCommand.cpp.o
-[976/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarKeyGrid.cpp.o
-[977/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarMultiSelect.cpp.o
-[978/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarOCLTimer.cpp.o
-[979/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarObserver.cpp.o
-[980/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarScheme.cpp.o
-[981/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarSidebar.cpp.o
-[982/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarSidebarLayout.cpp.o
-[983/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarStructureInventory.cpp.o
-[984/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ControlBar/ControlBarUnderConstruction.cpp.o
-[985/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/DisconnectMenu/DisconnectMenu.cpp.o
-[986/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/EstablishConnectionsMenu/EstablishConnectionsMenu.cpp.o
-[987/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/FactionPicker.cpp.o
-[988/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/ControlBarCallback.cpp.o
-[989/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp.o
-[990/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Diplomacy.cpp.o
-[991/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/ExtendedMessageBox.cpp.o
-[992/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/GeneralsExpPoints.cpp.o
-[993/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/IMECandidate.cpp.o
-[994/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/InGamePopupMessage.cpp.o
-[995/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/InGameChat.cpp.o
-[996/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/ChallengeMenu.cpp.o
-[997/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/CreditsMenu.cpp.o
-[998/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/DifficultySelect.cpp.o
-[999/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/DisconnectWindow.cpp.o
-[1000/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/EstablishConnectionsWindow.cpp.o
-[1001/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/DownloadMenu.cpp.o
-[1002/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/GameInfoWindow.cpp.o
-[1003/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/LanGameOptionsMenu.cpp.o
-[1004/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/LanMapSelectMenu.cpp.o
-[1005/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/LanLobbyMenu.cpp.o
-[1006/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/MainMenu.cpp.o
-[1007/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/MapSelectMenu.cpp.o
-[1008/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/NetworkDirectConnect.cpp.o
-[1009/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp.o
-[1010/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenuHotkeys.cpp.o
-[1011/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupCommunicator.cpp.o
-[1012/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupHostGame.cpp.o
-[1013/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupJoinGame.cpp.o
-[1014/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupLadderSelect.cpp.o
-[1015/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupPlayerInfo.cpp.o
-[1016/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupReplay.cpp.o
-[1017/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/PopupSaveLoad.cpp.o
-[1018/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/QuitMenu.cpp.o
-[1019/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/ReplayMenu.cpp.o
-[1020/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/ScoreScreen.cpp.o
-[1021/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/ScoreScreenGraphs.cpp.o
-[1022/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/SinglePlayerMenu.cpp.o
-[1023/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/SkirmishGameOptionsMenu.cpp.o
-[1024/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/SkirmishMapSelectMenu.cpp.o
-[1025/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLBuddyOverlay.cpp.o
-[1026/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLCustomScoreScreen.cpp.o
-[1027/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLGameSetupMenu.cpp.o
-[1028/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLLadderScreen.cpp.o
-[1029/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLLocaleSelectPopup.cpp.o
-[1030/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLLobbyMenu.cpp.o
-[1031/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLMapSelectMenu.cpp.o
-[1032/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLLoginMenu.cpp.o
-[1033/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLQMScoreScreen.cpp.o
-[1034/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLMessageWindow.cpp.o
-[1035/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLStatusMenu.cpp.o
-[1036/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLQuickMatchMenu.cpp.o
-[1037/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/WOLWelcomeMenu.cpp.o
-[1038/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/MessageBox.cpp.o
-[1039/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GUICallbacks/ReplayControls.cpp.o
-[1040/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetCheckBox.cpp.o
-[1041/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetComboBox.cpp.o
-[1042/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetHorizontalSlider.cpp.o
-[1043/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetListBox.cpp.o
-[1044/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetProgressBar.cpp.o
-[1045/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetPushButton.cpp.o
-[1046/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetRadioButton.cpp.o
-[1047/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetStaticText.cpp.o
-[1048/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetTabControl.cpp.o
-[1049/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetTextEntry.cpp.o
-[1050/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Gadget/GadgetVerticalSlider.cpp.o
-[1051/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameFont.cpp.o
-[1052/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameWindowGlobal.cpp.o
-[1053/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameWindow.cpp.o
-[1054/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameWindowManager.cpp.o
-[1055/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameWindowManagerScript.cpp.o
-[1056/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameWindowTransitions.cpp.o
-[1057/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/GameWindowTransitionsStyles.cpp.o
-[1058/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/HeaderTemplate.cpp.o
-[1059/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/IMEManagerPosix.cpp.o
-[1060/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/MapPicker.cpp.o
-[1061/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/LoadScreen.cpp.o
-[1062/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/ProcessAnimateWindow.cpp.o
-[1063/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Shell/Shell.cpp.o
-[1064/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/Shell/ShellMenuScheme.cpp.o
-[1065/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/UIStyle.cpp.o
-[1066/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/WinInstanceData.cpp.o
-[1067/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/WindowLayout.cpp.o
-[1068/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GUI/WindowVideoManager.cpp.o
-[1069/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GameClient.cpp.o
-[1070/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GameClientDispatch.cpp.o
-[1071/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GameConsole.cpp.o
-[1072/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GameText.cpp.o
-[1073/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GraphDraw.cpp.o
-[1074/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GlobalLanguage.cpp.o
-[1075/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/GroupPanel.cpp.o
-[1076/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/InGameUI.cpp.o
-[1077/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Input/Keyboard.cpp.o
-[1078/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Input/Mouse.cpp.o
-[1079/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/LanguageFilter.cpp.o
-[1080/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Line2D.cpp.o
-[1081/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MapUtil.cpp.o
-[1082/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MatchClock.cpp.o
-[1083/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/CommandXlat.cpp.o
-[1084/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/GUICommandTranslator.cpp.o
-[1085/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/HintSpy.cpp.o
-[1086/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/HotKey.cpp.o
-[1087/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/HotkeyScheme.cpp.o
-[1088/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/LookAtXlat.cpp.o
-[1089/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/MetaEvent.cpp.o
-[1090/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/PlaceEventTranslator.cpp.o
-[1091/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/SelectionXlat.cpp.o
-[1092/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/WindowXlat.cpp.o
-[1093/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ModeAnnouncer.cpp.o
-[1094/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ObserverCamera.cpp.o
-[1095/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ParabolicEase.cpp.o
-[1096/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/PlayerColorScheme.cpp.o
-[1097/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/RadarContactMarks.cpp.o
-[1098/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/RadiusDecal.cpp.o
-[1099/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ReachOverlay.cpp.o
-[1100/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/SelectionInfo.cpp.o
-[1101/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Snow.cpp.o
-[1102/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Statistics.cpp.o
-[1103/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Anim2D.cpp.o
-[1104/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/CampaignManager.cpp.o
-[1105/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Debug_Displayers/AudioDebugDisplay.cpp.o
-[1106/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/DebugDisplay.cpp.o
-[1107/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Image.cpp.o
-[1108/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/RayEffect.cpp.o
-[1109/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/ParticleSys.cpp.o
-[1110/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Smudge.cpp.o
-[1111/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/TankSkin.cpp.o
-[1112/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Terrain/TerrainRoads.cpp.o
-[1113/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Terrain/TerrainVisual.cpp.o
-[1114/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/VideoPlayer.cpp.o
-[1115/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/View.cpp.o
-[1116/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Water.cpp.o
-[1117/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AI.cpp.o
-[1118/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIDock.cpp.o
-[1119/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIGroup.cpp.o
-[1120/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIGuard.cpp.o
-[1121/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIGuardRetaliate.cpp.o
-[1122/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentity.cpp.o
-[1123/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityChina.cpp.o
-[1124/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityGLA.cpp.o
-[1125/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityTurkiye.cpp.o
-[1126/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIInfluenceMap.cpp.o
-[1127/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityUSA.cpp.o
-[1128/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIPathfind.cpp.o
-[1129/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIPlayer.cpp.o
-[1130/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AISkirmishPlayer.cpp.o
-[1131/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIStates.cpp.o
-[1132/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AITNGuard.cpp.o
-[1133/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/CrowdModel.cpp.o
-[1134/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/OrderQueue.cpp.o
-[1135/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/Squad.cpp.o
-[1136/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/TurretAI.cpp.o
-[1137/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Map/SidesList.cpp.o
-[1138/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Map/PolygonTrigger.cpp.o
-[1139/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Map/TerrainHeightSampling.cpp.o
-[1140/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Map/TerrainLogic.cpp.o
-[1141/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Map/WaterGridMotion.cpp.o
-[1142/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Map/WorldHeightMapData.cpp.o
-[1143/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Armor.cpp.o
-[1144/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/AutoHealBehavior.cpp.o
-[1145/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/BattleBusSlowDeathBehavior.cpp.o
-[1146/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/BehaviorModule.cpp.o
-[1147/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/BridgeScaffoldBehavior.cpp.o
-[1148/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/BridgeBehavior.cpp.o
-[1149/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/BunkerBusterBehavior.cpp.o
-[1150/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/BridgeTowerBehavior.cpp.o
-[1151/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/CountermeasuresBehavior.cpp.o
-[1152/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp.o
-[1153/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp.o
-[1154/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp.o
-[1155/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/FlightDeckBehavior.cpp.o
-[1156/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/GenerateMinefieldBehavior.cpp.o
-[1157/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp.o
-[1158/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp.o
-[1159/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/JetSlowDeathBehavior.cpp.o
-[1160/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/MarkAndRainBehavior.cpp.o
-[1161/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/MinefieldBehavior.cpp.o
-[1162/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/NeutonBlastBehavior.cpp.o
-[1163/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp.o
-[1164/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/POWTruckBehavior.cpp.o
-[1165/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/ParkingPlaceBehavior.cpp.o
-[1166/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp.o
-[1167/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/PrisonBehavior.cpp.o
-[1168/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/PropagandaCenterBehavior.cpp.o
-[1169/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp.o
-[1170/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/RadarCoverageBehavior.cpp.o
-[1171/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/RebuildHoleBehavior.cpp.o
-[1172/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/SlowDeathBehavior.cpp.o
-[1173/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/SpawnBehavior.cpp.o
-[1174/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/SupplyWarehouseCripplingBehavior.cpp.o
-[1175/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Behavior/TechBuildingBehavior.cpp.o
-[1176/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/ActiveBody.cpp.o
-[1177/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/BodyModule.cpp.o
-[1178/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/HighlanderBody.cpp.o
-[1179/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/HiveStructureBody.cpp.o
-[1180/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/ImmortalBody.cpp.o
-[1181/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/InactiveBody.cpp.o
-[1182/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/StructureBody.cpp.o
-[1183/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Body/UndeadBody.cpp.o
-[1184/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CollideModule.cpp.o
-[1185/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/ConvertToCarBombCrateCollide.cpp.o
-[1186/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/ConvertToHijackedVehicleCrateCollide.cpp.o
-[1187/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/CrateCollide.cpp.o
-[1188/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/HealCrateCollide.cpp.o
-[1189/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/MoneyCrateCollide.cpp.o
-[1190/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageCommandCenterCrateCollide.cpp.o
-[1191/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageFakeBuilding.cpp.o
-[1192/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageInternetCenterCrateCollide.cpp.o
-[1193/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageMilitaryFactoryCrateCollide.cpp.o
-[1194/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotagePowerPlantCrateCollide.cpp.o
-[1195/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageSuperweaponCrateCollide.cpp.o
-[1196/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageSupplyCenterCrateCollide.cpp.o
-[1197/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageSupplyDropzoneCrateCollide.cpp.o
-[1198/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SalvageCrateCollide.cpp.o
-[1199/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/ShroudCrateCollide.cpp.o
-[1200/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/UnitCrateCollide.cpp.o
-[1201/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/VeterancyCrateCollide.cpp.o
-[1202/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/FireWeaponCollide.cpp.o
-[1203/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Collide/SquishCollide.cpp.o
-[1204/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/CaveContain.cpp.o
-[1205/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/GarrisonContain.cpp.o
-[1206/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/HealContain.cpp.o
-[1207/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/HelixContain.cpp.o
-[1208/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/InternetHackContain.cpp.o
-[1209/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/MobNexusContain.cpp.o
-[1210/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/OpenContain.cpp.o
-[1211/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/OverlordContain.cpp.o
-[1212/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/ParachuteContain.cpp.o
-[1213/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/RailedTransportContain.cpp.o
-[1214/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/RiderChangeContain.cpp.o
-[1215/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/TransportContain.cpp.o
-[1216/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Contain/TunnelContain.cpp.o
-[1217/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/CreateModule.cpp.o
-[1218/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/GrantUpgradeCreate.cpp.o
-[1219/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/LockWeaponCreate.cpp.o
-[1220/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/PreorderCreate.cpp.o
-[1221/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/SpecialPowerCreate.cpp.o
-[1222/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/SupplyCenterCreate.cpp.o
-[1223/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/SupplyWarehouseCreate.cpp.o
-[1224/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Damage/BoneFXDamage.cpp.o
-[1225/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Create/VeterancyGainCreate.cpp.o
-[1226/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Damage/DamageModule.cpp.o
-[1227/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Damage/TransitionDamageFX.cpp.o
-[1228/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/CreateCrateDie.cpp.o
-[1229/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Destroy/DestroyModule.cpp.o
-[1230/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/CreateObjectDie.cpp.o
-[1231/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/CrushDie.cpp.o
-[1232/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/DamDie.cpp.o
-[1233/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/DestroyDie.cpp.o
-[1234/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/DieModule.cpp.o
-[1235/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/EjectPilotDie.cpp.o
-[1236/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/FXListDie.cpp.o
-[1237/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/KeepObjectDie.cpp.o
-[1238/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/RebuildHoleExposeDie.cpp.o
-[1239/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/SpecialPowerCompletionDie.cpp.o
-[1240/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Die/UpgradeDie.cpp.o
-[1241/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/ExperienceTracker.cpp.o
-[1242/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/FiringTracker.cpp.o
-[1243/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/GhostObject.cpp.o
-[1244/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Helper/ObjectHelper.cpp.o
-[1245/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Helper/ObjectDefectionHelper.cpp.o
-[1246/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Helper/ObjectSMCHelper.cpp.o
-[1247/1711] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Helper/ObjectRepulsorHelper.cpp.o
+[1491/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/predlod.cpp.o
+[1492/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/prim_anim.cpp.o
+[1493/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/projector.cpp.o
+[1494/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/proto.cpp.o
+[1495/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/render2d.cpp.o
+[1496/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/render2dsentence.cpp.o
+[1497/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/renderobjectrecycler.cpp.o
+[1498/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/rendobj.cpp.o
+[1499/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/rinfo.cpp.o
+[1500/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ringobj.cpp.o
+[1501/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/scene.cpp.o
+[1502/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/segline.cpp.o
+[1503/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/seglinerenderer.cpp.o
+[1504/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/shader.cpp.o
+[1505/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/shattersystem.cpp.o
+[1506/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/snappts.cpp.o
+[1507/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/sortingrenderer.cpp.o
+[1508/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/soundrobj.cpp.o
+[1509/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/sphereobj.cpp.o
+[1510/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/static_sort_list.cpp.o
+[1511/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/statistics.cpp.o
+[1512/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/streak.cpp.o
+[1513/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/streakRender.cpp.o
+[1514/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/stripoptimizer.cpp.o
+[1515/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/surfaceclass.cpp.o
+[1516/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/texfcach.cpp.o
+[1517/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/texproject.cpp.o
+[1518/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/texture.cpp.o
+[1519/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/texturefilter.cpp.o
+[1520/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/textureloader.cpp.o
+[1521/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/texturethumbnail.cpp.o
+[1522/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/txt.cpp.o
+[1523/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/vertmaterial.cpp.o
+[1524/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/visrasterizer.cpp.o
+[1525/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/w3d_dep.cpp.o
+[1526/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/w3d_util.cpp.o
+[1527/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/w3dexclusionlist.cpp.o
+[1528/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ww3d.cpp.o
+[1529/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ww3dformat.cpp.o
+[1530/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp.o
+[1531/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/AniCursor.cpp.o
+[1532/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/SdlIOSTouch.cpp.o
+[1533/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/SdlInput.cpp.o
+[1534/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/SdlKeyTable.cpp.o
+[1535/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/SdlKeyboard.cpp.o
+[1536/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/SdlMouse.cpp.o
+[1537/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/PosixDevice/Common/PosixCDManager.cpp.o
+[1538/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/PosixDevice/Common/PosixFileResolutionDump.cpp.o
+[1539/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/PosixDevice/Common/PosixGameEngine.cpp.o
+[1540/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/PosixDevice/Common/PosixLocalFile.cpp.o
+[1541/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/PosixDevice/Common/PosixLocalFileSystem.cpp.o
+[1542/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/Win32Device/Common/Win32BIGFile.cpp.o
+[1543/1711] Building CXX object CMakeFiles/posixdevice.dir/GameEngineDevice/Source/Win32Device/Common/Win32BIGFileSystem.cpp.o
+[1544/1711] Linking CXX static library libww3d2.a
+[1545/1711] Building CXX object CMakeFiles/test_harness.dir/Tests/test_main.cpp.o
+[1546/1711] Building CXX object CMakeFiles/test_sdl_post.dir/Tests/test_sdl_post.cpp.o
+[1547/1711] Building CXX object CMakeFiles/test_sdl_ao.dir/Tests/test_sdl_ao.cpp.o
+[1548/1711] Building CXX object CMakeFiles/test_sdl_heat.dir/Tests/test_sdl_heat.cpp.o
+[1549/1711] Linking CXX static library libgameengine.a
+[1550/1711] Linking CXX static library libsdlinput.a
+[1551/1711] Linking CXX static library libposixdevice.a
+[1552/1711] Building CXX object CMakeFiles/test_sdl_native_effects.dir/Tests/test_sdl_native_effects.cpp.o
+[1553/1711] Building CXX object CMakeFiles/test_sdl_hdr.dir/Tests/test_sdl_hdr.cpp.o
+[1554/1711] Building CXX object CMakeFiles/test_sdl_msaa.dir/Tests/test_sdl_msaa.cpp.o
+[1555/1711] Building CXX object CMakeFiles/test_sdl_particles.dir/Tests/test_sdl_particles.cpp.o
+[1556/1711] Linking CXX static library libtest_harness.a
+[1557/1711] Building CXX object CMakeFiles/test_hazard_cloud_bake.dir/Tests/test_hazard_cloud_bake.cpp.o
+[1558/1711] Building CXX object CMakeFiles/test_hazard_cloud_bake.dir/Tests/test_user_data_guard.cpp.o
+[1559/1711] Building CXX object CMakeFiles/posix_gpu_draw_selfcheck.dir/Tests/test_posix_gpu_draw.cpp.o
+[1560/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudSharedModel.cpp.o
+[1561/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloud.cpp.o
+[1562/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudCore.cpp.o
+[1563/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/Tests/test_hazard_cloud_shared.cpp.o
+[1564/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudFlow.cpp.o
+[1565/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudShader.cpp.o
+[1566/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/Tests/test_user_data_guard.cpp.o
+[1567/1711] Building CXX object CMakeFiles/test_userfolders.dir/Tests/test_userfolders.cpp.o
+[1568/1711] Building CXX object CMakeFiles/test_userfolders.dir/Tests/test_user_data_guard.cpp.o
+[1569/1711] Building CXX object CMakeFiles/test_hazard_cloud_shared.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudUnsupported.cpp.o
+[1570/1711] Building CXX object CMakeFiles/test_shader_sdl.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudShader.cpp.o
+[1571/1711] Building CXX object CMakeFiles/test_shader_sdl.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudSharedShader.cpp.o
+[1572/1711] Building CXX object CMakeFiles/test_shader_sdl.dir/Tests/test_user_data_guard.cpp.o
+[1573/1711] Linking CXX executable test_sdl_post
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1574/1711] Linking CXX executable test_sdl_ao
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1575/1711] Linking CXX executable test_sdl_heat
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1576/1711] Linking CXX executable test_sdl_native_effects
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a', 'libffshader.a'
+[1577/1711] Linking CXX executable test_sdl_hdr
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1578/1711] Linking CXX executable test_sdl_msaa
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1579/1711] Linking CXX executable test_sdl_particles
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1580/1711] Linking CXX executable posix_gpu_draw_selfcheck
+ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
+[1581/1711] Linking CXX executable test_hazard_cloud_bake
+[1582/1711] Linking CXX executable test_hazard_cloud_shared
+[1583/1711] Linking CXX executable test_userfolders
+[1584/1711] Building CXX object CMakeFiles/test_shader_sdl.dir/Tests/test_shader_sdl.cpp.o
+[1585/1711] Linking CXX executable test_shader_sdl
+[1586/1711] Building FFmpeg 8.1.2's Bink decoders for the movies (V1)
+ffmpeg-build-posix: FFmpeg 8.1.2 installed into /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/build/ios/host-graphics/ffmpeg
+[1587/1711] Building CXX object CMakeFiles/binkvideo.dir/Libraries/Source/WWVegas/Bink/ffmpeg/bink_ffmpeg.cpp.o
+[1588/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp.o
+[1589/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/System/W3DRadar.cpp.o
+[1590/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/Thing/W3DThingFactory.cpp.o
+[1591/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/Thing/W3DModuleFactory.cpp.o
+[1592/1711] Linking CXX static library libbinkvideo.a
+[1593/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/W3DConvert.cpp.o
+[1594/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DDebrisDraw.cpp.o
+[1595/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/BaseHeightMap.cpp.o
+[1596/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DDefaultDraw.cpp.o
+[1597/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DDependencyModelDraw.cpp.o
+[1598/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DLaserDraw.cpp.o
+[1599/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DFractureDraw.cpp.o
+[1600/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DModelDraw.cpp.o
+[1601/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DOverlordAircraftDraw.cpp.o
+[1602/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DOverlordTankDraw.cpp.o
+[1603/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DOverlordTruckDraw.cpp.o
+[1604/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DPoliceCarDraw.cpp.o
+[1605/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DProjectileStreamDraw.cpp.o
+[1606/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DPropDraw.cpp.o
+[1607/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DRopeDraw.cpp.o
+[1608/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DRagdoll.cpp.o
+[1609/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DSupplyDraw.cpp.o
+[1610/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DScienceModelDraw.cpp.o
+[1611/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTankDraw.cpp.o
+[1612/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTankTruckDraw.cpp.o
+[1613/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTracerDraw.cpp.o
+[1614/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTreeDraw.cpp.o
+[1615/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTruckDraw.cpp.o
+[1616/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/FlatHeightMap.cpp.o
+[1617/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/GUICallbacks/W3DControlBar.cpp.o
+[1618/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/GUICallbacks/W3DMOTD.cpp.o
+[1619/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/GUICallbacks/W3DMainMenu.cpp.o
+[1620/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DCheckBox.cpp.o
+[1621/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DComboBox.cpp.o
+[1622/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DHorizontalSlider.cpp.o
+[1623/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DListBox.cpp.o
+[1624/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DProgressBar.cpp.o
+[1625/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DPushButton.cpp.o
+[1626/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DRadioButton.cpp.o
+[1627/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DStaticText.cpp.o
+[1628/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DTextEntry.cpp.o
+[1629/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DTabControl.cpp.o
+[1630/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/W3DGameFont.cpp.o
+[1631/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/W3DGameWindow.cpp.o
+[1632/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DVerticalSlider.cpp.o
+[1633/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/W3DGameWindowManager.cpp.o
+[1634/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloud.cpp.o
+[1635/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudCore.cpp.o
+[1636/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudSharedModel.cpp.o
+[1637/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudFlow.cpp.o
+[1638/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudShader.cpp.o
+[1639/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/SdlGpuParticles.cpp.o
+[1640/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/SdlGpuParticlesAdapter.cpp.o
+[1641/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HeightMap.cpp.o
+[1642/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DBufferManager.cpp.o
+[1643/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp.o
+[1644/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp.o
+[1645/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp.o
+[1646/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/StructureCollapse.cpp.o
+[1647/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/TerrainTex.cpp.o
+[1648/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/TileData.cpp.o
+[1649/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DAssetManager.cpp.o
+[1650/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DAssetManagerExposed.cpp.o
+[1651/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DBibBuffer.cpp.o
+[1652/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DBridgeBuffer.cpp.o
+[1653/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DCustomEdging.cpp.o
+[1654/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDebugDisplay.cpp.o
+[1655/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDebugIcons.cpp.o
+[1656/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplay.cpp.o
+[1657/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplayString.cpp.o
+[1658/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplayStringManager.cpp.o
+[1659/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DFileSystem.cpp.o
+[1660/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDynamicLight.cpp.o
+[1661/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGameClient.cpp.o
+[1662/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGranny.cpp.o
+[1663/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGroundMarkers.cpp.o
+[1664/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGrassBuffer.cpp.o
+[1665/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DInGameUI.cpp.o
+[1666/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DModelPreview.cpp.o
+[1667/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DMouse.cpp.o
+[1668/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DPropBuffer.cpp.o
+[1669/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DPoly.cpp.o
+[1670/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DRallyMarkers.cpp.o
+[1671/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DReachOverlay.cpp.o
+[1672/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DRoadBuffer.cpp.o
+[1673/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o
+FAILED: [code=1] CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o 
+/opt/homebrew/bin/ccache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++ -DIG_DEBUG_STACKTRACE -DRELEASE_DEBUG_LOGGING -DZ_PREFIX -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_SECURE_NO_WARNINGS -D_RELEASE -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Stubs -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Main -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/PosixDevice/Render -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Miles6/include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Bink/include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWLib -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/GameSpy/include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/GameSpy/include/gamespy -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/Compression -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2 -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWMath -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWSaveLoad -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWDebug -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Wwutil -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/Benchmark -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/PosixD3D9 -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/build/ios/host-graphics/SDL3/include-revision -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/SDL3/include -O3 -DNDEBUG -std=gnu++17 -arch arm64 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=13.0 -fno-delete-null-pointer-checks -fexceptions -ffp-contract=off -fno-strict-aliasing -fsigned-char -Wno-unknown-pragmas -Wno-backslash-newline-escape -Wno-comment -Wno-dangling-else -Wno-dangling-gsl -Wno-delete-incomplete -Wno-deprecated-declarations -Wno-deprecated-non-prototype -Wno-dynamic-class-memaccess -Wno-enum-compare -Wno-enum-compare-switch -Wno-extern-initializer -Wno-extra-tokens -Wno-format-extra-args -Wno-inconsistent-missing-override -Wno-invalid-offsetof -Wno-macro-redefined -Wno-null-arithmetic -Wno-null-conversion -Wno-parentheses -Wno-parentheses-equality -Wno-pointer-bool-conversion "-Wno-#pragma-messages" -Wno-self-assign-field -Wno-shift-negative-value -Wno-sizeof-pointer-memaccess -Wno-switch -Wno-tautological-compare -Wno-tautological-constant-out-of-range-compare -Wno-tautological-pointer-compare -Wno-tautological-undefined-compare -Wno-trigraphs -Wno-undefined-bool-conversion -Wno-undefined-var-template -Wno-unused-result -Wno-unused-value -Wno-writable-strings -g -Werror=unguarded-availability-new -MD -MT CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o -MF CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o.d -o CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o -c /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:132:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  132 | bool SceneEffects::SupportsAmbientOcclusion()
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:132:20: error: out-of-line definition of 'SupportsAmbientOcclusion' does not match any declaration in namespace 'RenderEffects'
+  132 | bool SceneEffects::SupportsAmbientOcclusion()
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:136:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  136 | bool SceneEffects::SupportsAtmosphere()
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:136:20: error: out-of-line definition of 'SupportsAtmosphere' does not match any declaration in namespace 'RenderEffects'
+  136 | bool SceneEffects::SupportsAtmosphere()
+      |                    ^~~~~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:140:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  140 | bool SceneEffects::SupportsLighting()
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:140:20: error: out-of-line definition of 'SupportsLighting' does not match any declaration in namespace 'RenderEffects'
+  140 | bool SceneEffects::SupportsLighting()
+      |                    ^~~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:144:10: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  144 | unsigned SceneEffects::MaxSamples(){return MaxSamples(DX8Wrapper::_Get_D3D_Device());}
+      |          ^~~~~~~~~~~~
+      |          RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:144:24: error: out-of-line definition of 'MaxSamples' does not match any declaration in namespace 'RenderEffects'
+  144 | unsigned SceneEffects::MaxSamples(){return MaxSamples(DX8Wrapper::_Get_D3D_Device());}
+      |                        ^~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:145:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  145 | bool SceneEffects::SupportsSamples(unsigned count){return SupportsSamples(DX8Wrapper::_Get_D3D_Device(),count);}
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:145:20: error: out-of-line definition of 'SupportsSamples' does not match any declaration in namespace 'RenderEffects'
+  145 | bool SceneEffects::SupportsSamples(unsigned count){return SupportsSamples(DX8Wrapper::_Get_D3D_Device(),count);}
+      |                    ^~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:146:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  146 | bool SceneEffects::SupportsHdr(){return SupportsHdr(DX8Wrapper::_Get_D3D_Device());}
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:146:20: error: out-of-line definition of 'SupportsHdr' does not match any declaration in namespace 'RenderEffects'
+  146 | bool SceneEffects::SupportsHdr(){return SupportsHdr(DX8Wrapper::_Get_D3D_Device());}
+      |                    ^~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:147:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  147 | bool SceneEffects::SupportsFirelight(){return SupportsFirelight(DX8Wrapper::_Get_D3D_Device());}
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:147:20: error: out-of-line definition of 'SupportsFirelight' does not match any declaration in namespace 'RenderEffects'
+  147 | bool SceneEffects::SupportsFirelight(){return SupportsFirelight(DX8Wrapper::_Get_D3D_Device());}
+      |                    ^~~~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:148:6: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+  148 | bool SceneEffects::SupportsHeatHaze(){return SupportsHeatHaze(DX8Wrapper::_Get_D3D_Device());}
+      |      ^~~~~~~~~~~~
+      |      RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:148:20: error: out-of-line definition of 'SupportsHeatHaze' does not match any declaration in namespace 'RenderEffects'
+  148 | bool SceneEffects::SupportsHeatHaze(){return SupportsHeatHaze(DX8Wrapper::_Get_D3D_Device());}
+      |                    ^~~~~~~~~~~~~~~~
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:1395:3: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+ 1395 |                 SceneEffects::PointLight lights[SceneEffects::MaxFirelights]={};
+      |                 ^~~~~~~~~~~~
+      |                 RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:1395:17: error: no type named 'PointLight' in namespace 'RenderEffects'
+ 1395 |                 SceneEffects::PointLight lights[SceneEffects::MaxFirelights]={};
+      |                 ~~~~~~~~~~~~~~^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp:1395:35: error: use of undeclared identifier 'SceneEffects'; did you mean 'RenderEffects'?
+ 1395 |                 SceneEffects::PointLight lights[SceneEffects::MaxFirelights]={};
+      |                                                 ^~~~~~~~~~~~
+      |                                                 RenderEffects
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/RenderEffects.h:18:11: note: 'RenderEffects' declared here
+   18 | namespace RenderEffects {
+      |           ^
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+20 errors generated.
+[1674/1711] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o
+FAILED: [code=1] CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o 
+/opt/homebrew/bin/ccache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++ -DIG_DEBUG_STACKTRACE -DRELEASE_DEBUG_LOGGING -DZ_PREFIX -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_SECURE_NO_WARNINGS -D_RELEASE -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Stubs -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Main -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/PosixDevice/Render -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Miles6/include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Bink/include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Include/Precompiled -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWLib -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/GameSpy/include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/GameSpy/include/gamespy -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/Compression -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2 -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWMath -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWSaveLoad -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWDebug -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Wwutil -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/Benchmark -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/PosixD3D9 -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/build/ios/host-graphics/SDL3/include-revision -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/SDL3/include -O3 -DNDEBUG -std=gnu++17 -arch arm64 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=13.0 -fno-delete-null-pointer-checks -fexceptions -ffp-contract=off -fno-strict-aliasing -fsigned-char -Wno-unknown-pragmas -Wno-backslash-newline-escape -Wno-comment -Wno-dangling-else -Wno-dangling-gsl -Wno-delete-incomplete -Wno-deprecated-declarations -Wno-deprecated-non-prototype -Wno-dynamic-class-memaccess -Wno-enum-compare -Wno-enum-compare-switch -Wno-extern-initializer -Wno-extra-tokens -Wno-format-extra-args -Wno-inconsistent-missing-override -Wno-invalid-offsetof -Wno-macro-redefined -Wno-null-arithmetic -Wno-null-conversion -Wno-parentheses -Wno-parentheses-equality -Wno-pointer-bool-conversion "-Wno-#pragma-messages" -Wno-self-assign-field -Wno-shift-negative-value -Wno-sizeof-pointer-memaccess -Wno-switch -Wno-tautological-compare -Wno-tautological-constant-out-of-range-compare -Wno-tautological-pointer-compare -Wno-tautological-undefined-compare -Wno-trigraphs -Wno-undefined-bool-conversion -Wno-undefined-var-template -Wno-unused-result -Wno-unused-value -Wno-writable-strings -g -Werror=unguarded-availability-new -MD -MT CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o -MF CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o.d -o CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o -c /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp:292:2: error: unterminated conditional directive
+  292 | #if defined(_WIN32) || (defined(__linux__) || defined(ZH_PLATFORM_IOS))
+      |  ^
+1 error generated.
