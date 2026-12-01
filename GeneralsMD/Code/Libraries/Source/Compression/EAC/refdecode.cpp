@@ -74,11 +74,15 @@ int GCALL REF_size(const void *compresseddata)
 // Both capacities come from the caller, not from the compressed stream.
 int GCALL REF_decode(void *dest, const void *compresseddata, int *compressedsize, int capacity)
 {
-    if (!dest || !compresseddata || !compressedsize || *compressedsize < 5 || capacity <= 0)
+    if (!compressedsize)
+        return 0;
+    const int input_size = *compressedsize;
+    *compressedsize = 0;
+    if (!dest || !compresseddata || input_size < 5 || capacity <= 0)
         return 0;
     const unsigned char *s = (const unsigned char *)compresseddata;
     unsigned char *d = (unsigned char *)dest;
-    const unsigned int input = (unsigned int)*compressedsize;
+    const unsigned int input = (unsigned int)input_size;
     unsigned int at = 2, written = 0;
     const unsigned int type = ((unsigned int)s[0] << 8) | s[1];
     if (type != 0x10fb && type != 0x11fb && type != 0x90fb && type != 0x91fb)

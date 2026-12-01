@@ -20,7 +20,10 @@ static std::vector<unsigned char> packet(unsigned type, unsigned size,
 static int decode(const std::vector<unsigned char> &source, std::vector<unsigned char> &dest,
     int *consumed = nullptr)
 {
-    return REF_decode(dest.data(), (int)dest.size(), source.data(), (int)source.size(), consumed);
+    int compressedsize = (int)source.size();
+    const int result = REF_decode(dest.data(), source.data(), &compressedsize, (int)dest.size());
+    if (consumed) *consumed = compressedsize;
+    return result;
 }
 
 TEST(refpack_all_header_variants_and_terminal_literals)
@@ -107,10 +110,18 @@ TEST(refpack_rejects_sizes_and_invalid_references)
         packet(0x10fb, 1, {0x01, 0, 'A', 0xfc}) // Match exceeds size.
     };
     for (const auto &bad : invalid) CHECK_EQ(decode(bad, dest), 0);
-    CHECK_EQ(REF_decode(dest.data(), -1, source.data(), (int)source.size()), 0);
-    CHECK_EQ(REF_decode(dest.data(), 4, source.data(), -1), 0);
-    CHECK_EQ(REF_decode(nullptr, 4, source.data(), (int)source.size()), 0);
-    CHECK_EQ(REF_decode(dest.data(), 4, nullptr, 10), 0);
+    int compressedsize = (int)source.size();
+    CHECK_EQ(REF_decode(dest.data(), source.data(), &compressedsize, -1), 0);
+    CHECK_EQ(compressedsize, 0);
+    compressedsize = -1;
+    CHECK_EQ(REF_decode(dest.data(), source.data(), &compressedsize, 4), 0);
+    CHECK_EQ(compressedsize, 0);
+    compressedsize = (int)source.size();
+    CHECK_EQ(REF_decode(nullptr, source.data(), &compressedsize, 4), 0);
+    CHECK_EQ(compressedsize, 0);
+    compressedsize = 10;
+    CHECK_EQ(REF_decode(dest.data(), nullptr, &compressedsize, 4), 0);
+    CHECK_EQ(compressedsize, 0);
 }
 
 TEST(refpack_encoder_round_trips)
