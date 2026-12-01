@@ -79,7 +79,11 @@ int main(){
     frame->Clear_Back_Buffer(true,true,true,0x99000000,1,0);
     float identity[16]={};for(unsigned i=0;i<4;++i)identity[i*5]=1;const float viewport[6]={0,0,33,23,0,1};
     CHECK(frame->Draw_Particles(target,viewport,identity,identity,1,false,1));std::vector<uint8_t> pixels;
-    CHECK(frame->Read_Back(target.Colour,33,23,pixels));if(pixels.size()==33*23*4){const unsigned at=(11*33+16)*4;CHECK(pixels[at+2]>190);CHECK(pixels[at+3]==153);}
+    CHECK(frame->Read_Back(target.Colour,33,23,pixels));if(pixels.size()==33*23*4){const unsigned at=(11*33+16)*4;
+        if(pixels[at+2]<=190||pixels[at+3]!=153){unsigned maxRed=0,maxAt=0;for(unsigned i=0;i<33*23;++i)if(pixels[i*4+2]>maxRed){maxRed=pixels[i*4+2];maxAt=i;}
+            fprintf(stderr,"PARTICLES readback format=%u center_BGRA=(%u,%u,%u,%u) max_red=%u at=(%u,%u)\n",
+                SdlGpuFrame::Target_Colour_Format(target),pixels[at],pixels[at+1],pixels[at+2],pixels[at+3],maxRed,maxAt%33,maxAt/33);}
+        CHECK(pixels[at+2]>190);CHECK(pixels[at+3]==153);}
     CHECK(frame->Resize(41,27));CHECK(frame->Prepare_Particles(17,&fresh)&&!fresh);
     CHECK(frame->Handle_Memory_Pressure());CHECK(!frame->Particles_Available());CHECK(!frame->Prepare_Particles(17,&fresh));
     std::unique_ptr<SdlGpuFrame> failed(SdlGpuFrame::Create(nullptr,17,11,error));CHECK(failed!=nullptr);
