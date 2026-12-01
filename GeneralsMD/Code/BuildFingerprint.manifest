@@ -19,6 +19,7 @@ Data/Art/Textures/LWFrag_InnerSand.tga
 Data/Art/Textures/LWFrag_InnerSteel.tga
 Data/Art/Textures/LWFrag_InnerStone.tga
 Data/Art/Textures/LWFrag_InnerWood.tga
+Data/Art/Textures/ReforgedBadges.tga
 Data/Art/Textures/ReforgedBarAmericaCenter.tga
 Data/Art/Textures/ReforgedBarAmericaLeft.tga
 Data/Art/Textures/ReforgedBarAmericaRight.tga
@@ -1517,6 +1518,7 @@ Data/INI/ControlBarSchemeReforged.ini
 Data/INI/EvaReforged.ini
 Data/INI/FXListReforged.ini
 Data/INI/FixesReforged.ini
+Data/INI/MappedImages/HandCreated/ReforgedBadges.ini
 Data/INI/MappedImages/HandCreated/ReforgedBarChinaBeacon.ini
 Data/INI/MappedImages/HandCreated/ReforgedFactionPortraits.ini
 Data/INI/MappedImages/HandCreated/ReforgedForceAttack.ini
@@ -1779,12 +1781,16 @@ Data/Scenarios/infconvoy.txt
 Data/Scenarios/inferno30.txt
 Data/Scenarios/infheadon.txt
 Data/Scenarios/infroad.txt
+Data/Scenarios/jetaurora2.txt
+Data/Scenarios/jetaurora3.txt
+Data/Scenarios/jetaurorarev.txt
 Data/Scenarios/jetbreak.txt
 Data/Scenarios/jetbreak_film.txt
 Data/Scenarios/jetcircuit.txt
 Data/Scenarios/jetcrash.txt
 Data/Scenarios/jetpass.txt
 Data/Scenarios/jetreturn.txt
+Data/Scenarios/jetreverse.txt
 Data/Scenarios/jetrunway.txt
 Data/Scenarios/jetsturn.txt
 Data/Scenarios/jetturn.txt
@@ -5909,6 +5915,7 @@ Tools/artpack.py
 Tools/asan-check.sh
 Tools/assetcull/assetcull.cpp
 Tools/assetcull/assetcull.dsp
+Tools/badge_icons.py
 Tools/bigfile.py
 Tools/boxes_layout.py
 Tools/build-jobs.sh
@@ -6096,9 +6103,6 @@ Tools/relay/README.md
 Tools/relay/relay.js
 Tools/relay/test.js
 Tools/replay-check.sh
-Tools/rl/env.py
-Tools/rl/mock_game.py
-Tools/rl/train.py
 Tools/root-readonly-check.sh
 Tools/signal_marks.py
 Tools/singleplayer_layout.py

@@ -663,8 +663,12 @@ GUI:Smoke2
 "Very Thick"
 END
 
+GUI:Smoke3
+"Off"
+END
+
 TOOLTIP:Smoke
-"How long smoke hangs in the air and how dense it looks. 175 of the game's 1088 effects are smoke. Very Thick cost 0.7 ms a frame over a burning column when it was measured. Takes effect the next time the game starts."
+"How long smoke hangs in the air and how dense it looks. Off clears the smoke of fires, wrecks and blasts; beacons and toxin clouds stay. Takes effect the next time the game starts."
 END
 
 GUI:ParticleBounce
@@ -2922,7 +2926,7 @@ GUI:HotkeysCommandREPAIR_MODE
 END
 
 GUI:HotkeysCommandTOGGLE_KEY_GRID_TRAY
-"Squad tray on the keys"
+"Squad tray"
 END
 
 GUI:HotkeysCommandBEGIN_WAYPOINTS_KEY
@@ -7650,6 +7654,26 @@ GUI:ApocalypseSurvived
 "Survived %s"
 END
 
+GUI:ApocalypseHudDay
+"DAY %d"
+END
+
+GUI:ApocalypseHudNight
+"NIGHT %d"
+END
+
+GUI:ApocalypseHudGate
+"GATE %d"
+END
+
+GUI:ApocalypseHudWave
+"WAVE %d"
+END
+
+GUI:ApocalypseHudBosses
+"%d BOSSES"
+END
+
 GUI:ApocalypseHeldOut
 "%s held out for %s"
 END
@@ -7833,6 +7857,26 @@ END
 
 GUI:LaneMatchClock
 "Match time"
+END
+
+GUI:LaneYourWave
+"Your wave in %s"
+END
+
+GUI:LaneYou
+"YOU"
+END
+
+GUI:LaneArmyTip
+"Army on the plots"
+END
+
+GUI:LaneMiddleTip
+"Hold past the middle for a quarter more income"
+END
+
+GUI:LaneFrontTip
+"The front: our push blue, theirs red"
 END
 
 GUI:LaneEndWaves
@@ -9547,7 +9591,7 @@ OPTIONTIP:ParticleCap
 END
 
 OPTIONTIP:Smoke
-"How long smoke hangs and how thick it looks. Very Thick hides more of the battlefield."
+"How long smoke hangs and how thick it looks. Very Thick hides more of the battlefield; Off clears it, beacons and toxin clouds aside."
 END
 
 OPTIONTIP:DebrisTrails
@@ -9675,7 +9719,7 @@ OPTIONTIP:IsometricCamera
 END
 
 OPTIONTIP:SnapCamera45
-"Camera turns stop at the eight 45 degree directions. Hold Shift to turn freely."
+"Camera turns stop at the eight 45 degree directions. Hold Shift to turn freely. With the box off, hold Ctrl to snap one turn."
 END
 
 OPTIONTIP:DrawAnchor

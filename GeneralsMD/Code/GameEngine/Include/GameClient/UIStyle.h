@@ -238,7 +238,7 @@ namespace UIStyle
 		* the selected portrait of the army's StartingBuilding, the Command Center (SAComCentr_L), else its
 		* button, else the army's logo; NULL for none. */
 	const Image *armyPortrait( const PlayerTemplate *army );
-	/** The lobby's picture of an army (room seats, army picker): a plain side (America, China, GLA,
+	/** The picture a seat goes by (rooms, army picker, load, score, replays, observer): a plain side (America, China, GLA,
 		* Turkiye) shows its general's face (FactionPortrait<Side>) instead of its Command Center; a
 		* general, Random and anything else keeps armyPortrait. */
 	const Image *factionPortrait( const PlayerTemplate *army );
@@ -311,6 +311,13 @@ namespace UIStyle
 	/// a ping light for a round trip in milliseconds, the lobby's rule (LobbyPingImage) on
 	/// TheGameSpyConfig's cut-offs: Ping03 good, Ping02 middling, Ping01 bad; NULL for an unknown (< 0)
 	const Image *pingImage( Int ms );
+	/// a nick's zerohour.gg badges (OnlineBadgesOf) as a row of icons size square, a fifth of size apart:
+	/// the supporter grade, Bug Hunter, Special Thanks, the first most of them.  The row's width, 0 for
+	/// none or offline
+	Int badgesWidth( const AsciiString &nick, Int size, Int most = 3 );
+	/// that row drawn from x with its middle on middle; its width, 0 when nothing was drawn.  Client
+	/// drawing only: a badge never reaches game logic
+	Int drawBadges( const AsciiString &nick, Int x, Int middle, Int size, Int most = 3 );
 	/// the server the client is on, as every online page's subtitle has it: "<name> · <city> · 38 ms",
 	/// each part left out while unknown, empty with no server
 	UnicodeString onlineServerLine( void );

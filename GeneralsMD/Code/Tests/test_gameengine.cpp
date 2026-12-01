@@ -2667,7 +2667,8 @@ TEST(hotkeys_file_reads_the_launchers_rows_and_leaves_its_defaults_out)
 	static const char *const ASKS[][ 4 ] = { { "SIGNAL_ATTACK", "KEY_Z", "ALT", "INFORMATION" },
 		{ "SIGNAL_DEFEND", "KEY_X", "ALT", "INFORMATION" }, { "SIGNAL_ATTENTION", "KEY_C", "ALT", "INFORMATION" },
 		{ "TOGGLE_COMMAND_TAB_BUILDINGS", "KEY_Q", "CTRL", "INTERFACE" }, { "TOGGLE_COMMAND_TAB_GROUND", "KEY_W", "CTRL", "INTERFACE" },
-		{ "TOGGLE_COMMAND_TAB_AIRCRAFT", "KEY_E", "CTRL", "INTERFACE" }, { "TOGGLE_COMMAND_TAB_DEFENSE", "KEY_R", "CTRL", "INTERFACE" } };
+		{ "TOGGLE_COMMAND_TAB_AIRCRAFT", "KEY_E", "CTRL", "INTERFACE" }, { "TOGGLE_COMMAND_TAB_DEFENSE", "KEY_R", "CTRL", "INTERFACE" },
+		{ "TOGGLE_KEY_GRID_TRAY", "KEY_TAB", "CTRL", "INTERFACE" } };
 	for( size_t ask = 0; ask < sizeof( ASKS ) / sizeof( ASKS[ 0 ] ); ask++ )
 	{
 		Bool found = FALSE;
@@ -5013,6 +5014,25 @@ TEST(smoke_name_match_leaves_everything_else_alone)
 	CHECK(!particleSmokeNameMatches("Smok"));					// a prefix of the word is not the word
 	CHECK(!particleSmokeNameMatches(""));
 	CHECK(!particleSmokeNameMatches(NULL));
+}
+
+TEST(smoke_off_takes_the_decorative_smoke_and_keeps_what_a_player_reads)
+{
+	CHECK(particleSmokeIsDecorative("SmolderingSmokeLarge"));
+	CHECK(particleSmokeIsDecorative("TankSmoke"));
+	CHECK(particleSmokeIsDecorative("ReforgedZWreckSmoke"));
+	CHECK(particleSmokeIsDecorative("StructureDamagedSmoke"));
+	CHECK(!particleSmokeIsDecorative("BeaconSmokeFF0000"));
+	CHECK(!particleSmokeIsDecorative("ToxicExplosionLargeSmoke"));
+	CHECK(!particleSmokeIsDecorative("ScudMissleLauncherToxinSmoke"));
+	CHECK(!particleSmokeIsDecorative("AnthraxBombSmoke"));
+	CHECK(!particleSmokeIsDecorative("BombTruckBioSmoke"));
+	CHECK(!particleSmokeIsDecorative("FireballLarge"));		// no smoke, nothing to take
+	CHECK(!particleSmokeIsDecorative(NULL));
+	// below zero is Off, which asks for no boost and leaves the ceiling alone
+	SmokeBoost boost;
+	CHECK(!particleSmokeBoostResolve(-1.0f, &boost));
+	CHECK_EQ(particleSmokeParticleCap(2500, -1.0f), 2500);
 }
 
 TEST(smoke_cap_leaves_the_shipped_ceiling_alone_when_the_switch_is_off)
@@ -11604,6 +11624,20 @@ TEST(camera_heading_snaps_to_the_nearest_eighth_on_both_sides_of_zero)
 	CHECK_NEAR( View_snapAngleToEighth( -3.0f * step + 0.05f ), -3.0f * step, 0.0001f );
 }
 
+/** GitHub #292: the camera turns smoothly by default and Ctrl held snaps it; the 45 degree box keeps
+	 its meaning and Shift still flips the box for one turn.  Ctrl beats both. */
+TEST(camera_turn_snaps_with_ctrl_and_shift_flips_the_box)
+{
+	CHECK( !View_cameraTurnSnaps( FALSE, FALSE, FALSE ) );
+	CHECK( View_cameraTurnSnaps( FALSE, FALSE, TRUE ) );
+	CHECK( View_cameraTurnSnaps( FALSE, TRUE, FALSE ) );
+	CHECK( View_cameraTurnSnaps( FALSE, TRUE, TRUE ) );
+	CHECK( View_cameraTurnSnaps( TRUE, FALSE, FALSE ) );
+	CHECK( View_cameraTurnSnaps( TRUE, FALSE, TRUE ) );
+	CHECK( !View_cameraTurnSnaps( TRUE, TRUE, FALSE ) );
+	CHECK( View_cameraTurnSnaps( TRUE, TRUE, TRUE ) );
+}
+
 /** One press of a rotate key is one eighth, from whatever the heading happens to be - including a
 	 heading a script left off the grid, which is snapped first so the key never lands between two
 	 eighths. */
@@ -13278,12 +13312,18 @@ TEST(the_lane_map_names_what_the_director_needs_on_open_soft_ground)
 	settings.m_style = RandomMapGenerator::styleNamed( "lane" );
 	CHECK( settings.m_style != 0 );
 	settings.m_seed = 3;
-	settings.m_numPlayers = 2;
+	settings.m_numPlayers = 6;
 	RandomMapSettings clamped = settings;
 	RandomMapGenerator::clampSettings( clamped );
 	CHECK_EQ( clamped.m_numPlayers, 6 );
 	CHECK_EQ( clamped.m_playableCells, 642 );
 	CHECK_EQ( clamped.m_seed, 3 );
+	// past six seats the map is still the full one
+	clamped = settings;
+	clamped.m_numPlayers = 8;
+	RandomMapGenerator::clampSettings( clamped );
+	CHECK_EQ( clamped.m_numPlayers, 6 );
+	CHECK_EQ( clamped.m_style, settings.m_style );
 
 	/* The layout of the night of 2026-11-20, in playable cells on a 16:9 field of 642 by 361: a lane
 		360 by 45 from x 141 to 501 and y 158 to 203, its middle (321, 180.5) the map's, the fortresses
@@ -13293,11 +13333,12 @@ TEST(the_lane_map_names_what_the_director_needs_on_open_soft_ground)
 	const Int laneX0 = 141, laneX1 = 501, laneY0 = 158, laneY1 = 203;
 	const Real middleX = 3210.0f, middleY = 1805.0f;
 
-	// the same bytes every time, and for any seat count
+	// the same bytes every time, and for any seat count past six
 	std::vector<char> bytes, again;
 	RandomMapGenerator::generate( settings, bytes );
-	settings.m_numPlayers = 6;
+	settings.m_numPlayers = 8;
 	RandomMapGenerator::generate( settings, again );
+	settings.m_numPlayers = 6;
 	CHECK( bytes.size() > 0 && bytes.size() == again.size() && memcmp( &bytes[0], &again[0], bytes.size() ) == 0 );
 
 	parseGeneratedMap( bytes );
@@ -13552,6 +13593,188 @@ TEST(the_lane_map_names_what_the_director_needs_on_open_soft_ground)
 	AsciiString plain;
 	plain.format( "Maps\\RMG_v%d_5_2p_64c\\RMG_v%d_5_2p_64c.map", RANDOM_MAP_GENERATOR_VERSION, RANDOM_MAP_GENERATOR_VERSION );
 	CHECK( !LaneGridColours( plain, &line[0], &edge[0] ) );
+	CHECK_EQ( generatedLaneSeats( plain ), 0u );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The owner's order of 2026-11-30: the lane map is made for the seats the match has, a plot for each seat
+	taken and none for the rest. A 1v1 has one plot an end on the lane's axis, a 2v2 two either side of it, an
+	uneven room its own count at each end; the lane, the fortresses and the spawns stand where they always do,
+	and a smaller match stands on a narrower island. A gap in the seats is a bare start at its spawn. */
+//-------------------------------------------------------------------------------------------------
+TEST(the_lane_map_lays_a_plot_for_each_seat_taken)
+{
+	CHECK( bootOnce() );
+
+	const Real middleX = 3210.0f, middleY = 1805.0f;
+	auto areaAt = []( const char *name ) -> Int
+	{
+		for( Int i = 0; i < (Int)theRMGParse.m_areaNames.size(); i++ )
+			if( theRMGParse.m_areaNames[i] == name )
+				return i;
+		return -1;
+	};
+	auto waypointAt = []( const char *name ) -> Int
+	{
+		for( Int i = 0; i < (Int)theRMGParse.m_waypointNames.size(); i++ )
+			if( theRMGParse.m_waypointNames[i] == name )
+				return i;
+		return -1;
+	};
+	auto areaMiddleY = [&]( const char *name ) -> Real
+	{
+		const Int a = areaAt( name );
+		return a < 0 ? -1.0f : 0.5f * ( theRMGParse.m_areaPolygons[a][0].y + theRMGParse.m_areaPolygons[a][2].y );
+	};
+	// dry vertices, the island's size
+	auto land = []() -> Int
+	{
+		Int dry = 0;
+		for( size_t i = 0; i < theRMGParse.m_heights.size(); i++ )
+			dry += theRMGParse.m_heights[i] >= 50;
+		return dry;
+	};
+	static const char *const theBuilds[6] = { "LaneWar_BuildA1", "LaneWar_BuildB1", "LaneWar_BuildA2", "LaneWar_BuildB2",
+		"LaneWar_BuildA3", "LaneWar_BuildB3" };
+
+	RandomMapSettings settings;
+	settings.m_style = RandomMapGenerator::styleNamed( "lane" );
+	settings.m_seed = 3;
+	std::vector<char> bytes;
+
+	settings.m_numPlayers = 6;
+	RandomMapGenerator::generate( settings, bytes );
+	parseGeneratedMap( bytes );
+	const Int fullLand = land();
+	const Int fullFortress = RMGLaneObject( "LaneWar_FortressA" );
+	CHECK( fullFortress >= 0 );
+	const Coord3D fortressA = fullFortress >= 0 ? theRMGParse.m_objectPositions[fullFortress] : Coord3D();
+
+	// 1v1 to 3v3, the seats in order: a plot and a start for each, nothing past them
+	Int lastLand = fullLand;
+	for( Int players = 5; players >= 2; players-- )
+	{
+		settings.m_numPlayers = players;
+		RandomMapSettings clamped = settings;
+		RandomMapGenerator::clampSettings( clamped );
+		CHECK_EQ( clamped.m_numPlayers, players );
+		CHECK_EQ( clamped.m_style, settings.m_style );
+		CHECK_EQ( clamped.m_playableCells, 642 );
+		RandomMapGenerator::generate( settings, bytes );
+		parseGeneratedMap( bytes );
+		CHECK_EQ( theRMGParse.m_boundaryX, 642 );
+		CHECK_EQ( theRMGParse.m_boundaryY, 361 );
+		CHECK_EQ( (Int)theRMGParse.m_areaNames.size(), players + 1 );
+		CHECK( areaAt( "LaneWar_MiddleArea" ) >= 0 );
+		for( Int start = 0; start < 6; start++ )
+		{
+			AsciiString name;
+			name.format( "Player_%d_Start", start + 1 );
+			CHECK_EQ( waypointAt( name.str() ) >= 0, start < players );
+			CHECK_EQ( areaAt( theBuilds[start] ) >= 0, start < players );
+		}
+		// each end's column centred on the axis, within half a cell
+		for( Int team = 0; team < 2; team++ )
+		{
+			Real low = 1.0e9f, high = -1.0e9f;
+			for( Int start = team; start < players; start += 2 )
+			{
+				const Int a = areaAt( theBuilds[start] );
+				if( a < 0 )
+					continue;
+				low = std::min( low, theRMGParse.m_areaPolygons[a][0].y );
+				high = std::max( high, theRMGParse.m_areaPolygons[a][2].y );
+			}
+			CHECK_NEAR( 0.5f * ( low + high ), middleY, 5.5f );
+		}
+		// the lane's furniture where it always stands
+		const Int fortress = RMGLaneObject( "LaneWar_FortressA" );
+		CHECK( fortress >= 0 && RMGLaneObject( "LaneWar_FortressB" ) >= 0 && RMGLaneObject( "LaneWar_TowerA1" ) >= 0 );
+		if( fortress >= 0 )
+		{
+			CHECK_NEAR( theRMGParse.m_objectPositions[fortress].x, fortressA.x, 0.5f );
+			CHECK_NEAR( theRMGParse.m_objectPositions[fortress].y, fortressA.y, 0.5f );
+		}
+		// fewer plots, no more land
+		const Int dry = land();
+		CHECK( dry <= lastLand );
+		lastLand = dry;
+	}
+	printf( "  lane island at 6 seats %d dry vertices, at 2 %d\n", fullLand, lastLand );
+	CHECK( lastLand < fullLand * 3 / 4 );
+
+	// 1v1: seat 1 of each end on the axis, at the plot's height of the full map
+	settings.m_numPlayers = 2;
+	RandomMapGenerator::generate( settings, bytes );
+	parseGeneratedMap( bytes );
+	CHECK_NEAR( areaMiddleY( "LaneWar_BuildA1" ), 1800.0f, 0.5f );
+	CHECK_NEAR( areaMiddleY( "LaneWar_BuildB1" ), 1800.0f, 0.5f );
+
+	// 2v2: seat 2 half a pitch below the axis and seat 1 half a pitch above it
+	settings.m_numPlayers = 4;
+	RandomMapGenerator::generate( settings, bytes );
+	parseGeneratedMap( bytes );
+	CHECK_NEAR( areaMiddleY( "LaneWar_BuildA2" ), 1800.0f - 210.0f, 0.5f );
+	CHECK_NEAR( areaMiddleY( "LaneWar_BuildA1" ), 1800.0f + 210.0f, 0.5f );
+
+	/* An uneven room with a gap: A's seat 1 against B's seats 1 and 2 is starts 1, 2 and 4, "lanea1b12" on four
+		starts. Start 3 is a bare waypoint at A's spawn with no plot; B has two plots and A one. */
+	settings.m_style = RandomMapGenerator::styleNamed( "lanea1b12" );
+	CHECK( settings.m_style != 0 );
+	settings.m_numPlayers = 2;
+	RandomMapSettings clamped = settings;
+	RandomMapGenerator::clampSettings( clamped );
+	CHECK_EQ( clamped.m_numPlayers, 4 );
+	CHECK_EQ( clamped.m_style, settings.m_style );
+	RandomMapGenerator::generate( settings, bytes );
+	parseGeneratedMap( bytes );
+	CHECK( areaAt( "LaneWar_BuildA1" ) >= 0 && areaAt( "LaneWar_BuildB1" ) >= 0 && areaAt( "LaneWar_BuildB2" ) >= 0 );
+	CHECK( areaAt( "LaneWar_BuildA2" ) < 0 && areaAt( "LaneWar_BuildA3" ) < 0 && areaAt( "LaneWar_BuildB3" ) < 0 );
+	CHECK_NEAR( areaMiddleY( "LaneWar_BuildA1" ), 1800.0f, 0.5f );
+	CHECK_NEAR( 0.5f * ( areaMiddleY( "LaneWar_BuildB1" ) + areaMiddleY( "LaneWar_BuildB2" ) ), 1800.0f, 0.5f );
+	const Int bare = waypointAt( "Player_3_Start" );
+	CHECK( bare >= 0 && waypointAt( "Player_4_Start" ) >= 0 && waypointAt( "Player_5_Start" ) < 0 );
+	if( bare >= 0 )
+	{
+		CHECK_NEAR( theRMGParse.m_waypointPositions[bare].x, middleX - 1480.0f, 0.5f );
+		CHECK_NEAR( theRMGParse.m_waypointPositions[bare].y, middleY, 0.5f );
+	}
+
+	// a set with no gap is the plain style; an end with no seat gets its seat 1
+	clamped.m_style = RandomMapGenerator::styleNamed( "lanea12b1" );
+	RandomMapGenerator::clampSettings( clamped );
+	CHECK_EQ( clamped.m_style, RandomMapGenerator::styleNamed( "lane" ) );
+	CHECK_EQ( clamped.m_numPlayers, 3 );
+	clamped.m_style = RandomMapGenerator::styleNamed( "lanea12b" );
+	RandomMapGenerator::clampSettings( clamped );
+	CHECK_EQ( clamped.m_style, RandomMapGenerator::styleNamed( "lane" ) );
+	CHECK_EQ( clamped.m_numPlayers, 3 );
+	clamped.m_style = RandomMapGenerator::styleNamed( "laneab3" );
+	RandomMapGenerator::clampSettings( clamped );
+	CHECK_EQ( clamped.m_style, RandomMapGenerator::styleNamed( "lanea1b3" ) );
+	CHECK_EQ( clamped.m_numPlayers, 6 );
+
+	// the room's path: the seed and the seats in the name, read back, made again for other seats (a path
+	// needs the user data folder, so a GlobalData of the test's own, as the other staging tests do)
+	GlobalData *saved = TheWritableGlobalData;
+	TheWritableGlobalData = NEW GlobalData;
+	AsciiString path, again;
+	CHECK( stageLaneMap( 3, 0x0Bu, path ) );
+	AsciiString leaf;
+	leaf.format( "rmg_v%d_3_4p_642c_lanea1b12.map", RANDOM_MAP_GENERATOR_VERSION );
+	CHECK( path.endsWith( leaf.str() ) );
+	CHECK_EQ( generatedLaneSeats( path ), 0x0Bu );
+	UnsignedInt line, edge;
+	CHECK( LaneGridColours( path, &line, &edge ) );
+	CHECK( restageLaneMap( path, 0x3Fu, again ) );
+	leaf.format( "rmg_v%d_3_6p_642c_lane.map", RANDOM_MAP_GENERATOR_VERSION );
+	CHECK( again.endsWith( leaf.str() ) );
+	CHECK_EQ( generatedLaneSeats( again ), 0x3Fu );
+	CHECK( restageLaneMap( path, 0x03u, again ) );
+	leaf.format( "rmg_v%d_3_2p_642c_lane.map", RANDOM_MAP_GENERATOR_VERSION );
+	CHECK( again.endsWith( leaf.str() ) );
+	delete TheWritableGlobalData;
+	TheWritableGlobalData = saved;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -16544,16 +16767,16 @@ TEST(the_generator_still_turns_a_seed_into_the_bytes_it_used_to)
 {
 	CHECK( bootOnce() );
 
-	CHECK_EQ( RANDOM_MAP_GENERATOR_VERSION, 25 );
+	CHECK_EQ( RANDOM_MAP_GENERATOR_VERSION, 26 );
 
 	struct RMGFingerprint { Int m_seed, m_players, m_cells, m_style; UnsignedInt m_crc; };
 	static const RMGFingerprint theFingerprints[] =
 	{
-		{ 0, 2, 64, 0, 0xF9A8AC48 },
-		{ 12345, 4, 96, 0, 0xFE481C75 },
-		{ 7, 8, 128, 0, 0xC824B466 },
-		{ 7, 4, 200, 1, 0xEC445009 },
-		{ 7, 6, 0, 6, 0xD5707AA1 },		// sym3, the symmetric team map for three teams of two
+		{ 0, 2, 64, 0, 0xF9A8EC48 },
+		{ 12345, 4, 96, 0, 0xFE681C75 },
+		{ 7, 8, 128, 0, 0xC924B466 },
+		{ 7, 4, 200, 1, 0xEC445011 },
+		{ 7, 6, 0, 6, 0x55707AA2 },		// sym3, the symmetric team map for three teams of two
 	};
 	const Int numFingerprints = sizeof(theFingerprints) / sizeof(theFingerprints[0]);
 
@@ -16571,6 +16794,27 @@ TEST(the_generator_still_turns_a_seed_into_the_bytes_it_used_to)
 				settings.m_seed, settings.m_numPlayers, settings.m_playableCells, settings.m_style, crc );
 
 		CHECK( crc == theFingerprints[i].m_crc );
+	}
+
+	// the Direct Strike map for its seats: a 1v1, the full 3v3 and an uneven room with a gap
+	struct LaneFingerprint { Int m_seed, m_players; const char *m_style; UnsignedInt m_crc; };
+	static const LaneFingerprint theLaneFingerprints[] =
+	{
+		{ 3, 2, "lane", 0xD09B4C4E },
+		{ 3, 6, "lane", 0xB64E27CA },
+		{ 3, 2, "lanea1b12", 0xB45AEE61 },
+	};
+	for( Int i = 0; i < (Int)( sizeof( theLaneFingerprints ) / sizeof( theLaneFingerprints[0] ) ); i++ )
+	{
+		RandomMapSettings settings;
+		settings.m_seed = theLaneFingerprints[i].m_seed;
+		settings.m_numPlayers = theLaneFingerprints[i].m_players;
+		settings.m_style = RandomMapGenerator::styleNamed( theLaneFingerprints[i].m_style );
+		const UnsignedInt crc = RandomMapGenerator::fingerprint( settings );
+		if( crc != theLaneFingerprints[i].m_crc )
+			printf( "  fingerprint seed %d players %d style %s is 0x%08X\n", settings.m_seed, settings.m_numPlayers,
+				theLaneFingerprints[i].m_style, crc );
+		CHECK( crc == theLaneFingerprints[i].m_crc );
 	}
 
 	/* The height field is x87 arithmetic, so it used to come out differently depending on the
@@ -17174,7 +17418,7 @@ TEST(a_template_map_comes_out_the_same_twice_and_every_start_walks_to_every_othe
 	RandomMapGenerator::generate( exemplarSettings, exemplar );
 
 	// the bytes themselves, pinned like the generator's: a change here is a change to every template map's name
-	static const UnsignedInt theTemplateFingerprints[2] = { 0xA6C2F320u, 0xA6356E2Fu };
+	static const UnsignedInt theTemplateFingerprints[2] = { 0xA6C2F720u, 0xA6356E30u };
 	for( Int players = 2; players <= 8; players += 6 )
 	{
 		RandomMapSettings settings;
@@ -25981,6 +26225,21 @@ TEST(effects_page_rows_reach_the_fields_the_command_line_switches_set)
 	// a bare -smoke is 2, which the box shows as Thick
 	scratch->m_smokeThickness = 2.0f;
 	CHECK_EQ( smoke->get(), 1 );
+	// Off (#278) is level 3, so a file saved with the three old levels reads as it did, and the box
+	// lists it first
+	smoke->set( SMOKE_LEVEL_OFF );
+	CHECK( scratch->m_smokeThickness < 0.0f );
+	CHECK_EQ( smoke->get(), (Int)SMOKE_LEVEL_OFF );
+	CHECK_EQ( optionValueForEntry( *smoke, 0 ), (Int)SMOKE_LEVEL_OFF );
+	for( Int level = 0; level < SMOKE_LEVEL_COUNT; ++level )
+		CHECK_EQ( optionValueForEntry( *smoke, optionEntryForValue( *smoke, level ) ), level );
+	CHECK_EQ( optionEntryForValue( *smoke, 0 ), 1 );
+	// no quality step takes the smoke away
+	const GraphicsQualityRow *smokeQuality = findGraphicsQualityRow( "ComboBoxSmoke" );
+	CHECK( smokeQuality != NULL );
+	if( smokeQuality )
+		for( Int step = 0; step < GRAPHICS_QUALITY_STEPS; ++step )
+			CHECK( optionValueForEntry( *smoke, smokeQuality->values[ step ] ) != SMOKE_LEVEL_OFF );
 
 	const OptionDef *bounce = findOptionDef( "ParticleBounce" );
 	CHECK( bounce != NULL );

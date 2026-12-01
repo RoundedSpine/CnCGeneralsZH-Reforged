@@ -15442,8 +15442,12 @@ GUI:Smoke2
 "Çok Kalın"
 END
 
+GUI:Smoke3
+"Kapalı"
+END
+
 TOOLTIP:Smoke
-"Dumanın havada ne kadar asılı kaldığı ve ne kadar yoğun göründüğü. Oyundaki 1088 efektin 175'i duman. Çok Kalın, ölçüldüğünde yanan bir kolonun üstünde kare başına 0,7 ms tuttu. Oyun bir sonraki açılışında etkinleşir."
+"Dumanın havada ne kadar asılı kaldığı ve ne kadar yoğun göründüğü. Kapalı, yangınların, enkazların ve patlamaların dumanını kaldırır; işaretler ve zehir bulutları kalır. Oyun bir sonraki açılışında etkinleşir."
 END
 
 GUI:ParticleBounce
@@ -17557,7 +17561,7 @@ GUI:HotkeysCommandSELL_MODE
 END
 
 GUI:HotkeysCommandTOGGLE_KEY_GRID_TRAY
-"Tuşlarda takım tepsisi"
+"Takım tepsisi"
 END
 
 GUI:HotkeysCommandREPAIR_MODE
@@ -21872,6 +21876,26 @@ GUI:ApocalypseSurvived
 "Dayanılan: %s"
 END
 
+GUI:ApocalypseHudDay
+"GÜN %d"
+END
+
+GUI:ApocalypseHudNight
+"GECE %d"
+END
+
+GUI:ApocalypseHudGate
+"KAPI %d"
+END
+
+GUI:ApocalypseHudWave
+"DALGA %d"
+END
+
+GUI:ApocalypseHudBosses
+"%d BOSS"
+END
+
 GUI:ApocalypseHeldOut
 "%s %s dayandı"
 END
@@ -22055,6 +22079,26 @@ END
 
 GUI:LaneMatchClock
 "Maç süresi"
+END
+
+GUI:LaneYourWave
+"Senin dalgan %s sonra"
+END
+
+GUI:LaneYou
+"SEN"
+END
+
+GUI:LaneArmyTip
+"Arsalardaki ordu"
+END
+
+GUI:LaneMiddleTip
+"Ortayı geçip tutan yüzde 25 fazla gelir alır"
+END
+
+GUI:LaneFrontTip
+"Cephe: bizim itiş mavi, onlarınki kırmızı"
 END
 
 GUI:LaneEndWaves
@@ -23730,7 +23774,7 @@ OPTIONTIP:ParticleCap
 END
 
 OPTIONTIP:Smoke
-"Dumanın ne kadar asılı kaldığı ve kalınlığı. Çok Kalın savaş alanını daha çok örter."
+"Dumanın ne kadar asılı kaldığı ve kalınlığı. Çok Kalın savaş alanını daha çok örter; Kapalı onu kaldırır, işaretler ve zehir bulutları kalır."
 END
 
 OPTIONTIP:DebrisTrails
@@ -23858,7 +23902,7 @@ OPTIONTIP:IsometricCamera
 END
 
 OPTIONTIP:SnapCamera45
-"Kamera dönüşü sekiz 45 derecelik yönde durur. Serbest döndürmek için Shift'e basılı tutun."
+"Kamera dönüşü sekiz 45 derecelik yönde durur. Serbest döndürmek için Shift'e basılı tutun. Kutu kapalıyken Ctrl'ye basılı tutarsan o dönüş oturur."
 END
 
 OPTIONTIP:DrawAnchor
