@@ -1781,7 +1781,6 @@ bool EngineShader_Pixel_Program(EngineShaderProgram program,
 			hlsl += "    return current;\n}\n";
 			return SDL3_Shader_Retarget(hlsl, false);
 		}
-#endif // __linux__
 		return write_engine_pixel_program(program, pipeline, hlsl, EngineShader_Uses_Extended_Pixel_Constants(program))
 			&& SDL3_Shader_Retarget(hlsl, false);
 	}

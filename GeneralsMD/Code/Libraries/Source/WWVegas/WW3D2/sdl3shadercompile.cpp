@@ -193,7 +193,9 @@ bool SDL3_Compile_HLSL_To_SPIRV(const std::string & hlsl, bool vertex_stage, std
 
 bool SDL3_Compile_HLSL(const std::string &hlsl,SdlShaderStage shaderStage,std::vector<unsigned char> &spirv,std::string &log)
 {
-	return SDL3_Compile_HLSL_To_SPIRV(hlsl, vertex_stage ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment, spirv, log);
+	const SDL3_ShaderStage stage = shaderStage == SdlShaderStage::Compute ? SDL3_ShaderStage::Compute
+		: shaderStage == SdlShaderStage::Vertex ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment;
+	return SDL3_Compile_HLSL_To_SPIRV(hlsl, stage, spirv, log);
 }
 
 bool SDL3_Compile_HLSL_To_SPIRV(const std::string & hlsl, SDL3_ShaderStage shader_stage, std::vector<unsigned char> & spirv,
@@ -254,7 +256,9 @@ bool SDL3_Translate_SPIRV_To_MSL(const std::vector<unsigned char> & spirv, bool 
 
 bool SDL3_Translate_MSL(const std::vector<unsigned char> &spirv,SdlShaderStage stage,std::string &msl,std::string &log)
 {
-	return SDL3_Translate_SPIRV_To_MSL(spirv, vertex_stage ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment, msl, log);
+	const SDL3_ShaderStage shader_stage = stage == SdlShaderStage::Compute ? SDL3_ShaderStage::Compute
+		: stage == SdlShaderStage::Vertex ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment;
+	return SDL3_Translate_SPIRV_To_MSL(spirv, shader_stage, msl, log);
 }
 
 bool SDL3_Translate_SPIRV_To_MSL(const std::vector<unsigned char> & spirv, SDL3_ShaderStage shader_stage, std::string & msl,
@@ -328,6 +332,8 @@ SDL_GPUShader * SDL3_Create_Shader(SDL_GPUDevice * device, const std::vector<uns
 		return NULL;
 	}
 	const SDL_ShaderCross_SPIRV_Info info = spirv_info(spirv, vertex_stage ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment);
+	SdlShaderResources counted;
+	SDL3_Shader_Resources(spirv, vertex_stage, counted);
 	SDL_ShaderCross_GraphicsShaderResourceInfo resources;
 	SDL_zero(resources);
 	resources.num_samplers = counted.samplers;
@@ -367,7 +373,7 @@ SDL_GPUShader * SDL3_Create_Shader(SDL_GPUDevice * device, const std::vector<uns
 SDL_GPUComputePipeline *SDL3_Create_Compute(SDL_GPUDevice *device,const std::vector<unsigned char> &spirv,std::string &log)
 {
     start_shadercross();log.clear();if(!shadercross_ok){log=SDL_GetError();return nullptr;}
-    const auto info=spirv_info(spirv,SdlShaderStage::Compute);
+    const auto info=spirv_info(spirv,SDL3_ShaderStage::Compute);
     auto *resources=SDL_ShaderCross_ReflectComputeSPIRV(spirv.data(),spirv.size(),0);
     if(!resources){log=SDL_GetError();return nullptr;}
     auto *pipeline=SDL_ShaderCross_CompileComputePipelineFromSPIRV(device,&info,resources,0);
