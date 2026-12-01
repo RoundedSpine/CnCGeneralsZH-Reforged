@@ -1,0 +1,30 @@
+-- SPIRV-Cross: Finding Git version for SPIRV-Cross.
+-- Found Git: /opt/homebrew/bin/git (found version "2.56.1")
+-- SPIRV-Cross: Git hash: 05a64d1
+CMake Error at CMakeLists.txt:1737 (add_executable):
+  add_executable cannot create target "test_sdl_heat" because another target
+  with the same name already exists.  The existing target is an executable
+  created in source directory
+  "/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code".
+  See documentation for policy CMP0002 for more details.
+
+
+CMake Error at CMakeLists.txt:1741 (add_test):
+  add_test given test NAME "test_sdl_heat" which already exists in this
+  directory.
+
+
+CMake Error at CMakeLists.txt:1765 (add_executable):
+  add_executable cannot create target "test_sdl_post" because another target
+  with the same name already exists.  The existing target is an executable
+  created in source directory
+  "/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code".
+  See documentation for policy CMP0002 for more details.
+
+
+CMake Error at CMakeLists.txt:1769 (add_test):
+  add_test given test NAME "test_sdl_post" which already exists in this
+  directory.
+
+
+-- Configuring incomplete, errors occurred!
