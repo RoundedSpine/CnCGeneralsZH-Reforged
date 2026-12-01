@@ -1,7 +1,7 @@
 {
-  "revision": "12f28f3d80323ffd5b5e5d1c496000fa906a0962",
-  "run_id": "46434064255",
+  "revision": "7718299fbd5ddbb538cb10f08236268bee52c3ed",
+  "run_id": "46566237007",
   "attempt": "1",
-  "status": "success",
-  "url": "https://github.com/RoundedSpine/CnCGeneralsZH-Reforged/actions/runs/46434064255"
+  "status": "failure",
+  "url": "https://github.com/RoundedSpine/CnCGeneralsZH-Reforged/actions/runs/46566237007"
 }
