@@ -1100,6 +1100,14 @@ void serviceAudioRecovery()
 		if (ma_device_is_started(&g_engine.device)) ma_device_stop(&g_engine.device);
 		return;
 	}
+	// Foreground permission may disappear after startup without a device interruption.
+	if (state == AudioRecovery::Healthy && !ZH_IOS_AudioCanResume()) {
+		if (ma_device_is_started(&g_engine.device)) ma_device_stop(&g_engine.device);
+		const auto current = g_engine.recovery.snapshot();
+		if ((AudioRecovery)(current & 3) == AudioRecovery::Healthy)
+			g_engine.recovery.change(current, AudioRecovery::Pending);
+		return;
+	}
 	if (state != AudioRecovery::Pending || !ZH_IOS_AudioCanResume()) return;
 	const auto now = std::chrono::steady_clock::now();
 	if (now < g_engine.nextRecoveryAttempt) return;

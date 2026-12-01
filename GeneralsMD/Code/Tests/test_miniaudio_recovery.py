@@ -21,6 +21,7 @@ PROGRAM = r'''
 #include "ADAPTER_SOURCE"
 FILE *zh_fopen(const char *path, const char *mode) { return fopen(path, mode); }
 std::atomic<bool> allowed{true}, activationWorks{true}, watched{false}, beginInActivation{false};
+std::atomic<bool> foregroundLostInActivation{false};
 std::atomic<int> activations{0};
 std::atomic<unsigned long long> servicesGeneration{0};
 unsigned long long ZH_IOS_AudioServicesGeneration(){return servicesGeneration.load();}
@@ -34,6 +35,7 @@ void emit(ma_device_notification_type type) {
 bool ZH_IOS_ActivateAudioSession() {
     ++activations;
     if (beginInActivation) emit(ma_device_notification_type_interruption_began);
+    if (foregroundLostInActivation.exchange(false)) allowed=false;
     return activationWorks;
 }
 void stoppedForInterruption() {
@@ -52,10 +54,6 @@ void newerInterruptionDuringStart(const ma_device_notification *note) {
         emit(ma_device_notification_type_interruption_began);
         emit(ma_device_notification_type_interruption_ended);
     }
-}
-void foregroundLostDuringStart(const ma_device_notification *note) {
-    deviceNotification(note);
-    if(note->type==ma_device_notification_type_started) allowed=false;
 }
 int main() {
     setenv("ZH_AUDIO_BACKEND","null",1);
@@ -96,13 +94,20 @@ int main() {
     assert(g_engine.recovery.load()==AudioRecovery::Pending);
     g_engine.device.onNotification=deviceNotification;
     tryRecovery(); assert(g_engine.recovery.load()==AudioRecovery::Healthy);
-    // Foreground loss after the pre-start check keeps recovery pending.
+    // Foreground loss after the pre-start check, while activating the session,
+    // must stop the newly started device and keep recovery pending.
     stoppedForInterruption(); emit(ma_device_notification_type_interruption_ended);
-    g_engine.device.onNotification=foregroundLostDuringStart;
+    foregroundLostInActivation=true;
     tryRecovery();
     assert(!ma_device_is_started(&g_engine.device));
     assert(g_engine.recovery.load()==AudioRecovery::Pending);
-    allowed=true; g_engine.device.onNotification=deviceNotification;
+    allowed=true;
+    tryRecovery(); assert(ma_device_is_started(&g_engine.device));
+    // A later foreground loss is also observed by the service loop while healthy.
+    allowed=false; serviceAudioRecovery();
+    assert(!ma_device_is_started(&g_engine.device));
+    assert(g_engine.recovery.load()==AudioRecovery::Pending);
+    allowed=true;
     tryRecovery(); assert(ma_device_is_started(&g_engine.device));
     // A media-service reset rebuilds the actual null device/context while keeping
     // the adapter's output rate and mixer-owned voices. A denied activation retries.
