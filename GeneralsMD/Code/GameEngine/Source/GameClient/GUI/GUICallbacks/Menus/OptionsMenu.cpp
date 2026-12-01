@@ -343,58 +343,6 @@ static Bool rayTracedShadowsHidden( const OptionDef& def )
 	return !traced && strcmp( def.iniKey, "ShadowQuality" ) == 0;
 }
 
-// A row the renderer cannot draw is still a saved preference, but it must not be treated as a
-// choice this run can honour. These are the same queries OptionsMenuInit uses to grey the boxes;
-// keeping them in one place lets read-back and the Look layer agree with what is on the screen.
-static Bool rendererSupportsOption( const OptionDef& def )
-{
-	if( isModernWaterOption( def ) )
-		return modernWaterSettingsSupported();
-	if( strcmp( def.iniKey, "WaterStyle" ) == 0 )
-		return ModernWater::Supported();
-	if( strcmp( def.iniKey, "CloudStyle" ) == 0 )
-		return HazardCloud::Supported();
-
-#if !defined(_WIN32)
-	if( strcmp( def.iniKey, "MSAA" ) == 0 || strcmp( def.iniKey, "TerrainRelief" ) == 0 )
-		return FALSE;
-	if( strcmp( def.iniKey, "SunShafts" ) == 0 )
-		return FALSE;
-	if( strcmp( def.iniKey, "AmbientOcclusion" ) == 0 )
-		return RenderPost::WorldAOAvailable();
-	if( strcmp( def.iniKey, "TeamGlow" ) == 0 )
-		return RenderTeamGlow::Available();
-	if( strcmp( def.iniKey, "WaterFoam" ) == 0 )
-		return RenderWaterFoam::Available();
-	if( strcmp( def.iniKey, "GroundMarks" ) == 0 || strcmp( def.iniKey, "WaterSplashes" ) == 0
-		|| strcmp( def.iniKey, "StructureCollapse" ) == 0 )
-		return RenderEffects::WorldEffectsAvailable();
-	if( strcmp( def.iniKey, "Firelight" ) == 0 )
-		return TheDisplay && TheDisplay->supportsPerPixelLighting();
-	if( strcmp( def.iniKey, "HemiAmbient" ) == 0 )
-		return TheDisplay && TheDisplay->supportsHemisphericAmbient();
-	if( strcmp( def.iniKey, "InternalHdr" ) == 0 )
-		return FALSE;
-#if defined(__linux__) || defined(ZH_PLATFORM_IOS)
-	if( strcmp( def.iniKey, "Atmosphere" ) == 0 || strcmp( def.iniKey, "Weather" ) == 0
-		|| strcmp( def.iniKey, "MapLight" ) == 0 )
-		return RenderPost::EnvironmentAvailable();
-#endif
-	if( strcmp( def.iniKey, "GroundFoliage" ) == 0 )
-		return TheGlobalData && TheGlobalData->m_direct3D11
-			&& !TheGlobalData->m_classicGraphics && !TheGlobalData->m_headless;
-#endif
-#if defined(__APPLE__)
-	if( strcmp( def.iniKey, "ChromaLighting" ) == 0 )
-		return FALSE;
-#endif
-#if defined(ZH_PLATFORM_IOS)
-	if( strcmp( def.iniKey, "WindowMode" ) == 0 || strcmp( def.iniKey, "FullscreenScaling" ) == 0 )
-		return FALSE;
-#endif
-	return TRUE;
-}
-
 // Where an unsupported value is normalized: back to the GameData.ini default, except for the
 // inert POSIX MSAA level and a Ray Traced value shown as High where nothing can trace it.
 static Int normalizedOptionValue( const OptionDef& def )
@@ -1257,6 +1205,8 @@ static Bool rendererSupportsOption( const OptionDef& def )
 #if !defined(_WIN32)
 	// Expose only sample counts supported by both native scene attachments.
 	if( strcmp( def.iniKey, "MSAA" ) == 0 ) return SceneEffects::MaxSamples()>1;
+	if( strcmp( def.iniKey, "TerrainRelief" ) == 0 || strcmp( def.iniKey, "SunShafts" ) == 0 )
+		return FALSE;
     if(strcmp(def.iniKey,"InternalHdr")==0)return SceneEffects::SupportsHdr();
 	if( strcmp( def.iniKey, "Firelight" ) == 0 ) return SceneEffects::SupportsFirelight();
 	if( strcmp( def.iniKey, "HeatHaze" ) == 0 ) return SceneEffects::SupportsHeatHaze();
@@ -1285,6 +1235,13 @@ static Bool rendererSupportsOption( const OptionDef& def )
 	static const char *const windowsEffects[] = { "MapLight", "TeamGlow", "WaterFoam", "GroundMarks", "Firelight", "HemiAmbient", "InternalHdr", "Weather", "WaterSplashes", "Atmosphere", "StructureCollapse", "HeatHaze", "GroundFoliage" };
 	for( const char *key : windowsEffects )
 		if( strcmp( def.iniKey, key ) == 0 ) return FALSE;
+#if defined(__APPLE__)
+	if( strcmp( def.iniKey, "ChromaLighting" ) == 0 ) return FALSE;
+#endif
+#if defined(ZH_PLATFORM_IOS)
+	if( strcmp( def.iniKey, "WindowMode" ) == 0 || strcmp( def.iniKey, "FullscreenScaling" ) == 0 )
+		return FALSE;
+#endif
 	return TRUE;
 }
 

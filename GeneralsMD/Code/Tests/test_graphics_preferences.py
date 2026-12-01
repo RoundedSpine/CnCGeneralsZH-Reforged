@@ -127,18 +127,23 @@ int main(){
         source = (CODE / 'GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp').read_text()
 
         methods = extract(source, 'static Int catalogMenuValue( const OptionDef& def )')
+        methods += extract(source, 'static Bool rayTracedShadowsHidden( const OptionDef& def )')
+        methods += extract(source, 'static Int normalizedOptionValue( const OptionDef& def )')
+        methods += extract(source, 'static void normalizeUnsupportedOption( OptionPreferences& out, const OptionDef& def )')
         methods += extract(source, 'static void readCatalogWidgets( OptionPreferences &out )')
         methods += extract(source, 'static void requestReforgedModeForControl( GameWindow *control )')
         program = r'''
 #include <cassert>
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <string>
 using Int = int; using Bool = bool; using AsciiString = std::string;
+using std::min;
 constexpr bool TRUE=true, FALSE=false;
 enum {OPTION_BOOL, OPTION_ENUM, OPTION_INT, APPLY_LIVE, APPLY_SHELL_REBUILD};
-constexpr int LIGHTING_STYLE_CLASSIC=0;
-struct Data {bool m_classicGraphics=true; int m_lightingStyle=0; bool m_volumetricSmokeShadows=false;} data;
+constexpr int LIGHTING_STYLE_CLASSIC=0, SHADOW_QUALITY_HIGH=2;
+struct Data {bool m_classicGraphics=true,m_direct3D11=false; int m_lightingStyle=0; bool m_volumetricSmokeShadows=false;} data;
 Data *TheGlobalData=&data, *TheWritableGlobalData=&data;
 struct OptionPreferences : std::map<std::string,std::string> {
     bool getBool(const char *key, bool fallback) const {
@@ -163,6 +168,8 @@ bool rendererSupportsOption(const OptionDef &def) {return smokeSupported || strc
 int optionDefaultValue(const OptionDef &def) {return strcmp(def.iniKey,"ClassicGraphics")==0?1:0;}
 std::string formatOptionValue(const OptionDef &def,int value) {return def.kind==OPTION_BOOL?(value?"yes":"no"):std::to_string(value);}
 int clampRendererOptionValue(const OptionDef &,int value) {return value;}
+int clampOptionValue(const OptionDef &,int value) {return value;}
+int optionValueForEntry(const OptionDef &def,int entry) {return def.lo+entry;}
 int rendererOptionListValue(const OptionDef &def,int index) {return def.lo+index;}
 bool GadgetCheckBoxIsChecked(GameWindow *w) {return w->value!=0;}
 void GadgetCheckBoxSetChecked(GameWindow *w,bool v){w->value=v;}
@@ -215,7 +222,8 @@ int main() {
 
     def test_effect_capability_policy_on_both_renderers(self):
         source = (CODE / 'GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp').read_text()
-        method = extract(source, 'static Bool rendererSupportsOption( const OptionDef& def )')
+        signature = 'static Bool rendererSupportsOption( const OptionDef& def )'
+        method = extract(source[source.rfind(signature):], signature)
         program = r'''
 #include <cassert>
 #include <cstring>
@@ -271,6 +279,13 @@ int main() {
         assert(rendererSupportsOption({"Bloom"}));
     }
     assert(!rendererSupportsOption({"WaterStyle"}) && !rendererSupportsOption({"CloudStyle"}));
+#if !defined(_WIN32)
+    assert(!rendererSupportsOption({"TerrainRelief"}));
+    assert(!rendererSupportsOption({"SunShafts"}));
+#endif
+#if defined(__APPLE__)
+    assert(!rendererSupportsOption({"ChromaLighting"}));
+#endif
     ModernWater::supported=HazardCloud::supported=true;
     assert(rendererSupportsOption({"WaterStyle"}) && rendererSupportsOption({"CloudStyle"}));
     for(auto key:{"WaterReflection","WaterReflectionEnabled","WaterFftResolution","WaterRefractionQuality","WaterReflectionDetail"})
@@ -417,6 +432,7 @@ unsigned queries=0,splashes=0;std::function<void()> pending;
 bool Direct3D11_Present_Is_Enabled(){return presenting;}
 bool snowWantsPointSprites(){return true;}
 namespace SceneEffects{bool SupportsLighting(){++queries;return gpu;}}
+namespace RenderEffects{bool WorldEffectsAvailable(){return gpu;}}
 namespace ModernWater{bool Supported(){return modernWater;}}
 #define LOGIC_AFTER_TICK(...) if(deferred){pending=__VA_ARGS__;return;}
 struct BaseHeightMapRenderObjClass{Bool groundMarksOn();};
