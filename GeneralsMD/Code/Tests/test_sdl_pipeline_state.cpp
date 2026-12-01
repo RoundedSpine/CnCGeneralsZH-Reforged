@@ -115,23 +115,27 @@ static void check_keys(PosixDevice9 *device)
 	const uint32_t depth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
 
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal));
 	CHECK(key.Cull == SDL_GPU_CULLMODE_BACK && key.Fill == SDL_GPU_FILLMODE_FILL);
 	CHECK(key.DepthTest && key.DepthWrite && key.DepthCompare == SDL_GPU_COMPAREOP_LESS_OR_EQUAL);
 	CHECK(!key.BlendEnable && key.WriteMask == 0xF && !key.StencilEnable);
 	CHECK(key.Primitive == SDL_GPU_PRIMITIVETYPE_TRIANGLELIST);
+	const uint8_t four_samples = (uint8_t)SDL_GPU_SAMPLECOUNT_4;
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth,
+		four_samples, other, refusal));
+	CHECK(other.Samples == four_samples && !SdlPipelineKeyEqual()(key, other));
 
 	// A disabled blend is one key, whatever the factors say.
 	device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, other, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, other, refusal));
 	CHECK(SdlPipelineKeyEqual()(key, other) && SdlPipelineKeyHash()(key) == SdlPipelineKeyHash()(other));
 
 	// BOTHSRCALPHA: source alpha and one minus it, for colour and alpha alike.
 	device->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_BOTHSRCALPHA);
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal));
 	CHECK(key.BlendEnable && key.SourceColour == SDL_GPU_BLENDFACTOR_SRC_ALPHA
 		&& key.DestinationColour == SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA
 		&& key.SourceAlpha == key.SourceColour && key.AlphaOperation == SDL_GPU_BLENDOP_ADD);
@@ -143,7 +147,7 @@ static void check_keys(PosixDevice9 *device)
 	device->SetRenderState(D3DRS_DESTBLENDALPHA, D3DBLEND_ONE);
 	device->SetRenderState(D3DRS_BLENDOPALPHA, D3DBLENDOP_MAX);
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal));
 	CHECK(key.SourceAlpha == SDL_GPU_BLENDFACTOR_ZERO && key.DestinationAlpha == SDL_GPU_BLENDFACTOR_ONE
 		&& key.AlphaOperation == SDL_GPU_BLENDOP_MAX && key.SourceColour == SDL_GPU_BLENDFACTOR_SRC_ALPHA);
 	device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, 0);
@@ -156,26 +160,26 @@ static void check_keys(PosixDevice9 *device)
 	device->SetRenderState(D3DRS_CCW_STENCILPASS, D3DSTENCILOP_DECR);
 	device->SetRenderState(D3DRS_STENCILMASK, 0x0F);
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal));
 	CHECK(key.StencilEnable && key.FrontPass == SDL_GPU_STENCILOP_INCREMENT_AND_WRAP
 		&& key.BackPass == SDL_GPU_STENCILOP_DECREMENT_AND_WRAP && key.StencilRead == 0x0F);
 	// And with no depth-stencil at all, neither depth nor stencil.
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, 0, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, 0, 0, key, refusal));
 	CHECK(!key.StencilEnable && !key.DepthTest && !key.DepthWrite);
 	device->SetRenderState(D3DRS_STENCILENABLE, 0);
 
 	// A fan is drawn as a list (the draw expands it); point fill is refused.
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLEFAN, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLEFAN, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal));
 	CHECK(key.Primitive == SDL_GPU_PRIMITIVETYPE_TRIANGLELIST);
 	device->SetRenderState(D3DRS_FILLMODE, D3DFILL_POINT);
 	read_states(device, states);
 	refusal.clear();
-	CHECK(!Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal) && !refusal.empty());
+	CHECK(!Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal) && !refusal.empty());
 	device->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
 	device->SetRenderState(D3DRS_CULLMODE, D3DCULL_CW);
 	read_states(device, states);
-	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, key, refusal));
+	CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, NULL, NULL, D3DFVF_XYZ, colour, depth, 0, key, refusal));
 	CHECK(key.Cull == SDL_GPU_CULLMODE_FRONT);
 	device->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
 }
@@ -265,7 +269,7 @@ int main()
 		SdlPipelineKey key;
 		std::string refusal;
 		CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, vs, ps, D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1,
-			SdlGpuFrame::Target_Format(), SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, key, refusal));
+			SdlGpuFrame::Target_Format(), SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, 0, key, refusal));
 		SDL_GPUGraphicsPipeline *first = pipelines->Pipeline(key);
 		CHECK(first != NULL);
 		CHECK(pipelines->Pipeline(key) == first && pipelines->Pipelines_Built() == 1);
@@ -276,7 +280,7 @@ int main()
 		device->SetRenderState(D3DRS_STENCILENABLE, 1);
 		read_states(device, states);
 		CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLESTRIP, vs, ps, D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1,
-			SdlGpuFrame::Target_Format(), SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, key, refusal));
+			SdlGpuFrame::Target_Format(), SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, 0, key, refusal));
 		SDL_GPUGraphicsPipeline *second = pipelines->Pipeline(key);
 		CHECK(second != NULL && second != first && pipelines->Pipelines_Built() == 2);
 

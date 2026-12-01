@@ -90,8 +90,8 @@ struct SdlPipelineKey
 /// The key for the render states, programs, vertex format, primitive and target.  False, with the
 /// reason, for what SDL3 GPU cannot draw.
 bool Sdl_Pipeline_Key(const RenderUInt32 render_states[256], D3DPRIMITIVETYPE primitive, SDL_GPUShader *vertex_shader,
-	SDL_GPUShader *pixel_shader, RenderUInt32 fvf, uint32_t colour_format, uint32_t depth_format, SdlPipelineKey &key,
-	std::string &refusal);
+	SDL_GPUShader *pixel_shader, RenderUInt32 fvf, uint32_t colour_format, uint32_t depth_format, uint8_t samples,
+	SdlPipelineKey &key, std::string &refusal);
 
 struct SdlPipelineKeyHash
 {

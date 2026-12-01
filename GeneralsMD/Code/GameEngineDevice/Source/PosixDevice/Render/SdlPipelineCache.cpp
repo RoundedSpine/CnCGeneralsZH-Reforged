@@ -187,13 +187,14 @@ static float float_of(RenderUInt32 bits)
 static const float DEPTH_BIAS_UNIT_SCALE = 16777216.0f;
 
 bool Sdl_Pipeline_Key(const RenderUInt32 rs[256], D3DPRIMITIVETYPE primitive, SDL_GPUShader *vertex_shader,
-	SDL_GPUShader *pixel_shader, RenderUInt32 fvf, uint32_t colour_format, uint32_t depth_format, SdlPipelineKey &key,
-	std::string &refusal)
+	SDL_GPUShader *pixel_shader, RenderUInt32 fvf, uint32_t colour_format, uint32_t depth_format, uint8_t samples,
+	SdlPipelineKey &key, std::string &refusal)
 {
 	memset(&key, 0, sizeof(key));
 	key.VertexShader = vertex_shader;
 	key.PixelShader = pixel_shader;
 	key.FVF = fvf;
+	key.Samples = samples;
 	key.ColourFormat = colour_format;
 	key.DepthFormat = depth_format;
 

@@ -1335,8 +1335,9 @@ RenderResult PosixDevice9::Gpu_Draw(const DrawCall &call)
 	};
 	restore_plain_foam_blend();
 	SdlPipelineKey key;
+	const uint8_t samples = (uint8_t)Gpu->Target_Sample_Index(target);
 	if (!Sdl_Pipeline_Key(states, call.Type, vertex_program->Shader, pixel_program->Shader, FVF,
-		SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), key, refusal)) {
+		SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), samples, key, refusal)) {
 		Refuse_Draw("the pipeline: " + refusal);
 		return D3D_OK;
 	}
@@ -1349,42 +1350,42 @@ RenderResult PosixDevice9::Gpu_Draw(const DrawCall &call)
 		Pipelines->Pipeline(key, combiner.ShadowReceiving && pixel_engine == ENGINE_SHADER_NONE);
 	if (!draw.Pipeline && retry_without_heading()) {
 		if (Sdl_Pipeline_Key(states, call.Type, vertex_program->Shader, pixel_program->Shader, FVF,
-			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), key, refusal))
+			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), samples, key, refusal))
 			draw.Pipeline = Pipelines->Pipeline(key);
 	}
 	if(!draw.Pipeline && retry_without_sprites()) {
 		if(Sdl_Pipeline_Key(states,call.Type,vertex_program->Shader,pixel_program->Shader,FVF,
-			SdlGpuFrame::Target_Colour_Format(target),Gpu->Target_Depth_Format(target),key,refusal))
+			SdlGpuFrame::Target_Colour_Format(target),Gpu->Target_Depth_Format(target),samples,key,refusal))
 			draw.Pipeline=Pipelines->Pipeline(key);
 	}
 	if (!draw.Pipeline && retry_without_model()) {
 		legacy_pixel_program = pixel_program;
 		if (Sdl_Pipeline_Key(states, call.Type, vertex_program->Shader, pixel_program->Shader, FVF,
-			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), key, refusal))
+			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), samples, key, refusal))
 			draw.Pipeline = Pipelines->Pipeline(key);
 	}
 	if (!draw.Pipeline && retry_without_team_glow()) {
 		legacy_pixel_program = pixel_program;
 		if (Sdl_Pipeline_Key(states, call.Type, vertex_program->Shader, pixel_program->Shader, FVF,
-			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), key, refusal))
+			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), samples, key, refusal))
 			draw.Pipeline = Pipelines->Pipeline(key);
 	}
 	if (!draw.Pipeline && retry_without_foam()) {
 		restore_plain_foam_blend();
 		legacy_pixel_program = pixel_program;
 		if (Sdl_Pipeline_Key(states,call.Type,vertex_program->Shader,pixel_program->Shader,FVF,
-			SdlGpuFrame::Target_Colour_Format(target),Gpu->Target_Depth_Format(target),key,refusal))
+			SdlGpuFrame::Target_Colour_Format(target),Gpu->Target_Depth_Format(target),samples,key,refusal))
 			draw.Pipeline = Pipelines->Pipeline(key);
 	}
 	if (!draw.Pipeline && retry_without_sun("pipeline refused")) {
 		if (Sdl_Pipeline_Key(states, call.Type, vertex_program->Shader, pixel_program->Shader, FVF,
-			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), key, refusal))
+			SdlGpuFrame::Target_Colour_Format(target), Gpu->Target_Depth_Format(target), samples, key, refusal))
 			draw.Pipeline = Pipelines->Pipeline(key);
 	}
 	if(!draw.Pipeline && shore_overlay) {
 		shore_overlay=false;pixel_program=legacy_pixel_program;
 		if(Sdl_Pipeline_Key(states,call.Type,vertex_program->Shader,pixel_program->Shader,FVF,
-			SdlGpuFrame::Target_Colour_Format(target),Gpu->Target_Depth_Format(target),key,refusal))
+			SdlGpuFrame::Target_Colour_Format(target),Gpu->Target_Depth_Format(target),samples,key,refusal))
 			draw.Pipeline=Pipelines->Pipeline(key);
 	}
 	phases.Mark("pipeline");

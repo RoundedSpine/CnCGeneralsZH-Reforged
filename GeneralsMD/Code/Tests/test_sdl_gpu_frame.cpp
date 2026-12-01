@@ -230,7 +230,7 @@ public:
 			states[D3DRS_ZFUNC] = D3DCMP_LESS;
 			SdlPipelineKey key;
 			CHECK(Sdl_Pipeline_Key(states, D3DPT_TRIANGLELIST, Vertex, Pixel, D3DFVF_XYZ,
-				0, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, key, error));
+				0, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, 0, key, error));
 			Cache = new SdlPipelineCache(frame->Device());
 			Pipeline = Cache->Pipeline(key);
 		} else Pipeline = SDL_CreateGPUGraphicsPipeline(frame->Device(), &info);
