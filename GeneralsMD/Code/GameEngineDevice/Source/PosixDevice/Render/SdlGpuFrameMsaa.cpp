@@ -68,7 +68,9 @@ float4 main(float4 position:SV_Position):SV_Target {uint w,h;Source.GetDimension
     pipeline.multisample_state.sample_count=sampleIndex(SampleCount);
     SampleSeedPipeline=SDL_CreateGPUGraphicsPipeline(GpuDevice,&pipeline);
     const bool stencil=DepthFormat==SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT||DepthFormat==SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
-    return SampleSeedPipeline&&Clear_Pipeline(2,true)&&(!stencil||(Clear_Pipeline(4,true)&&Clear_Pipeline(6,true)));
+    SdlTarget depthTarget=Back_Buffer_Target();depthTarget.Colour=nullptr;
+    return SampleSeedPipeline&&Clear_Pipeline(2,depthTarget)
+        &&(!stencil||(Clear_Pipeline(4,depthTarget)&&Clear_Pipeline(6,depthTarget)));
 }
 bool SdlGpuFrame::Prepare_Multisample_Target(const SdlTarget &target){
     if(!Target_Sample_Index(target))return true;
@@ -130,7 +132,8 @@ auto *pass=SDL_BeginGPURenderPass(commands,nullptr,0,&depth);if(!pass)return fal
     for(size_t i=first;i<end;++i){const auto &c=Commands[i];
         if(c.IsDraw&&Draws[c.Draw].DepthPipeline)Draw_Depth_Record(commands,pass,stream,Draws[c.Draw]);
         else if(c.IsRect&&(c.Depth||c.Stencil)){
-            auto *pipeline=Clear_Pipeline((c.Depth?2:0)|(c.Stencil?4:0),true);if(!pipeline){SDL_EndGPURenderPass(pass);return false;}
+            SdlTarget depthTarget=target;depthTarget.Colour=nullptr;
+            auto *pipeline=Clear_Pipeline((c.Depth?2:0)|(c.Stencil?4:0),depthTarget);if(!pipeline){SDL_EndGPURenderPass(pass);return false;}
             SDL_BindGPUGraphicsPipeline(pass,pipeline);const SDL_GPUViewport viewport={0,0,float(target.Width),float(target.Height),0,1};SDL_SetGPUViewport(pass,&viewport);
             const SDL_Rect scissor={c.Rect[0],c.Rect[1],c.Rect[2],c.Rect[3]};SDL_SetGPUScissor(pass,&scissor);SDL_SetGPUStencilReference(pass,(Uint8)c.StencilValue);
             const float constants[8]={0,0,0,0,c.Z,0,0,0};SDL_PushGPUVertexUniformData(commands,0,constants,sizeof(constants));SDL_DrawGPUPrimitives(pass,3,1,0,0);

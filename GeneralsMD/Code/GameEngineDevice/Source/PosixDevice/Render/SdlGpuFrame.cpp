@@ -309,13 +309,15 @@ SdlGpuFrame * SdlGpuFrame::Create(RenderWindow window, unsigned int width, unsig
     for(unsigned candidate:{8u,4u,2u})if(candidate<=samples&&frame->Supports_Samples(candidate)) {
         frame->SampleCount=candidate;break;
     }
-    if(frame->SampleCount>1&&!frame->Prepare_Multisampling()){frame->MsaaFailed=true;frame->SampleCount=1;}
-    fprintf(stderr,"[SDL_MSAA] requested=%u active=%u\n",samples,frame->SampleCount);
 	if (!frame->Create_Targets(width, height, renderScale)) {
 		error = std::string("the back buffer: ") + SDL_GetError();
 		delete frame;
 		return NULL;
 	}
+    if(frame->SampleCount>1&&!frame->Prepare_Multisampling()){
+        frame->MsaaFailed=true;frame->SampleCount=1;frame->Release_Multisampling(true);
+    }
+    fprintf(stderr,"[SDL_MSAA] requested=%u active=%u\n",samples,frame->SampleCount);
 	return frame;
 }
 

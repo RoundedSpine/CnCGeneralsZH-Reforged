@@ -21,6 +21,7 @@
 
 #include "SdlGpuFrame.h"
 #include "sdl3shadercompile.h"
+#include "Platform/ParticlePerfToggle.h"
 
 
 #include <limits>
@@ -153,13 +154,17 @@ void SdlGpuFrame::Clear_Rect(int x, int y, int width, int height, bool colour, b
 // and are replaced; what is not cleared is masked off.
 SDL_GPUGraphicsPipeline * SdlGpuFrame::Clear_Pipeline(unsigned int which, const SdlTarget &destination)
 {
-	const unsigned colourFormat = Target_Colour_Format(destination);
+	const unsigned colourFormat = destination.Colour ? Target_Colour_Format(destination)
+		: destination.ColourFormat ? destination.ColourFormat : Scene_Format();
 	const unsigned depthFormat = Target_Depth_Format(destination);
+	const bool depthOnly = destination.Colour == NULL;
+	const unsigned sampleIndex = Target_Sample_Index(destination);
 	const bool hasStencil = depthFormat == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT
 		|| depthFormat == SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
 	which &= (destination.Colour ? 1u : 0u) | (destination.Depth ? 2u : 0u) | (hasStencil ? 4u : 0u);
 	for (const ClearPipelineEntry &entry : ClearPipelines) {
-		if (entry.Which == which && entry.ColourFormat == colourFormat && entry.DepthFormat == depthFormat)
+		if (entry.Which == which && entry.ColourFormat == colourFormat && entry.DepthFormat == depthFormat
+			&& entry.SampleIndex == sampleIndex && entry.DepthOnly == depthOnly)
 			return entry.Pipeline;
 	}
 	std::string log;
@@ -187,13 +192,14 @@ SDL_GPUGraphicsPipeline * SdlGpuFrame::Clear_Pipeline(unsigned int which, const 
 	SDL_GPUGraphicsPipelineCreateInfo info;
 	SDL_zero(info);
 	info.vertex_shader = ClearVertex;
-	if(depthOnly&&!DepthClearPixel){
-        std::vector<unsigned char> spirv;
-        if(!SDL3_Compile_HLSL_To_SPIRV("void main(){}",false,spirv,log)
-            ||!(DepthClearPixel=SDL3_Create_Shader(GpuDevice,spirv,false,log)))return nullptr;
-    }
-    info.fragment_shader = depthOnly?DepthClearPixel:ClearPixel;
-    info.multisample_state.sample_count=(SDL_GPUSampleCount)sampleIndex;
+	if (depthOnly && !DepthClearPixel) {
+		std::vector<unsigned char> spirv;
+		if (!SDL3_Compile_HLSL_To_SPIRV("void main(){}", false, spirv, log)
+			|| !(DepthClearPixel = SDL3_Create_Shader(GpuDevice, spirv, false, log)))
+			return nullptr;
+	}
+	info.fragment_shader = depthOnly ? DepthClearPixel : ClearPixel;
+	info.multisample_state.sample_count = (SDL_GPUSampleCount)sampleIndex;
 	info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 	info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
 	info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
@@ -217,7 +223,7 @@ SDL_GPUGraphicsPipeline * SdlGpuFrame::Clear_Pipeline(unsigned int which, const 
 	SDL_GPUGraphicsPipeline *pipeline = SDL_CreateGPUGraphicsPipeline(GpuDevice, &info);
 	if (pipeline == NULL) {
 		fprintf(stderr, "SdlGpuFrame: the clear draw's pipeline: %s\n", SDL_GetError());
-	} else ClearPipelines.push_back({which, colourFormat, depthFormat, pipeline});
+	} else ClearPipelines.push_back({which, colourFormat, depthFormat, sampleIndex, depthOnly, pipeline});
 	return pipeline;
 }
 

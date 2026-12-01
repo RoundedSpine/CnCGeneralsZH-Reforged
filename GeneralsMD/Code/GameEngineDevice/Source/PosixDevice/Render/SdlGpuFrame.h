@@ -571,6 +571,7 @@ private:
 	bool Prepare_Heat(unsigned width,unsigned height);
 	void Release_Heat();
 	void Release_Heat_Background();
+	SDL_GPUTexture *Capture_Heat_Background(const SdlTarget &target, std::string &error);
 	bool Ensure_Heat_Background(const SdlTarget&,std::string &error);
 	bool Record_Heat_Background(struct SDL_GPUCommandBuffer*,const SdlTarget&,std::string &error);
 	void Release_Atmosphere();
@@ -676,7 +677,11 @@ private:
 	uint64_t BatchNumber;
 	SDL_GPUShader * ClearVertex;			///< the clear draw's programs, and its pipelines by what it clears
 	SDL_GPUShader * ClearPixel;
-	struct ClearPipelineEntry { unsigned Which, ColourFormat, DepthFormat; SDL_GPUGraphicsPipeline *Pipeline; };
+	struct ClearPipelineEntry {
+		unsigned Which, ColourFormat, DepthFormat, SampleIndex;
+		bool DepthOnly;
+		SDL_GPUGraphicsPipeline *Pipeline;
+	};
 	std::vector<ClearPipelineEntry> ClearPipelines;
 	uint64_t SceneFrame = 0, SceneGeneration = 0, DeviceGeneration = 0;
 	unsigned NativeRecordRefusalsForTest = 0;
