@@ -34,6 +34,7 @@
 #include "SdlPipelineCache.h"
 #include "SdlProgramCache.h"
 #include "SdlResourceMirror.h"
+#include "SdlRenderMatrix.h"
 
 #include "engineshader.h"
 #include "ffshader.h"
@@ -1558,7 +1559,7 @@ RenderResult PosixDevice9::Gpu_Draw(const DrawCall &call)
 			if (draw.Textures[slot] != NULL && (draw.Textures[slot] == target.Colour || draw.Textures[slot] == target.Depth)) {
 				// Undefined in D3D9, and an error on SDL3 GPU: the pass would read what it writes.
 				Log_Feedback_Conflict(call,target,slot,texture_stage,sampler_stage,
-					draw.Textures[slot]==target.Depth,vertex_program.Key,pixel_program->Key);
+					draw.Textures[slot]==target.Depth,vertex_program->Key,pixel_program->Key);
 				Refuse_Draw("sampling the render target it draws into");
 				return D3D_OK;
 			}
