@@ -71,11 +71,19 @@ int main(){
     CHECK(frame->Evaluate_Particles(0,1,103,0));CHECK(frame->Read_Particles(bytes));if(bytes.size()==sizeof(Aged)){Aged aged;std::memcpy(&aged,bytes.data(),sizeof(aged));CHECK(aged.Kind==0);}
     // Actual storage-buffer vertex draw: authored zero alpha must retain ONE/ONE additive RGB.
     auto target=frame->Back_Buffer_Target();frame->Clear_Back_Buffer(true,true,true,0xffffffff,1,0);
+    std::vector<uint8_t> slicePixels;CHECK(frame->Read_Back(target.Colour,33,23,slicePixels));
+    if(slicePixels.size()==33*23*4){const unsigned at=(11*33+16)*4;if(slicePixels[at]!=255||slicePixels[at+1]!=255||slicePixels[at+2]!=255||slicePixels[at+3]!=255)
+        fprintf(stderr,"PARTICLES slice source BGRA=(%u,%u,%u,%u)\n",slicePixels[at],slicePixels[at+1],slicePixels[at+2],slicePixels[at+3]);}
     CHECK(frame->Particle_Slice(0,target.Colour,33,23));
     entry={};entry.m_shaderType=1;entry.m_flags=1;entry.m_color[0]=0.8f;entry.m_color[1]=0.2f;entry.m_color[2]=0.1f;
     spawn[0]={};spawn[0].m_birthFrame=100;spawn[0].m_lifetime=100;spawn[0].m_pos[2]=0.5f;spawn[0].m_size=1.2f;
     spawn[0].m_velDamping=spawn[0].m_sizeRateDamping=spawn[0].m_angularDamping=1;
     CHECK(frame->Write_Particles(1,0,&entry,1));CHECK(frame->Write_Particles(0,0,spawn.data(),1));CHECK(frame->Evaluate_Particles(0,1,101,0));
+    std::vector<unsigned char> drawParticles;CHECK(frame->Read_Particles(drawParticles));
+    if(drawParticles.size()==sizeof(Aged)){Aged aged;std::memcpy(&aged,drawParticles.data(),sizeof(aged));
+        if((aged.Kind>>16)!=1||uint16_t(aged.Colour[0])==0)
+            fprintf(stderr,"PARTICLES draw input kind=%08x colour_halves=(%04x,%04x)\n",aged.Kind,
+                unsigned(aged.Colour[0]&0xffff),unsigned(aged.Colour[0]>>16));}
     frame->Clear_Back_Buffer(true,true,true,0x99000000,1,0);
     float identity[16]={};for(unsigned i=0;i<4;++i)identity[i*5]=1;const float viewport[6]={0,0,33,23,0,1};
     CHECK(frame->Draw_Particles(target,viewport,identity,identity,1,false,1));std::vector<uint8_t> pixels;
