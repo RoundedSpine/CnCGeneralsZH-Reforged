@@ -81,9 +81,6 @@ bool Direct3D11_Holds_Terrain_Heights() { return false; }
 void Direct3D11_Set_Terrain_Relief(bool) {}
 bool Direct3D11_Set_Terrain_Relief_Map(const unsigned char *, unsigned, unsigned) { return false; }
 bool Direct3D11_Holds_Terrain_Relief() { return false; }
-void Direct3D11_Set_Soft_Particles(bool) {}
-void Direct3D11_Take_Scene_Depth() {}
-void Direct3D11_Allow_Soft_Particles(bool) {}
 
 bool Direct3D11_Begin_Shadow_Map(unsigned) { return false; }
 void Direct3D11_End_Shadow_Map() {}
