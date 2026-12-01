@@ -74,13 +74,15 @@ int main(){
     d->SetTransform(D3DTS_WORLD,&identity);d->SetTransform(D3DTS_VIEW,&identity);d->SetTransform(D3DTS_PROJECTION,&projection);
     d->Set_Lighting_Mode(true,false);d->SetFVF(D3DFVF_XYZ|D3DFVF_DIFFUSE|D3DFVF_TEX2);d->SetRenderState(D3DRS_LIGHTING,0);
     RenderPost::Settings postSettings;postSettings.Chain="off";d->Begin_Post(postSettings);
-    const unsigned viewScope=d->Begin_Post_View(true,1,100,false);CHECK(viewScope!=0);
+    unsigned viewScope=d->Begin_Post_View(true,1,100,false);CHECK(viewScope!=0);
+    auto beginMainView=[&](){d->End_Post_View(viewScope);viewScope=d->Begin_Post_View(true,1,100,false);CHECK(viewScope!=0);};
     d->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE);d->SetRenderState(D3DRS_ZWRITEENABLE,0);
     d->SetRenderState(D3DRS_ALPHABLENDENABLE,1);d->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);d->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
     d->SetTexture(0,texture);d->SetTextureStageState(1,D3DTSS_COLOROP,D3DTOP_DISABLE);
     const float ground=100.0f/99-100.0f/(99*12.0f);
     auto draw=[&](unsigned soft,unsigned fire,unsigned effect,float age=0.5f){
         d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff000080,ground,0);
+        beginMainView();
         d->Set_Particle_Flag(SceneEffects::SoftParticles,soft);d->Set_Particle_Flag(SceneEffects::FireParticles,fire);
         d->Post_Before_Transparent();
         d->Take_Particle_Depth();float numbers[4]={1.25f,1,0.3f,0.5f};d->Set_Object_Effect(effect,numbers);
@@ -112,7 +114,7 @@ int main(){
         {-10,30,10,0,0,0,0x00ffe1a0,0,-1,2.5f,0},{30,-10,10,0,0,0,0x00ffe1a0,2,1,2.5f,0}};
     for(bool fade:{false,true})for(bool sky:{false,true}) {
         d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff000000,sky?1:ground,0);
-        d->Set_Particle_Flag(SceneEffects::SoftParticles,fade);d->Post_Before_Transparent();d->Take_Particle_Depth();
+        beginMainView();d->Set_Particle_Flag(SceneEffects::SoftParticles,fade);d->Post_Before_Transparent();d->Take_Particle_Depth();
         uint64_t serial=0;auto *snapshot=d->Get_Gpu()->Ready_Scene_Depth(d->Get_Gpu()->Back_Buffer_Target(),serial);
         CHECK(snapshot!=nullptr);
         const auto before=d->Draws_Recorded();CHECK(d->DrawPrimitiveUP(D3DPT_TRIANGLELIST,1,tracer,sizeof(Billboard))==D3D_OK);CHECK(d->Draws_Recorded()==before+1);
@@ -136,7 +138,7 @@ int main(){
     const float shellDepth=100.0f/99-100.0f/(99*10.001f);
     for(bool fade:{true,false}) {
         d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff000000,shellDepth,0);
-        d->Set_Particle_Flag(SceneEffects::SoftParticles,fade);d->Post_Before_Transparent();d->Take_Particle_Depth();
+        beginMainView();d->Set_Particle_Flag(SceneEffects::SoftParticles,fade);d->Post_Before_Transparent();d->Take_Particle_Depth();
         CHECK(d->DrawPrimitiveUP(D3DPT_TRIANGLELIST,1,tracer,sizeof(Billboard))==D3D_OK);
         std::vector<uint8_t> pixels;CHECK(d->Get_Gpu()->Read_Back(d->Get_Gpu()->Back_Buffer(),64,48,pixels));
         if(pixels.size()>at+3){if(fade)CHECK(pixels[at+2]<2);else CHECK(pixels[at+2]>200);}
