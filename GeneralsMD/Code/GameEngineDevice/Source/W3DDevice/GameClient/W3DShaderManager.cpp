@@ -846,7 +846,7 @@ void W3DShaderManager::beginMainPostScene(void)
 
 void W3DShaderManager::renderNativeAtmosphere(void)
 {
-#if !defined(_WIN32)
+#if defined(__linux__) || defined(ZH_PLATFORM_IOS)
 	if(TheGlobalData->m_classicGraphics||!SceneEffects::SupportsAtmosphere())return;
 	const Bool weatherHaze=TheSnowManager&&TheSnowManager->getWeatherKind()!=WEATHER_KIND_NONE&&TheSnowManager->isVisible();
 	if(!TheGlobalData->m_mapLight&&!TheGlobalData->m_atmosphere&&!weatherHaze)return;
