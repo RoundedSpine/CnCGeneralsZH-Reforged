@@ -517,7 +517,7 @@ bool SdlGpuFrame::Begin_Pass(SDL_GPUCommandBuffer * commands, const SdlTarget & 
 SdlTarget SdlGpuFrame::Back_Buffer_Target() const
 {
 	if (SceneActive && SceneBuffer != NULL) {
-		SdlTarget scene = { SceneBuffer, SceneDepth, SceneWidth, SceneHeight, DepthFormat };
+		SdlTarget scene = { SceneBuffer, SceneDepth, SceneWidth, SceneHeight, DepthFormat, Scene_Format() };
 		return scene;
 	}
 	SdlTarget target = { BackBuffer, DepthStencil, BackWidth, BackHeight, DepthFormat };
@@ -1023,8 +1023,7 @@ bool SdlGpuFrame::Record_Passes(SDL_GPUCommandBuffer * commands, SDL_GPUBuffer *
 
 unsigned int SdlGpuFrame::Target_Colour_Format(const SdlTarget &target)
 {
-	return target.Colour ? (target.ColourFormat ? target.ColourFormat
-		: Is_Hdr_Texture(target.Colour) ? Scene_Format() : Target_Format()) : 0;
+	return target.Colour ? (target.ColourFormat ? target.ColourFormat : Target_Format()) : 0;
 }
 
 bool SdlSceneCaptureRequest::Same_Identity(const SdlSceneCaptureRequest &other) const
