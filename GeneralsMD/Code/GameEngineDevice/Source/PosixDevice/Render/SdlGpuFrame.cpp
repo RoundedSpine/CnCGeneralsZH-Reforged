@@ -1750,6 +1750,62 @@ bool SdlGpuFrame::Read_Bytes(SDL_GPUTexture * texture, unsigned int width, unsig
 	return ok;
 }
 
+void SdlGpuFrame::Release_Texture(SDL_GPUTexture *texture)
+{
+	if (!texture) return;
+	auto colour = SampleColours.find(texture);
+	if (colour != SampleColours.end()) {
+		SDL_ReleaseGPUTexture(GpuDevice, colour->second.Texture);
+		SampleColours.erase(colour);
+	}
+	auto depth = SampleDepths.find(texture);
+	if (depth != SampleDepths.end()) {
+		SDL_ReleaseGPUTexture(GpuDevice, depth->second.Texture);
+		SampleDepths.erase(depth);
+	}
+	HdrTextures.erase(texture);
+	SDL_ReleaseGPUTexture(GpuDevice, texture);
+}
+
+bool SdlGpuFrame::Read_Back(SDL_GPUTexture *texture, unsigned int width, unsigned int height,
+	std::vector<uint8_t> &bgra)
+{
+	const bool hdr = Is_Hdr_Texture(texture);
+	std::vector<uint8_t> bytes;
+	if (!Read_Bytes(texture, width, height, hdr ? 8 : 4, bytes)) return false;
+	if (!hdr) {
+		bgra.swap(bytes);
+		return true;
+	}
+	bgra.resize(width * height * 4);
+	SdlColour::toBgra(reinterpret_cast<const uint16_t *>(bytes.data()), bgra.data(), width * height);
+	return true;
+}
+
+bool SdlGpuFrame::Read_Float_Colour(SDL_GPUTexture *texture, unsigned int width, unsigned int height,
+	std::vector<float> &colour)
+{
+	if (!Is_Hdr_Texture(texture)) return false;
+	std::vector<uint8_t> bytes;
+	if (!Read_Bytes(texture, width, height, 8, bytes)) return false;
+	colour.resize(width * height * 4);
+	const uint16_t *halves = reinterpret_cast<const uint16_t *>(bytes.data());
+	for (size_t i = 0; i < colour.size(); ++i) colour[i] = SdlColour::real(halves[i]);
+	return true;
+}
+
+void SdlGpuFrame::Convert_Colour_Upload(SDL_GPUTexture *texture, unsigned int width, unsigned int height,
+	uint32_t &offset)
+{
+	if (!Is_Hdr_Texture(texture)) return;
+	std::vector<uint8_t> bgra(width * height * 4);
+	memcpy(bgra.data(), UploadBytes.data() + offset, bgra.size());
+	uint32_t native;
+	uint8_t *destination = Upload_Space(width * height * 8, native);
+	SdlColour::fromBgra(bgra.data(), reinterpret_cast<uint16_t *>(destination), width * height);
+	offset = native;
+}
+
 bool SdlGpuFrame::Capture_Scene_Depth(const SdlTarget &source, SDL_GPUTexture *destination)
 {
 	if (!DepthSampleable || !source.Depth || !source.Width || !source.Height || !destination ||

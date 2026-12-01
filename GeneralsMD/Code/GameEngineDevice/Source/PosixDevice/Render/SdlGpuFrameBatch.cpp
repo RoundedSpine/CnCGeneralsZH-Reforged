@@ -364,6 +364,13 @@ void SdlGpuFrame::End_Batch()
 	++BatchNumber;
 }
 
+size_t SdlGpuFrame::Retained_Staging_Bytes() const
+{
+	return StreamBytes.capacity() + UploadBytes.capacity() + ConstantBytes.capacity()
+		+ Draws.capacity() * sizeof(SdlRecordedDraw) + Commands.capacity() * sizeof(Command)
+		+ Targets.capacity() * sizeof(SdlTarget) + Uploads.capacity() * sizeof(Upload);
+}
+
 // The copy pass: the staging stream into its GPU buffer, and the queued uploads into the GPU copies,
 // all from one transfer buffer.  Then the passes.
 bool SdlGpuFrame::Record_Batch(SDL_GPUCommandBuffer * commands)
