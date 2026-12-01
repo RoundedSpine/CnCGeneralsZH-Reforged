@@ -22,6 +22,7 @@ int main(){
     std::unique_ptr<SdlGpuFrame> frame(SdlGpuFrame::Create(nullptr,17,11,error,true));
     if(!frame){printf("SKIP HDR GPU: %s\n",error.c_str());SDL_Quit();return 77;}
     CHECK(frame->Hdr_Active());auto target=frame->Back_Buffer_Target();
+    CHECK(frame->Target_Colour_Format(target)==frame->Scene_Format());
     auto clear=[&](){auto *cmd=SDL_AcquireGPUCommandBuffer(frame->Device());CHECK(cmd);
         SDL_GPUColorTargetInfo colour={};colour.texture=target.Colour;colour.load_op=SDL_GPU_LOADOP_CLEAR;colour.store_op=SDL_GPU_STOREOP_STORE;
         colour.clear_color={4,2,0.5f,0.6f};auto *pass=SDL_BeginGPURenderPass(cmd,&colour,1,nullptr);CHECK(pass);

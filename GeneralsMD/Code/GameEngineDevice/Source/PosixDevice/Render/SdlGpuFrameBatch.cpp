@@ -1023,7 +1023,8 @@ bool SdlGpuFrame::Record_Passes(SDL_GPUCommandBuffer * commands, SDL_GPUBuffer *
 
 unsigned int SdlGpuFrame::Target_Colour_Format(const SdlTarget &target)
 {
-	return target.Colour ? (target.ColourFormat ? target.ColourFormat : Target_Format()) : 0;
+	return target.Colour ? (target.ColourFormat ? target.ColourFormat
+		: Is_Hdr_Texture(target.Colour) ? Scene_Format() : Target_Format()) : 0;
 }
 
 bool SdlSceneCaptureRequest::Same_Identity(const SdlSceneCaptureRequest &other) const
