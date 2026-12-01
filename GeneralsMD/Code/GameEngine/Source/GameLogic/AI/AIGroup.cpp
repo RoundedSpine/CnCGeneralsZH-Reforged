@@ -1921,6 +1921,19 @@ static const Object *tunnelWalker( const std::list<Object *> &members )
 	return NULL;
 }
 
+/** Whether the tunnel the group picked from its middle also beats `member`'s own walk to `dest`
+		(TunnelTracker::isTunnelShortcut).  A tight group all agree with its middle and all go down, which
+		is what the group decision is for; an army spread across the map has its middle near the central
+		tunnel, and every flank used to walk sideways to it and queue there (issue 221).  Now the ones the
+		trip does not pay for walk. */
+static Bool tunnelPaysFor( const Object *member, const Object *entrance, const Coord3D *dest )
+{
+	const Coord3D *at = member->getPosition();
+	const Real dx = dest->x - at->x;
+	const Real dy = dest->y - at->y;
+	return TunnelTracker::isTunnelShortcut( member, entrance, at, dest, (Real)sqrt( dx * dx + dy * dy ) );
+}
+
 /**
  * Move to given position(s)
  */
@@ -2288,7 +2301,8 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 			else if (airCursor < (Int)airMembers.size() && airMembers[airCursor] == theUnit)
 				dest = airGoals[airCursor++];
 
-			if (tunnelEntrance != NULL && ai->takeTunnelTrip( tunnelEntrance, &dest, TUNNEL_TRIP_MOVE, cmdSource ))
+			if (tunnelEntrance != NULL && tunnelPaysFor( theUnit, tunnelEntrance, &dest )
+					&& ai->takeTunnelTrip( tunnelEntrance, &dest, TUNNEL_TRIP_MOVE, cmdSource ))
 			{
 				ai->clearCrowdLane();
 				continue;
@@ -2737,6 +2751,22 @@ void AIGroup::groupIdle(CommandSourceType cmdSource)
  */
 void AIGroup::groupFollowPath( const std::vector<Coord3D>* path, Object *ignoreObject, CommandSourceType cmdSource )
 {
+	// EA left this empty and nothing of theirs called it.  The fork's flank route (AIPlayer::sendWave) did from
+	// 2026-11-27, and every wave that went round the guns stood where it had gathered; it marches by attack-moves
+	// now (AIPlayer::doFlankMarches), and this is a plain walk along the points
+	if( path == NULL || path->empty() )
+		return;
+	std::list<Object *>::iterator i;
+	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
+	{
+		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
+		if( ai && !followsNexusInGroup( *i, this ) )
+		{
+			std::vector<Coord3D> copy( *path );		// aiFollowPath takes the vector it is given
+			ai->aiFollowPath( &copy, ignoreObject, cmdSource );
+		}
+	}
+	orderNexusFollowers( m_memberList, this );
 }
 
 /**
@@ -2902,6 +2932,34 @@ void AIGroup::groupAttackPosition( const Coord3D *pos, Int maxShotsToFire, Comma
 }
 
 /**
+ * The Direct Strike wave order, shared by the lanemarch scenario verb and the DirectStrikeDirector.  The group
+ * becomes one formation, and each member attack-moves dx along x from where it stands, on its own y,
+ * so nothing bends the wave towards one shared point.  A member with a FormationID takes its group's
+ * slowest member speed every time AIMoveToState::onEnter sets it moving, after a fight too, so the
+ * group has to be kept alive rather than destroyed; it lives until its last member leaves it, and a
+ * dead member leaves it, so the wave speeds up to the slowest still standing.
+ */
+void AIGroup::groupLaneMarch( Real dx, Int maxShotsToFire, CommandSourceType cmdSource )
+{
+	groupCreateFormation( cmdSource );
+	for( std::list<Object *>::iterator i = m_memberList.begin(); i != m_memberList.end(); ++i )
+	{
+		Object *obj = *i;
+		AIUpdateInterface *ai = obj->getAI();
+		if( ai == NULL )
+			continue;
+
+		Coord3D goal = *obj->getPosition();
+		goal.x += dx;
+		goal.z = TheTerrainLogic->getGroundHeight( goal.x, goal.y );
+		if( obj->isAbleToAttack() )
+			ai->aiAttackMoveToPosition( &goal, maxShotsToFire, cmdSource );
+		else
+			ai->aiMoveToPosition( &goal, cmdSource );
+	}
+}
+
+/**
  * Attack move to a location
  */
 void AIGroup::groupAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -2990,7 +3048,8 @@ void AIGroup::groupAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire,
 			computeIndividualDestination( &dest, &goalPos, theUnit, &center, FALSE );
 
 		const TunnelTripEnd tripEnd = theUnit->isAbleToAttack() ? TUNNEL_TRIP_ATTACK_MOVE : TUNNEL_TRIP_MOVE;
-		if (tunnelEntrance != NULL && ai->takeTunnelTrip( tunnelEntrance, &dest, tripEnd, cmdSource ))
+		if (tunnelEntrance != NULL && tunnelPaysFor( theUnit, tunnelEntrance, &dest )
+				&& ai->takeTunnelTrip( tunnelEntrance, &dest, tripEnd, cmdSource ))
 		{
 			ai->clearCrowdLane();
 			continue;

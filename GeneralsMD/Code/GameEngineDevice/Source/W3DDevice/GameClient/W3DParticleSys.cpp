@@ -28,6 +28,7 @@
 // W3D Particle System implementation
 // Author: Michael S. Booth, November 2001
 
+#include "Platform/RenderPost.h"
 #include "Common/GlobalData.h"
 #include "Platform/SceneEffects.h"
 #include "Platform/ParticleShaders.h"
@@ -50,9 +51,11 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/dx11runtime.h"
 #include "Platform/SunShadow.h"
+#include "Platform/RenderLighting.h"
 #include "Common/JobSystem.h"
 #include "Common/LogicThread.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/DayNightCycle.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/PartitionManager.h"
@@ -142,6 +145,7 @@ static UnsignedInt gpuCapacityAsked( void )
 /// and its particles rest on the terrain (ParticleBounce) instead of falling through it.
 static const UnsignedInt PARTICLE_GPU_ALIVE = 1;
 static const UnsignedInt PARTICLE_GPU_GROUND_CLAMPED = 2;
+static const UnsignedInt PARTICLE_GPU_SMOKE = 4;		///< smoke or dust: takes the smoke tint (smokeTintFor)
 
 #ifdef DEBUG_LOGGING
 extern Real TheParticleFillMS;
@@ -452,6 +456,13 @@ static const HeatLook HEAT_LOOKS[ 2 ] =
 	{ HEAT_EXHAUST_MIN_RADIUS, HEAT_EXHAUST_MAX_RADIUS, 0.0f, 1.0f, HEAT_EXHAUST_AMPLITUDE, HEAT_EXHAUST_MAX_SHIFT, HEAT_EXHAUST_FULL, HEAT_EXHAUST_GROWN, HEAT_EXHAUST_CLEARANCE }
 };
 
+// A heat source that draws nothing (HeatHaze on a blended template: a gun's barrels after a long
+// burst). It bends a sleeve round the barrels wider than a missile trail's 3 to 7, rising a little,
+// and over twice as hard as a fire: at a fire's strength the Comanche's burst only softened the
+// ground under its nose in a still (2026-11-27).
+static const HeatLook HEAT_BARREL_LOOK =
+	{ 12.0f, 18.0f, 0.5f, 1.4f, 0.5f, 0.013f, 6.0f, 0.0f, 12.0f };
+
 // A glowing laser's air (W3DLaserDraw::gatherHeat). No depth to hide behind, so the beam is kept
 // still by a band along it instead; HEAT_HAZE_CLEARANCE still keeps the unit it hits.
 static const Real HEAT_BEAM_RADIUS_SCALE = 0.5f;	///< a splat's radius over the halo's whole width: 5 to 11 for EA's lasers
@@ -485,8 +496,11 @@ static void gatherHeatHaze( CameraClass &camera, const std::vector<ParticleSyste
 	for (Int kind = 0; kind < 2; ++kind)
 	for (size_t i = 0; i < ( kind ? exhausts : fires ).size() && count < (Int)DIRECT3D11_HEAT_SPLAT_LIMIT; ++i)
 	{
-		const HeatLook &look = HEAT_LOOKS[ kind ];
-		FireLights::Flames flames = flameMoments( ( kind ? exhausts : fires )[ i ] );
+		ParticleSystem *sys = ( kind ? exhausts : fires )[ i ];
+		const HeatLook &look = ( kind && sys->getTemplate()->isHeatHaze() && sys->getShaderType() != ParticleSystemInfo::ADDITIVE )
+			? HEAT_BARREL_LOOK : HEAT_LOOKS[ kind ];
+		FireLights::Flames flames;
+		sumFlames( sys, flames );
 		if (flames.w <= 0.0f)
 			continue;
 		Real strength = flames.w * ( kind ? exhaustFades : fireFades )[ i ] / look.full;
@@ -495,7 +509,9 @@ static void gatherHeatHaze( CameraClass &camera, const std::vector<ParticleSyste
 		const Vector3 centre( flames.x / flames.w, flames.y / flames.w, flames.z / flames.w );
 		const Real spread = flames.sq / flames.w - centre.Length2();
 		Real radius = spread > 0.0f ? WWMath::Sqrt( spread ) : 0.0f;
-		if (look.grown > 0.0f && radius < look.grown)
+		// a HeatHaze source riding a drawable (a hot barrel) sits still and small: it is not a trail
+		// that has to grow away from its launcher first
+		if (look.grown > 0.0f && radius < look.grown && !( sys->getTemplate()->isHeatHaze() && !sys->hasRiddenObject() ))
 			strength *= radius / look.grown;
 		radius = radius < look.minRadius ? look.minRadius : radius > look.maxRadius ? look.maxRadius : radius;
 
@@ -581,7 +597,7 @@ static void gatherHeatHaze( CameraClass &camera, const std::vector<ParticleSyste
 			++count;
 		}
 	}
-	Direct3D11_Set_Heat_Splats( s_heatSplats.empty() ? NULL : &s_heatSplats[ 0 ], (unsigned)count );
+	RenderPost::SetHeatSplats( s_heatSplats.empty() ? NULL : &s_heatSplats[ 0 ], (unsigned)count );
 }
 
 /** The same for a GPU system, from the spawns it keeps (ParticleSystem::getGpuSample) aged in closed
@@ -835,6 +851,38 @@ struct BillboardFillJob
 	float																			smokeKeep;				///< 1 keeps every size; lower drops small alpha filler
 };
 
+/** The manager's smoke tint, or on a night map with the cycle off the cycle's own full night: smoke
+	* and dust are unlit, and nothing else darkens them, so Dark Night's dust glowed tan on moonlit
+	* ground.  The cycle (DayNight_mapNightCondition is false under it) and the Apocalypse set the
+	* tint themselves, and a tint they set is never plain white at night.  Classic keeps retail's. */
+static RGBColor managerSmokeTint( void )
+{
+	RGBColor tint = TheParticleSystemManager->getSmokeTint();
+	if (tint.red == 1.0f && tint.green == 1.0f && tint.blue == 1.0f
+		&& !TheGlobalData->m_classicGraphics && DayNight_mapNightCondition())
+	{
+		// ponytail: NIGHT_SMOKE in DayNightCycle.cpp, copied; move it to DayNightCycle.h if it changes.
+		// The Reforged moon (reforgeMoonlight) lights the ground as the cycle's night does, so the smoke
+		// takes the cycle's tint; the map's own darker night keeps the darker one.
+		const Bool moonlit = TheGlobalData->m_lightingStyle == LIGHTING_STYLE_REFORGED;
+		tint.red = moonlit ? 0.58f : 0.42f;
+		tint.green = moonlit ? 0.66f : 0.48f;
+		tint.blue = moonlit ? 0.88f : 0.66f;
+	}
+	return tint;
+}
+
+/** The tint the manager puts over smoke and dust (ParticleSystemManager::setSmokeTint), white for
+	* anything that glows: additive systems and emissive alpha ones keep their own colour. */
+static RGBColor smokeTintFor( ParticleSystem *sys )
+{
+	RGBColor tint;
+	tint.red = tint.green = tint.blue = 1.0f;
+	if (TheParticleSystemManager != NULL && sys->getShaderType() == ParticleSystemInfo::ALPHA && !sys->getTemplate()->isEmissive())
+		tint = managerSmokeTint();
+	return tint;
+}
+
 /// systems a pool thread claims at once; a system is a few hundred particles, so one claim a system
 /// would spend more on the interlocked claim than the work is worth
 static const Int BILLBOARD_FILLS_PER_CLAIM = 4;
@@ -862,25 +910,7 @@ static void fillBillboards( Int index, void *context )
     fill.perfLightPickMs = perf ? particlePerfMs(pickStart) : 0.0;
 	const ParticleSystemInfo::ParticleShaderType shaderType = fill.system->getShaderType();
 	const UnsignedInt flipbookLog2 = fill.system->getTemplate()->getFlipbookGridLog2();
-	const bool protect = fill.system->getPriority() == ALWAYS_RENDER;
-	float minKeepSize = 0.0f;
-	if (job->budget && job->smokeKeep < 1.0f && !protect && !fill.fire
-			&& shaderType == ParticleSystemInfo::ALPHA)
-	{
-		float maxSize = 0.0f;
-		for (Particle *p = fill.system->getFirstParticle(); p; p = p->m_systemNext)
-		{
-			const Coord3D *pos = p->getPosition();
-			const Real psize = p->getSize();
-			if (WWMath::Fabs(pos->x - job->centerX) > (job->extentX + psize)
-					|| WWMath::Fabs(pos->y - job->centerY) > (job->extentY + psize)
-					|| WWMath::Fabs(pos->z - job->centerZ) > (job->extentZ + psize))
-				continue;
-			if (psize > maxSize)
-				maxSize = psize;
-		}
-		minKeepSize = maxSize * (1.0f - job->smokeKeep);
-	}
+	const RGBColor tint = smokeTintFor( fill.system );
 
 	for (Particle *p = fill.system->getFirstParticle(); p; p = p->m_systemNext)
 	{
@@ -952,6 +982,9 @@ static void fillBillboards( Int index, void *context )
 		Real alpha = p->getAlpha();
 		if (fill.fade < 1.0f)
 			stealthFadeParticle( shaderType, fill.fade, red, green, blue, alpha );
+		red *= tint.red;
+		green *= tint.green;
+		blue *= tint.blue;
 		const unsigned packed = DX8Wrapper::Convert_Color_Clamp( Vector4( red, green, blue, alpha ) );
 		// The orientation table's index wraps, as it did on Windows (Platform/MsvcFloatCasts.h).
 		const uint8 orientation = floatToByteAsMsvc( p->getAngle() * 255.0f / (2.0f * PI) );
@@ -1049,6 +1082,50 @@ struct FieldBatch
 };
 
 static std::vector<FieldBatch>			s_fieldBatches;
+
+/** A particle texture by its name's buffer.  Get_Texture copies the name, lowercases it and hashes it,
+	* and the draws asked that once a system every pass.  A system copies its template's name, so the
+	* systems of one template share one buffer; the entry holds a copy of the name, so that buffer can
+	* never be freed and handed to another string while it is the key.  Each entry holds one reference
+	* until the match ends (W3DParticleSystemManager::reset), the way the GPU path holds its slices', so
+	* every pass draws the very texture Get_Texture would have returned: nothing in a match takes a
+	* texture out of the asset manager's table while another reference stands on it, and a lost device
+	* is the texture's own business.  A changed name is another buffer and so another lookup.  The
+	* particle editor's Reload Textures empties the table under the cache, so under -particleEdit every
+	* pass asks the asset manager as before.  Main thread only, as the draws are.  The pointer returned
+	* is borrowed: the caller takes no reference and releases none. */
+struct ParticleTextureEntry
+{
+	AsciiString			name;
+	TextureClass *	texture;
+};
+static std::unordered_map<const char *, ParticleTextureEntry>	s_particleTextures;
+
+static TextureClass *particleTexture( const AsciiString &name )
+{
+	std::unordered_map<const char *, ParticleTextureEntry>::const_iterator known = s_particleTextures.find( name.str() );
+	if (known != s_particleTextures.end())
+		return known->second.texture;
+	TextureClass *texture = W3DDisplay::m_assetManager->Get_Texture( name.str() );
+	if (texture == NULL || TheGlobalData->m_particleEdit)
+	{
+		if (texture)
+			texture->Release_Ref();	// the draw state takes its own; the editor's reload frees the rest
+		return texture;
+	}
+	ParticleTextureEntry entry;
+	entry.name = name;
+	entry.texture = texture;
+	s_particleTextures[ name.str() ] = entry;
+	return texture;
+}
+
+static void releaseParticleTextures( void )
+{
+	for (std::unordered_map<const char *, ParticleTextureEntry>::iterator it = s_particleTextures.begin(); it != s_particleTextures.end(); ++it)
+		it->second.texture->Release_Ref();
+	s_particleTextures.clear();
+}
 
 /** Writes one pass of a chunk and draws it; the index buffer is already set. */
 static void drawFieldPass( const FieldChunk &chunk, const std::vector<unsigned> &colors, const ShaderClass &shader )
@@ -2215,7 +2292,7 @@ static Int collectGroundFields( const AABoxClass &view, CameraClass &sceneCamera
 		s_fieldChunks.push_back( chunk );
 
 		batch.chunkCount = (Int)s_fieldChunks.size() - batch.firstChunk;
-		batch.texture = W3DDisplay::m_assetManager->Get_Texture( draw.texture.str() );
+		batch.texture = particleTexture( draw.texture );
 		s_fieldBatches.push_back( batch );
 	}
 	return laid;
@@ -2259,9 +2336,7 @@ static void drawGroundFields( void )
 		}
 	}
 
-	for (size_t b = 0; b < s_fieldBatches.size(); ++b)
-		s_fieldBatches[ b ].texture->Release_Ref();	// the draw state holds its own reference to the last one
-	s_fieldBatches.clear();
+	s_fieldBatches.clear();	// the textures are the cache's, and the draw state holds its own reference to the last one
 }
 
 W3DParticleSystemManager::W3DParticleSystemManager()
@@ -2335,6 +2410,7 @@ W3DParticleSystemManager::~W3DParticleSystemManager()
 	REF_PTR_RELEASE(m_frameBuffer);
 
 	resetGpuParticles();		// the texture references it holds
+	releaseParticleTextures();
 }
 
 /** A reset can be followed by an update on the same logic frame, so the fires' frame alone would
@@ -2354,6 +2430,7 @@ void W3DParticleSystemManager::reset()
 	m_sunMapCasters.clear();
 	invalidateGroundFields();	// the object IDs it holds belong to the game that ended
 	resetGpuParticles();			// the client frame starts again, and every system is gone
+	releaseParticleTextures();	// the match's textures, let go for the next one's
 }
 
 void W3DParticleSystemManager::invalidateGroundFields(bool fadeIn)
@@ -2394,6 +2471,27 @@ void W3DParticleSystemManager::releaseGpuResources()
 void W3DParticleSystemManager::takeReadsForRender( void )
 {
 	s_fieldRenderFrame = (Int)TheGameLogic->getFrame();
+	// LOGIC-THREAD.md 7.4: an update still to run this frame runs inside the window.  One walk takes what
+	// it will read of the objects and drawables (ParticleSystem::takeAttachForUpdate) and finds the
+	// fields; the frame view waits for the render's refresh after that update.
+	if (m_lastLogicFrameUpdate != TheGameLogic->getFrame())
+	{
+		m_fieldSystems.clear();
+		for (ParticleSystemListIt it = m_allParticleSystemList.begin(); it != m_allParticleSystemList.end(); ++it)
+		{
+			ParticleSystem *sys = *it;
+			if (sys == NULL)
+				continue;
+			if (sys->getAttachedDrawable() != INVALID_DRAWABLE_ID || sys->getAttachedObject() != INVALID_ID)
+				sys->takeAttachForUpdate( m_localPlayerIndex );
+			if (!sys->isUsingDrawables() && isGroundField( sys ))
+				m_fieldSystems.push_back( sys );
+		}
+		m_frameViewValid = FALSE;
+		// on the systems as the last update left them, so a field lags its particles by one update
+		updateGroundFields( m_fieldSystems );
+		return;
+	}
 	refreshFrameView();
 	updateGroundFields( m_fieldSystems );
 }
@@ -2435,12 +2533,20 @@ void W3DParticleSystemManager::refreshFrameView( void )
 		view.fade = fade;
 #if ZH_MODERN_WATER
 		view.owner = INVALID_ID;
-		if (sys->getAttachedDrawable() != INVALID_DRAWABLE_ID) {
-			const Drawable *drawable = TheGameClient->findDrawableByID(sys->getAttachedDrawable());
-			const Object *object = drawable ? drawable->getObject() : NULL;
-			if (object) view.owner = object->getID();
-		} else view.owner = sys->getAttachedObject();
+		// the drawable's object as the sync point read it: inside the window the tick may be deleting it
+		if (sys->getAttachedDrawable() != INVALID_DRAWABLE_ID)
+			view.owner = sys->getAttachedDrawableObjectForDraw();
+		else view.owner = sys->getAttachedObject();
 #endif
+		// a heat source that draws nothing (HeatHaze on a blended template, a hot gun barrel) is heat
+		// only: its near-transparent cards stacked into a grey smudge and cast into the smoke map when
+		// drawn, so it never joins the view and only the haze reads it
+		if (sys->getTemplate()->isHeatHaze() && sys->getShaderType() != ParticleSystemInfo::ADDITIVE)
+		{
+			m_frameExhausts.push_back( sys );
+			m_frameExhaustFades.push_back( fade );
+			continue;
+		}
 		m_frameView.push_back( view );
 		if (sys->getTemplate()->isFireLook()
 				&& (sys->getShaderType() == ParticleSystemInfo::ADDITIVE || sys->getTemplate()->isEmissive()))
@@ -2453,8 +2559,9 @@ void W3DParticleSystemManager::refreshFrameView( void )
 		// flame (MissileExhaust, the Stinger's, the Raptor's); the smoke trails (Scud, Tomahawk, TOW)
 		// blend, and laser flares are placed rather than attached to an object. hasRiddenObject stays
 		// set once the missile has hit, so the trail's haze fades with it instead of going in a frame.
-		else if (sys->getPriority() == WEAPON_TRAIL && sys->getShaderType() == ParticleSystemInfo::ADDITIVE
-				&& sys->hasRiddenObject())
+		// A template marked HeatHaze (an afterburner, a hot gun barrel) joins them whatever it is.
+		else if ((sys->getPriority() == WEAPON_TRAIL && sys->getShaderType() == ParticleSystemInfo::ADDITIVE
+				&& sys->hasRiddenObject()) || sys->getTemplate()->isHeatHaze())
 		{
 			m_frameExhausts.push_back( sys );
 			m_frameExhaustFades.push_back( fade );
@@ -2694,7 +2801,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		fill.glow = FALSE;
 		fill.fire = sys->getTemplate()->isFireLook();
 		fill.hardEdge = sys->isAttachedToMine();
-		fill.texture =W3DDisplay::m_assetManager->Get_Texture( sys->getParticleTypeName().str() );
+		fill.texture = particleTexture( sys->getParticleTypeName() );
 		PointGroupClass::Reserve_Sorted_Billboards( fill.capacity, &fill.range );
 		m_billboardFills.push_back( fill );
 	}
@@ -2718,20 +2825,9 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	if (!ShaderClass::Is_Backface_Culling_Inverted())
 	{
 		s_firelightCount = 0;
-		if (TheGlobalData->m_firelight && (Direct3D11_Lights_Per_Pixel()
-#if !defined(_WIN32)
-			||(!TheGlobalData->m_classicGraphics&&SceneEffects::SupportsFirelight())
-#endif
-			))
+		if (TheGlobalData->m_firelight && RenderLighting::LightsPerPixel())
 			gatherFirelights( bbox, m_lastLogicFrameUpdate, m_frameFires, m_frameFireFades );
-		const Bool heatHazeAvailable =
-#if defined(_WIN32)
-			Direct3D11_Present_Is_Enabled();
-#else
-			SceneEffects::SupportsHeatHaze( DX8Wrapper::_Get_D3D_Device() );
-#endif
-		const auto perfHeatStart = perf ? ParticlePerfClock::now() : ParticlePerfClock::time_point();
-		if (TheGlobalData->m_heatHaze && !TheGlobalData->m_classicGraphics && heatHazeAvailable)
+		if (TheGlobalData->m_heatHaze && !TheGlobalData->m_classicGraphics && RenderPost::DistortionAvailable())
 			gatherHeatHaze( rinfo.Camera, m_frameFires, m_frameFireFades, m_frameExhausts, m_frameExhaustFades );
 		else
 			Direct3D11_Set_Heat_Splats( NULL, 0 );
@@ -2865,8 +2961,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 #endif
 
 			PointGroupClass::Insert_Sorted_Billboards( &fill.range, fill.drawn, fill.texture, fill.shader, fill.glow != FALSE, fill.fire != FALSE,
-				sys->getTemplate()->isEmissive() != FALSE, contactFade != FALSE, fill.hardEdge != FALSE );
-			fill.texture->Release_Ref();	// the draw state took its own reference
+				sys->getTemplate()->isEmissive() != FALSE, fill.hardEdge != FALSE );
 			m_fieldParticleCount += fill.fieldIncrement * fill.drawn;
 			m_onScreenParticleCount += fill.drawn;
 #ifdef DEBUG_LOGGING
@@ -2936,25 +3031,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 			( sys->getPriority() == AREA_EFFECT && sys->m_isGroundAligned != FALSE ) ? 1 : 0;
 		SmokeLight lights[ SMOKE_LIGHTS_PER_SYSTEM ];
 		const Int lightCount = pickSmokeLights( sys, fillJob.lights, fillJob.lightCount, lights );
-		const bool serialProtect = sys->getPriority() == ALWAYS_RENDER;
-		float serialMinKeep = 0.0f;
-		if (fillJob.budget && fillJob.smokeKeep < 1.0f && !serialProtect && !sys->getTemplate()->isFireLook()
-				&& sys->getShaderType() == ParticleSystemInfo::ALPHA)
-		{
-			float maxSize = 0.0f;
-			for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
-			{
-				const Coord3D *at = p->getPosition();
-				const Real size = p->getSize();
-				if (WWMath::Fabs( at->x - bcX ) > ( beX + size )
-						|| WWMath::Fabs( at->y - bcY ) > ( beY + size )
-						|| WWMath::Fabs( at->z - bcZ ) > ( beZ + size ))
-					continue;
-				if (size > maxSize)
-					maxSize = size;
-			}
-			serialMinKeep = maxSize * (1.0f - fillJob.smokeKeep);
-		}
+		const RGBColor tint = smokeTintFor( sys );
 
 
 
@@ -3025,9 +3102,12 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 				lightSmoke( pos, RGBAArray[count].W, lights, lightCount, RGBAArray[count].X, RGBAArray[count].Y, RGBAArray[count].Z );
 			if (fade < 1.0f)
 				stealthFadeParticle( sys->getShaderType(), fade, RGBAArray[count].X, RGBAArray[count].Y, RGBAArray[count].Z, RGBAArray[count].W );
+			RGBAArray[count].X *= tint.red;
+			RGBAArray[count].Y *= tint.green;
+			RGBAArray[count].Z *= tint.blue;
 
 			angleArray[count] = floatToByteAsMsvc( p->getAngle() * 255.0f / (2.0f * PI) );
-			
+
 			if (++count == MAX_POINTS_PER_GROUP)
 			{
 #ifdef DEBUG_LOGGING
@@ -3040,15 +3120,19 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		if ( count == 0 )
 			continue;	//this system has no particles to render
 
-		TextureClass *texture = W3DDisplay::m_assetManager->Get_Texture( sys->getParticleTypeName().str() );
+		TextureClass *texture = particleTexture( sys->getParticleTypeName() );
 
 		
-		if ( m_streakLine && sys->isUsingStreak() && (count >= 2) ) 
+		if ( m_streakLine && sys->isUsingStreak() && (count >= 2) )
 		{
 			m_streakLine->Reset_Line();
 
+			// The Reforged look draws the streak smooth (StreakRendererClass::RenderSmoothStreak, streakRender.cpp
+			// has why), on both devices; Classic keeps EA's.  The head stays on the newest particle: pulled back
+			// toward the smooth-motion model it left a gap behind the rocket's nozzle (2026-11-21 proof).
+			m_streakLine->Set_Smooth( !TheGlobalData->m_classicGraphics );
+
 			m_streakLine->Set_Texture( texture );
-			texture->Release_Ref();//release reference since it's held by streakline
 			switch( sys->getShaderType() )
 			{
 				case ParticleSystemInfo::ADDITIVE:
@@ -3096,7 +3180,6 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 			{
 				// render all the systems' particles
 				m_pointGroup->Set_Texture( texture );
-				texture->Release_Ref();//release reference since it's held by pointGroup
 				m_pointGroup->Set_Flag( PointGroupClass::TRANSFORM, true );	// transform to screen space
 
 				switch( sys->getShaderType() )
@@ -3401,7 +3484,8 @@ UnsignedInt W3DParticleSystemManager::gpuSlotFor( ParticleSystem *system )
 		entry.m_drift[ 0 ] = drift.x;
 		entry.m_drift[ 1 ] = drift.y;
 		entry.m_textureSlice = slice;
-		entry.m_flags = PARTICLE_GPU_ALIVE | ( system->isGpuGroundClamped() ? PARTICLE_GPU_GROUND_CLAMPED : 0u );
+		entry.m_flags = PARTICLE_GPU_ALIVE | ( system->isGpuGroundClamped() ? PARTICLE_GPU_GROUND_CLAMPED : 0u )
+			| ( system->getShaderType() == ParticleSystemInfo::ALPHA && !system->getTemplate()->isEmissive() ? PARTICLE_GPU_SMOKE : 0u );
 		// the fade is taken at the sync point (refreshGpuSystems), which runs before the next draw
 		m_gpuFades[ slot ] = 1.0f;
 		m_gpuFadesDirty = TRUE;
@@ -3708,6 +3792,11 @@ void W3DParticleSystemManager::drawGpuParticles( RenderInfoClass &rinfo )
 		++m_gpuTail;
 	const UnsignedInt range = (UnsignedInt)( m_gpuWritten - m_gpuTail );
 
+	{
+		const RGBColor smoke = managerSmokeTint();
+		const float tint[ 3 ] = { smoke.red, smoke.green, smoke.blue };
+		GpuParticles::Set_Smoke_Tint( tint );
+	}
 	GpuParticles::Evaluate( (UnsignedInt)( m_gpuTail % m_gpuCapacity ), range, now, TheSmoothMotionAlpha );
 
 	const HazardCloud::Camera cloud = cloudCamera( rinfo.Camera );

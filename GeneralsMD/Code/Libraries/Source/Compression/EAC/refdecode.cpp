@@ -71,93 +71,80 @@ int GCALL REF_size(const void *compresseddata)
 }
 
 
-int GCALL REF_decode(void *dest, int destsize, const void *compresseddata, int sourcesize,
-    int *compressedsize)
+// Both capacities come from the caller, not from the compressed stream.
+int GCALL REF_decode(void *dest, const void *compresseddata, int *compressedsize, int capacity)
 {
-    if (compressedsize) *compressedsize = 0;
-    if (!compresseddata || !dest || sourcesize < 2 || destsize < 0)
+    if (!dest || !compresseddata || !compressedsize || *compressedsize < 5 || capacity <= 0)
         return 0;
-
     const unsigned char *s = (const unsigned char *)compresseddata;
     unsigned char *d = (unsigned char *)dest;
+    const unsigned int input = (unsigned int)*compressedsize;
+    unsigned int at = 2, written = 0;
     const unsigned int type = ((unsigned int)s[0] << 8) | s[1];
     if (type != 0x10fb && type != 0x11fb && type != 0x90fb && type != 0x91fb)
         return 0;
+    const unsigned int width = (type & 0x8000) ? 4 : 3;
+    if (type & 0x100) at += width;
+    if (at + width > input) return 0;
+    unsigned int expected = 0;
+    for (unsigned int i = 0; i < width; ++i) expected = (expected << 8) | s[at++];
+    if (expected > (unsigned int)capacity) return 0;
 
-    const int sizebytes = (type & 0x8000) ? 4 : 3;
-    int input = 2 + ((type & 0x100) ? sizebytes : 0);
-    if (sourcesize - input < sizebytes)
-        return 0;
-    unsigned int declared = 0;
-    for (int i = 0; i < sizebytes; ++i)
-        declared = (declared << 8) | s[input++];
-    if (declared > (unsigned int)INT_MAX || declared > (unsigned int)destsize)
-        return 0;
-    const int limit = (int)declared;
-    int output = 0;
-
-    for (;;)
+    while (at < input)
     {
-        if (input == sourcesize)
-            return 0; // Every stream must end with an EOF command.
-        const unsigned int first = s[input++];
-        int literals = 0, match = 0, distance = 0;
-        bool eof = false;
-        if (!(first & 0x80))
+        const unsigned int first = s[at++];
+        unsigned int literals = 0, length = 0, distance = 0;
+        bool last = false;
+        if (first < 0x80)
         {
-            if (sourcesize - input < 1) return 0;
-            const unsigned int second = s[input++];
+            if (input - at < 1) return 0;
+            const unsigned int second = s[at++];
             literals = first & 3;
-            distance = 1 + ((first & 0x60) << 3) + second;
-            match = ((first & 0x1c) >> 2) + 3;
+            distance = ((first & 0x60) << 3) + second + 1;
+            length = ((first & 0x1c) >> 2) + 3;
         }
-        else if (!(first & 0x40))
+        else if (first < 0xc0)
         {
-            if (sourcesize - input < 2) return 0;
-            const unsigned int second = s[input++];
-            const unsigned int third = s[input++];
+            if (input - at < 2) return 0;
+            const unsigned int second = s[at++], third = s[at++];
             literals = second >> 6;
-            distance = 1 + ((second & 0x3f) << 8) + third;
-            match = (first & 0x3f) + 4;
+            distance = ((second & 0x3f) << 8) + third + 1;
+            length = (first & 0x3f) + 4;
         }
-        else if (!(first & 0x20))
+        else if (first < 0xe0)
         {
-            if (sourcesize - input < 3) return 0;
-            const unsigned int second = s[input++];
-            const unsigned int third = s[input++];
-            const unsigned int fourth = s[input++];
+            if (input - at < 3) return 0;
+            const unsigned int second = s[at++], third = s[at++], fourth = s[at++];
             literals = first & 3;
-            distance = 1 + ((first & 0x10) << 12) + (second << 8) + third;
-            match = ((first & 0x0c) << 6) + fourth + 5;
-        }
-        else if (first < 0xfc)
-        {
-            literals = ((first & 0x1f) << 2) + 4;
+            distance = ((first & 0x10) << 12) + (second << 8) + third + 1;
+            length = ((first & 0x0c) << 6) + fourth + 5;
         }
         else
         {
-            literals = first & 3;
-            eof = true;
+            literals = ((first & 0x1f) << 2) + 4;
+            if (literals > 112) { literals = first & 3; last = true; }
         }
-
-        // Validate the entire command before copying. References may overlap the
-        // new output, but their initial byte must already have been produced.
-        if (literals > sourcesize - input || literals > limit - output)
-            return 0;
-        if (match > limit - output - literals || (match && distance > output + literals))
-            return 0;
-        if (literals) memcpy(d + output, s + input, literals);
-        input += literals;
-        output += literals;
-        for (int i = 0; i < match; ++i, ++output)
-            d[output] = d[output - distance];
-        if (eof)
+        if (literals > input - at || literals > expected - written) return 0;
+        memcpy(d + written, s + at, literals);
+        at += literals;
+        written += literals;
+        if (length)
         {
-            if (output != limit) return 0;
-            if (compressedsize) *compressedsize = input;
-            return output;
+            if (distance > written || length > expected - written) return 0;
+            // Overlapping references deliberately copy forward, as RefPack requires.
+            for (unsigned int i = 0; i < length; ++i) {
+                d[written] = d[written - distance];
+                ++written;
+            }
+        }
+        if (last)
+        {
+            if (written != expected) return 0;
+            *compressedsize = (int)at;
+            return (int)written;
         }
     }
+    return 0; // no terminating command
 }
 
 #endif

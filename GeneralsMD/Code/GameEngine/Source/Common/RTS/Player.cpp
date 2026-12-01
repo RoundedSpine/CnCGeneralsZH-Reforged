@@ -107,6 +107,8 @@
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/VictoryConditions.h"
+#include "GameLogic/DirectStrikeDirector.h"
+#include "GameLogic/ApocalypseDirector.h"
 
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GUIUtil.h"		// the SUPERWEAPONS_ modes the lobby sends
@@ -240,6 +242,7 @@ PlayerRelationMap::~PlayerRelationMap( void )
 // ------------------------------------------------------------------------------------------------
 void PlayerRelationMap::assign( PlayerIndex index, Relationship r )
 {
+	Team::noteRelationsChanged();
 	m_map[ index ] = r;
 	if (index >= 0 && index < MAX_PLAYER_COUNT)
 	{
@@ -251,6 +254,7 @@ void PlayerRelationMap::assign( PlayerIndex index, Relationship r )
 // ------------------------------------------------------------------------------------------------
 Bool PlayerRelationMap::remove( PlayerIndex index )
 {
+	Team::noteRelationsChanged();
 	PlayerRelationMapType::iterator it = m_map.find( index );
 	if (it == m_map.end())
 		return FALSE;
@@ -263,6 +267,7 @@ Bool PlayerRelationMap::remove( PlayerIndex index )
 // ------------------------------------------------------------------------------------------------
 void PlayerRelationMap::removeAll( void )
 {
+	Team::noteRelationsChanged();
 	m_map.clear();
 	for (Int i = 0; i < MAX_PLAYER_COUNT; ++i)
 		m_present[ i ] = FALSE;
@@ -284,6 +289,8 @@ void PlayerRelationMap::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void PlayerRelationMap::xfer( Xfer *xfer )
 {
+
+	Team::noteRelationsChanged();
 
 	// version
 	XferVersion currentVersion = 1;
@@ -692,6 +699,7 @@ Bool Player::removePlayerRelationship(const Player *that)
 //=============================================================================
 void Player::setTeamRelationship(const Team *that, Relationship r)
 {
+	Team::noteRelationsChanged();
 	if (that != NULL)
 	{
 		// note that this creates the entry if it doesn't exist.
@@ -702,6 +710,7 @@ void Player::setTeamRelationship(const Team *that, Relationship r)
 // ------------------------------------------------------------------------
 Bool Player::removeTeamRelationship(const Team *that)
 {
+	Team::noteRelationsChanged();
 	if (!m_teamRelations->m_map.empty())
 	{
 		if (that == NULL)
@@ -1112,6 +1121,7 @@ void Player::initFromDict(const Dict* d)
 	/// @todo Ack!  the todo in PlayerList::reset() mentioning the need for a Player::reset() really needs to get done.
 	m_playerRelations->removeAll(); // For now, it has been decided to just fix this one.  Dear god me must reset.
 	m_teamRelations->m_map.clear(); // For now, it has been decided to just fix this one.  Dear god me must reset.
+	Team::noteRelationsChanged();
 	
 	Int i;
 	for ( i = 0; i < MAX_PLAYER_COUNT; ++i ) // For now, it has been decided to just fix this one.  Dear god me must reset.
@@ -1907,7 +1917,17 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
     }
   }
   
-	if (structure->hasSpecialPower(SPECIAL_SCUD_STORM))
+	// Turkiye's Kargu base, once announced as a Scud Storm, whose enum its swarm rode
+	if( structure->hasSpecialPower( SPECIAL_TURKIYE_KARGU_SWARM ) )
+	{
+		if ( localPlayer == structure->getControllingPlayer() )
+			TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_KarguSwarm);
+		else if ( localPlayer->getRelationship(structure->getTeam()) != ENEMIES )
+			TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_KarguSwarm);
+		else
+			TheEva->setShouldPlay(EVA_SuperweaponDetected_Enemy_KarguSwarm);
+	}
+	else if (structure->hasSpecialPower(SPECIAL_SCUD_STORM))
   {
     if ( localPlayer == structure->getControllingPlayer() )
     {
@@ -2484,7 +2504,8 @@ void Player::transferAssetsFromThat(Player *that)
 	std::list<Object *> objsToTransfer;
 
 	// let's not transfer beacons
-	const ThingTemplate *beaconTemplate = TheThingFactory->findTemplate( that->getPlayerTemplate()->getBeaconTemplate() );
+	const PlayerTemplate *thatTemplate = that->getPlayerTemplate();
+	const ThingTemplate *beaconTemplate = thatTemplate ? TheThingFactory->findTemplate( thatTemplate->getBeaconTemplate() ) : NULL;
 
 	// transfer all his units.
 	for (PlayerTeamList::iterator it = that->m_playerTeamPrototypes.begin(); 
@@ -2871,8 +2892,10 @@ Bool Player::addSkillPointsForKill(const Object* killer, const Object* victim)
 		return false;
 	
 	Int victimLevel = victim->getVeterancyLevel();
-	Int skillValue = victim->getTemplate()->getSkillPointValue(victimLevel);
-	
+	// an Apocalypse zombie is worth its threat points, one constant for the whole roster
+	Int skillValue = TheApocalypseDirector->isZombie(victim) ? TheApocalypseDirector->skillPointsOf(victim)
+		: victim->getTemplate()->getSkillPointValue(victimLevel);
+
 	return addSkillPoints(skillValue);
 }
 
@@ -2980,6 +3003,10 @@ void Player::addSciencePurchasePoints(Int delta)
 //=============================================================================
 Bool Player::attemptToPurchaseScience(ScienceType science)
 {
+	// Direct Strike has no general's powers: every science purchase is refused, quietly, the AI's included
+	if (TheDirectStrikeDirector->isActive())
+		return false;
+
 	if (!isCapableOfPurchasingScience(science))
 	{
 		DEBUG_CRASH(("isCapableOfPurchasingScience: need other prereqs/points to purchase, request is ignored!\n"));
@@ -3044,7 +3071,7 @@ void Player::logAIPersonaSummary(void)
 
 Bool Player::isCapableOfPurchasingScience(ScienceType science) const
 {
-	if (science == SCIENCE_INVALID)
+	if (science == SCIENCE_INVALID || TheDirectStrikeDirector->isActive())
 	{
 		return false;
 	}
@@ -3675,11 +3702,11 @@ Int IncomeBonusTarget( Int ownStrength, Int strongestEnemyStrength, Int maxBonus
   return bonus < maxBonus ? bonus : maxBonus;
 }
 
-void IncomeSideWorths( const Int *worth, const PlayerMaskType *allies, Int count, Int self, Int *ownAverage, Int *strongestEnemyAverage )
+void IncomeSideWorths( const Int *worth, const PlayerMaskType *allies, Int count, Int self, Int *ownWorth, Int *strongestEnemyWorth )
 {
   PlayerMaskType grouped = 0;
-  *ownAverage = 0;
-  *strongestEnemyAverage = 0;
+  *ownWorth = 0;
+  *strongestEnemyWorth = 0;
   for( Int lead = 0; lead < count; ++lead )
   {
     if( grouped & playerIndexToMask( lead ) )
@@ -3687,7 +3714,6 @@ void IncomeSideWorths( const Int *worth, const PlayerMaskType *allies, Int count
     // the leader's own side when it is this player or one of its allies, else the next enemy side
     const Bool ours = lead == self || ( allies[ self ] & playerIndexToMask( lead ) ) != 0;
     Int64 sum = 0;
-    Int size = 0;
     for( Int i = lead; i < count; ++i )
     {
       if( grouped & playerIndexToMask( i ) )
@@ -3698,13 +3724,14 @@ void IncomeSideWorths( const Int *worth, const PlayerMaskType *allies, Int count
         continue;
       grouped |= playerIndexToMask( i );
       sum += worth[ i ];
-      ++size;
     }
-    const Int average = (Int)( sum / size );
+    // the side's whole worth: two against one is two players' worth against one, so a computer
+    // beside a weak partner is not behind a lone enemy it outnumbers, and the lone one is
+    const Int total = sum < 0x7FFFFFFF ? (Int)sum : 0x7FFFFFFF;
     if( ours )
-      *ownAverage = average;
-    else if( average > *strongestEnemyAverage )
-      *strongestEnemyAverage = average;
+      *ownWorth = total;
+    else if( total > *strongestEnemyWorth )
+      *strongestEnemyWorth = total;
   }
 }
 
@@ -3789,9 +3816,23 @@ Int Player::countUnitsTowardCap( void ) const
   return count;
 }
 
-/** The most base defences a Tech computer's first superweapon waits for, Easy, Medium and Hard, read at the
-	* seat's rating; extern for aiRatingTables. */
-extern const AIRungInt TECH_FIRST_DEFENSES = { { 8, 6, 4 }, AIKNOB_OPEN };
+/** The most base defences a computer's superweapon waits for, the first and every one after it, Easy, Medium
+	* and Hard, read at the seat's rating; extern for aiRatingTables.  It only ever loosens the rung's ration
+	* (m_superweaponDefenses, 4): up to Hard it reads 4 or more and changes nothing, past Hard it falls, 3 at
+	* Brutal and Vicious, 2 at Savage and Insane, so a higher rating puts its superweapons up on fewer guns. */
+extern const AIRungInt SUPERWEAPON_MOST_DEFENSES = { { 8, 6, 4 }, AIKNOB_OPEN };
+
+/** The guns each superweapon asks of this computer: the rung's ration, held to SUPERWEAPON_MOST_DEFENSES at
+	* its rating and never under one, since the curve rounds to 0 far past any ladder.  0 still asks none. */
+Int SuperweaponDefensesAtRating( Int ration, Real rating )
+{
+  if ( ration <= 0 )
+    return ration;
+  Int most = aiRatingLerp( rating, SUPERWEAPON_MOST_DEFENSES );
+  if ( most < 1 )
+    most = 1;
+  return ration < most ? ration : most;
+}
 
 //=============================================================================
 Bool Player::canBuildMoreOfType( const ThingTemplate *whatToBuild, Int unitsPerOrder ) const
@@ -3840,12 +3881,9 @@ Bool Player::canBuildMoreOfType( const ThingTemplate *whatToBuild, Int unitsPerO
   {
     SuperweaponDefenseCount count = { 0, 0 };
     iterateObjects( countSuperweaponDefenses, &count );
-    // a Tech computer's first superweapon is its plan, and a GLA Air one's SCUD Storm, and waits for
-    // at most this many guns, whatever the rung's own ration asks (TECH_FIRST_DEFENSES)
-    const Bool techFirst = count.superweapons == 0 && m_ai->superweaponIsPlan() &&
-      count.defenses >= aiRatingLerp( m_ai->getAIRating(), TECH_FIRST_DEFENSES );
-    if ( !techFirst && SuperweaponDefenseCapRefuses( count.defenses, count.superweapons,
-                                                     m_ai->getSkillProfile()->m_superweaponDefenses ) )
+    // the rung's ration, which a rating past Hard lowers (SUPERWEAPON_MOST_DEFENSES)
+    const Int ration = SuperweaponDefensesAtRating( m_ai->getSkillProfile()->m_superweaponDefenses, m_ai->getAIRating() );
+    if ( SuperweaponDefenseCapRefuses( count.defenses, count.superweapons, ration ) )
       return false;
   }
 
@@ -5286,13 +5324,14 @@ void Player::crc( Xfer *xfer )
 	* 10: The vision spies (fork).
 	* 11: m_attackedFrame, which the skirmish AI's base-under-attack test reads (fork).
 	* 12: m_radarJammedUntilFrame, an enemy's electronic blinding (fork).
+	* 13: m_logicalRetaliationModeEnabled (fork).
 	*/
 // ------------------------------------------------------------------------------------------------
 void Player::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 12;
+	const XferVersion currentVersion = 13;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -5870,6 +5909,15 @@ void Player::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt( &m_radarJammedUntilFrame );
 	else
 		m_radarJammedUntilFrame = 0;
+
+	// the retaliation switch as logic last set it: whether a hit on this player's unit calls its
+	// neighbours in.  The player's own machine turns it on with a message once a second, so a game
+	// loaded without it ran the first second with nobody coming to help and went another way from the
+	// game that was saved.  While a mission's script holds input (saved by the ScriptEngine) update()
+	// does not sync it from the options, so a save inside a cinematic keeps it off.  An older save has
+	// none and keeps the init value until that message.
+	if( version >= 13 )
+		xfer->xferBool( &m_logicalRetaliationModeEnabled );
 
 }  // end xfer
 

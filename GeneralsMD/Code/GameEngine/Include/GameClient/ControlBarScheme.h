@@ -81,6 +81,7 @@ public:
 	ICoord2D m_position;					///< the position we'll draw it at
 	ICoord2D m_size;							///< the size of the image needed when we draw it
 	Image *m_image;								///< the actual pointer to the mapped image
+	Image *m_imageNoTabs;					///< <ImageName>NoTabs when mapped: the painting without the command tabs' socket, drawn by the layouts that have no command tabs
 
 	// m_layer is where the image will get drawn,  everything in layer 0-2 gets drawn during the forground draw
 	// the layers 3-5 gets drawn during the background draw
@@ -260,6 +261,10 @@ public:
 	enum { BLOCK_RADAR, BLOCK_PRODUCTION, BLOCK_MONEY, BLOCK_UPGRADES, BLOCK_GEN_POWER, BLOCK_OBSERVER_INFO, BLOCK_COUNT };
 	ICoord2D m_blockUL[ BLOCK_COUNT ];
 	ICoord2D m_blockLR[ BLOCK_COUNT ];
+	/// the Production blocker under the layouts without command tabs (BlockProductionNoTabsUL/LR): their
+	/// painting (<ImageName>NoTabs) has no idle column, so its centre box ends sooner; a zero LR keeps BlockProduction
+	ICoord2D m_blockProductionNoTabsUL;
+	ICoord2D m_blockProductionNoTabsLR;
 
 	/// the idle infantry, vehicle and aircraft buttons beside the command grid, and the select army
 	/// button: Idle<Kind>ButtonImage (SelectArmyButtonImage) names the sheet piece, and its H, P and I
@@ -316,6 +321,24 @@ public:
 	/// the C piece sampled at its centre alone, so stretched over the glass it is one flat colour (C's
 	/// texels straddle a DXT block seam and differ by a few levels, a gradient once stretched); owned
 	Image *m_grownRadarGlass;
+
+	/// The Key Grid layout's console (ControlBarKeyGrid.cpp; Tools/hud_key_grid.py paints it):
+	/// <TooltipImage prefix>KeyGrid<piece>, so a general's scheme takes its side's with no key of its own.
+	/// Laid by ControlBar::drawKeyGridConsole as hud_key_grid.py's compose() lays them, each at its own
+	/// size at 1080.  A piece a scheme lacks is drawn as plain steel
+	enum
+	{
+		KEY_GRID_DECK, KEY_GRID_RIGHT,
+		KEY_GRID_BOX_TL, KEY_GRID_BOX_T, KEY_GRID_BOX_TR, KEY_GRID_BOX_L, KEY_GRID_BOX_C, KEY_GRID_BOX_R,
+		KEY_GRID_BOX_BL, KEY_GRID_BOX_B, KEY_GRID_BOX_BR,
+		KEY_GRID_SPINE, KEY_GRID_SHOULDER, KEY_GRID_SHELF_LEFT, KEY_GRID_SHELF_MID, KEY_GRID_SHELF_RIGHT,
+		KEY_GRID_QUEUE_CAP, KEY_GRID_QUEUE_CELL, KEY_GRID_QUEUE_LAST, KEY_GRID_KEY_EMPTY,
+		KEY_GRID_TOOL_FIRST,																	///< Tool{Options,Beacon,Worker,Chat}{,H,P,I}
+		KEY_GRID_SWITCH_GROUP = KEY_GRID_TOOL_FIRST + 16,	///< SwitchGroup{,H,P,I}: leads to the squad's tray
+		KEY_GRID_SWITCH_BACK = KEY_GRID_SWITCH_GROUP + 4,		///< SwitchBack{,H,P,I}: leads back to the commands
+		KEY_GRID_PIECE_COUNT = KEY_GRID_SWITCH_BACK + 4
+	};
+	const Image *m_keyGrid[ KEY_GRID_PIECE_COUNT ];
 
 	/// RadarFrameImage: the nine pieces the radar's frame is drawn from round the map's own shape,
 	/// <name>TL, T, TR, L, C, R, BL, B, BR.  The corners' sizes are the frame's thickness on each side.
@@ -430,6 +453,8 @@ public:
 	Int getGrownRadarRight( void ) const;
 	Int getGrownRadarLedge( void ) const;
 	const Image *getGrownRadarGlass( void ) const;	///< m_grownRadarGlass, NULL without a scheme or a C piece
+	/// the scheme on screen's Key Grid pieces (ControlBarScheme::KEY_GRID_*), any of them NULL; NULL without a scheme
+	const Image *const *getKeyGridPieces( void ) const;
 	/// the scheme's art pixels to the screen's: the display's height over its creation height
 	Real getArtScale( void ) const;
 	/// its signal plate picture, NULL for none
@@ -454,6 +479,9 @@ public:
 	const Image *getTabImage( const char *piece ) const;
 	/// the scheme's painting, cut at the panel seams and each piece drawn where its panel stands
 	void drawPainting( ICoord2D offset, Bool foreground );
+	/** One piece of it (ControlBar::CB_PANEL_*), every layer, the copy with the command tabs whatever the
+		* HUD layout option says: the Direct Strike HUD wears the radar and centre boxes over a hidden bar. */
+	void drawPaintingPiece( Int panel );
 
 
 	// parse Functions for the INI file

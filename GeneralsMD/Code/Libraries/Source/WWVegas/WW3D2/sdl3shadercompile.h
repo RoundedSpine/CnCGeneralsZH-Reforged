@@ -51,6 +51,13 @@ bool SDL3_Compile_HLSL(const std::string&,SdlShaderStage,std::vector<unsigned ch
 bool SDL3_Translate_MSL(const std::vector<unsigned char>&,SdlShaderStage,std::string&,std::string&);
 SDL_GPUComputePipeline *SDL3_Create_Compute(SDL_GPUDevice*,const std::vector<unsigned char>&,std::string&);
 
+// Explicit stages for compute/storage clients. The legacy bool graphics API stays unchanged.
+enum class SDL3_ShaderStage { Vertex, Fragment, Compute };
+bool SDL3_Compile_HLSL_To_SPIRV(const std::string &hlsl, SDL3_ShaderStage stage,
+	std::vector<unsigned char> &spirv, std::string &log);
+bool SDL3_Translate_SPIRV_To_MSL(const std::vector<unsigned char> &spirv, SDL3_ShaderStage stage,
+	std::string &msl, std::string &log);
+
 // False with the compiler's log when glslang refuses the text.  The entry point is main, which is
 // what every generator writes.
 bool SDL3_Compile_HLSL_To_SPIRV(const std::string & hlsl, bool vertex_stage, std::vector<unsigned char> & spirv,

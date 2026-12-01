@@ -28,6 +28,7 @@
 #pragma once
 
 #include <list>
+#include <vector>
 #include "Common/MessageStream.h"
 #include "GameNetwork/GameInfo.h"
 #include "Common/WallClock.h"
@@ -94,11 +95,29 @@ public:
 	};
 	Alignment getAlignment(void) const { return m_alignment; }
 
+	/**
+	 * A recorded CRC that arrived before the computed one it pairs with waits here.  A drawn playback
+	 * that runs frames g and g+1 in one pass has no client pass between them, so frame g's computed
+	 * CRC is still on the message stream when frame g+1 executes the recorded one.
+	 */
+	Bool mustParkRecorded(void) const { return m_data.empty() || !m_recorded.empty(); }
+	void parkRecorded(UnsignedInt recorded) { m_recorded.push_back(recorded); }
+	Bool takeParkedRecorded(UnsignedInt &recorded)
+	{
+		if (m_recorded.empty() || m_data.empty())
+			return FALSE;
+		recorded = m_recorded.front();
+		m_recorded.pop_front();
+		return TRUE;
+	}
+	Int parkedRecordedCount(void) const { return (Int)m_recorded.size(); }
+
 protected:
 
 	Bool m_sawCRCMismatch;
 	Alignment m_alignment;
 	std::list<UnsignedInt> m_data;
+	std::list<UnsignedInt> m_recorded;	///< recorded CRCs waiting for their computed one
 	UnsignedInt m_localPlayer;
 };
 
@@ -147,6 +166,40 @@ public:
 	Bool resumePlayback( AsciiString filename, const PlaybackCursor &cursor );	///< FALSE when the replay will not open again
 	Int getPlaybackFramesPerSecond( void );						///< the logic rate the game was played at, 0 when it was not recorded
 	void stopPlayback();															///< Stops playback.  Its fine to call this even if not playing back a file.
+
+	/// -rejoin: the replay a seat still in the match keeps writing, read beside our own recording up to
+	/// the frame that seat stands on (Network::startRejoin)
+	/// FALSE for a file that is no replay of a network game of this build, or, with checkMatch, of another match
+	Bool openRejoinFeed( AsciiString path, UnsignedInt &framesHeld, Bool checkMatch = TRUE );
+	void noteRejoinMatch( void );											///< this match's slot list now, before its start randomizes it, for openRejoinFeed
+	AsciiString getRejoinOptions( Int &gameSpeedPercent ) const { gameSpeedPercent = m_rejoinGameSpeed; return m_rejoinOptions; }	///< the feed's slot list and options, HZ= and GS= cut off
+	void flushRecording( void );												///< what is recorded so far onto the disk, for a seat coming back
+	AsciiString getRecordingPath( void );								///< the file being recorded, empty when none is
+	Bool feedRejoinFrame( UnsignedInt frame );				///< that frame's recorded commands onto TheCommandList; FALSE when the file no longer fits the frames played
+	UnsignedInt rejoinFramesHeld( void );							///< the header's count of whole frames, read again
+	void closeRejoinFeed( void );
+	Bool skipRejoinFramesBefore( UnsignedInt frame );	///< the feed's commands of earlier frames read and dropped: a checkpoint holds what they did
+
+	/* A network match's rejoin checkpoint (Network.cpp).  The recording keeps where each frame's commands
+		 start, so a seat that comes back from its own checkpoint at frame C is sent the header and the
+		 frames from C on, and the seat's own recording goes on from the copy of it the checkpoint kept. */
+	struct FrameStart
+	{
+		UnsignedInt frame;
+		UnsignedInt offset;		///< in the file
+	};
+	/// the header's length, the bytes recorded so far and where each frame with commands starts; FALSE with no recording
+	Bool getRecordingIndex( UnsignedInt &headerBytes, UnsignedInt &recordedBytes, std::vector< FrameStart > &starts ) const;
+	AsciiString getRecordedOptions( void ) const { return m_recordedOptions; }	///< the slot list the recording opened with, HZ= and GS= cut off
+	AsciiString getClaimedOnlineMatch( void ) const;	///< the Quick Match the recording goes up under, empty for none
+	/// After the reset of a checkpoint's load: the recording again from the copy the checkpoint kept, standing on frame
+	Bool resumeRecording( const std::vector< char > &prefix, UnsignedInt headerBytes, const std::vector< FrameStart > &starts,
+		UnsignedInt frame, Int gameMode, const AsciiString &options, const AsciiString &onlineMatch );
+	/// The recording's header and its frames from fromFrame on, as one replay file: the frame count in the header is
+	/// held, and starts says where each frame with commands begins in bytes.  FALSE with no recording.
+	Bool buildRejoinTail( UnsignedInt fromFrame, std::vector< char > &bytes, UnsignedInt &headerBytes,
+		std::vector< FrameStart > &starts, UnsignedInt &held );
+	static UnsignedInt replayFramesOffset( void );		///< where a replay's frame count sits in its header
 #if defined _DEBUG || defined _INTERNAL
 	Bool analyzeReplay( AsciiString filename );
 	Bool isAnalysisInProgress( void );
@@ -239,6 +292,21 @@ protected:
 	Int m_originalGameMode; // valid in replays
 
 	UnsignedInt m_nextFrame;												///< The Frame that the next message is to be executed on.  This can be -1.
+
+	FILE *m_rejoinFile;															///< -rejoin's replay, NULL when none is open; init() leaves it alone
+	UnsignedInt m_rejoinNextFrame;										///< the frame of its next command, -1 when none is left
+	long m_rejoinReadPos;															///< where that frame number starts in the file
+	AsciiString m_rejoinOptions;
+	Int m_rejoinGameSpeed;
+	AsciiString m_rejoinMatch;												///< noteRejoinMatch's slot list, empty for none
+	void readRejoinNextFrame( void );
+
+	UnsignedInt m_headerBytes;												///< the recording's header, up to its first command
+	std::vector< FrameStart > m_frameStarts;					///< where each recorded frame with commands starts
+	AsciiString m_recordedOptions;
+public:
+	void setRejoinMatch( const AsciiString &options ) { m_rejoinMatch = options; }	///< the match a feed has to record, for a seat started from its checkpoint
+	AsciiString getRejoinMatch( void ) const { return m_rejoinMatch; }
 };
 
 extern RecorderClass *TheRecorder;

@@ -182,6 +182,13 @@ Bool IsInGameChatActive() {
 	return FALSE;
 }
 
+Bool IsInGameChatAvailable() {
+	if (TheGameLogic->isInReplayGame())
+		return FALSE;
+	// EA's sandbox rule: a game that is not multiplayer has no chat unless -netMinPlayers 0
+	return TheGameInfo != NULL && (TheGameInfo->isMultiPlayer() || !TheGlobalData->m_netMinPlayers);
+}
+
 // Slash commands -------------------------------------------------------------------------
 extern "C" {
 int getQR2HostingStatus(void);
@@ -256,8 +263,8 @@ Bool handleInGameSlashCommands(UnicodeString uText)
 static void sendTeamRequest( const UnicodeString &line )
 {
 	static const struct { const WideChar *word; Int kind; } COMMANDS[] = {
-		{ u"help", AIREQ_HELP }, { u"yardim", AIREQ_HELP }, { u"yardım", AIREQ_HELP },
-		{ u"attack", AIREQ_ATTACK }, { u"saldir", AIREQ_ATTACK }, { u"saldır", AIREQ_ATTACK },
+		{ u"help", AIREQ_HELP }, { u"yardim", AIREQ_HELP }, { u"yard\u0131m", AIREQ_HELP },
+		{ u"attack", AIREQ_ATTACK }, { u"saldir", AIREQ_ATTACK }, { u"sald\u0131r", AIREQ_ATTACK },
 		{ u"money", AIREQ_MONEY }, { u"para", AIREQ_MONEY } };
 	for( Int c = 0; c < (Int)( sizeof( COMMANDS ) / sizeof( COMMANDS[ 0 ] ) ); ++c )
 	{
@@ -285,10 +292,7 @@ void ToggleInGameChat( Bool immediate )
 	if (Clock_Milliseconds() - hiddenAtMs < SAME_PRESS_MS)
 		return;
 
-	if (TheGameLogic->isInReplayGame())
-		return;
-
-	if (!TheGameInfo->isMultiPlayer() && TheGlobalData->m_netMinPlayers)
+	if (!IsInGameChatAvailable())
 		return;
 
 	if (chatWindow)

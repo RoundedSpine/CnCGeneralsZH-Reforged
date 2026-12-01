@@ -52,6 +52,8 @@
 #include "Lib/BaseType.h"
 #include "Common/AsciiString.h"
 
+#include <string>
+
 // ------------------------------------------------------------------------------------------------
 /** What one scenario line asks for. */
 // ------------------------------------------------------------------------------------------------
@@ -59,6 +61,11 @@
 // A <position> is two numbers, x and y, or one token naming a start position: start<N> is where
 // seat N began (-scenario pins seat i to start i), and start<N>:<dx>:<dy> stands that far off it.
 // The token form is what lets one file play on a generated map, whose starts move with the seed.
+//
+// A <selector> is a template name, a prefix ending in '*' ("GLAVehicleTechnical*"), "*" for the
+// seat's army (builders left out), or '#' and a comma-separated list of object ids ("#12,40,77",
+// the ids objects reports): the ones still alive and owned by the seat, builders included.  A '#'
+// starting a token with a digit after it is that list; anywhere else '#' still starts a comment.
 //
 enum ScenarioActionType
 {
@@ -87,7 +94,7 @@ enum ScenarioActionType
 	SCENARIO_ACTION_CONSTRUCT,				///< construct <slot> <template> <position>; the local player's placement click, whatever is selected, as a message that is recorded and crosses the network
 	SCENARIO_ACTION_SHIFTCONSTRUCT,		///< shiftconstruct <slot> <template> <position>; the same click with shift, onto the builder's order queue
 	SCENARIO_ACTION_STANCE,						///< stance <slot> <selector> aggressive|defensive; the stance key, as MSG_SET_STANCE
-	SCENARIO_ACTION_FORCEATTACK,			///< forceattack <slot> <selector> <targetSlot> <targetSelector>; the attack key's click on one unit, as MSG_DO_FORCE_ATTACK_OBJECT
+	SCENARIO_ACTION_FORCEATTACK,			///< forceattack <slot> <selector> <targetSlot> <targetSelector> [primary|secondary|tertiary]; the attack key's click on one unit, as MSG_DO_FORCE_ATTACK_OBJECT, or with a slot a FIRE_WEAPON button's click on it (Kell's snipe), as MSG_DO_WEAPON_AT_OBJECT
 	SCENARIO_ACTION_CLICKENTER,				///< clickenter <slot> <selector> <targetSlot> <targetSelector>; a player's click into a building or transport, as MSG_ENTER
 	SCENARIO_ACTION_WEAPONAT,					///< weaponat <slot> <selector> <position> [primary|secondary|tertiary]; a FIRE_WEAPON button's click on the ground, as MSG_DO_WEAPON_AT_LOCATION; tertiary when left out
 	SCENARIO_ACTION_SWITCHWEAPON,			///< switchweapon <slot> <selector> primary|secondary|tertiary; a SWITCH_WEAPON button (the Nuke Cannon's Neutron Shells), as MSG_SWITCH_WEAPONS
@@ -104,7 +111,25 @@ enum ScenarioActionType
 	SCENARIO_ACTION_HANDOVER,					///< handover <slot> <selector> <position> <targetSlot>; the match nearest the position goes to that seat through setTeam, as a capture does, and each upgrade module's state before and after is logged
 	SCENARIO_ACTION_TOPUP,						///< topup <slot> <template> <objects>; from now on, while the world holds fewer objects than that, this line's turn makes one on the road from the seat's start to the map's centre and attack-moves it there
 	SCENARIO_ACTION_AIRLIFT,					///< airlift <slot> <building> <position> <template>:<count>[,<template>:<count>...]; the airlift panel's OK, as MSG_DO_AIRLIFT_ORDER handed to the dispatcher for that seat
-	SCENARIO_ACTION_HEALTH						///< health <slot> <selector> <percent> [rank]; every match set to that share of its health, and first to that veterancy rank (0-3, in targetSlot) when one is given; outside the command stream, as handover is
+	SCENARIO_ACTION_HEALTH,						///< health <slot> <selector> <percent> [rank]; every match set to that share of its health, and first to that veterancy rank (0-3, in targetSlot) when one is given; outside the command stream, as handover is
+	SCENARIO_ACTION_LANEMARCH,				///< lanemarch <slot> <selector> <dx>; the seat's units spawned since its last lanemarch that match, each attack-moving dx (in at.x) along x on its own y, as one formation at its slowest member's speed
+	SCENARIO_ACTION_LANEPLACE,				///< laneplace <slot> <template> <column> <row>; a Direct Strike purchase onto the seat's own plot at that grid slot (in at; column across the plot's front from the left, row back from it), through DirectStrikeDirector::placeUnit as MSG_DIRECTSTRIKE_ORDER is
+	SCENARIO_ACTION_LANETIER,					///< lanetier <slot> <track> <level>; a Direct Strike tier, track 0 income and 1 tech, as DIRECTSTRIKE_ORDER_TIER (the numbers in name)
+	SCENARIO_ACTION_LANESELL,					///< lanesell <slot> <grid> <column> <row> [passenger]; sell the seat's plot unit on that slot, grid 0 ground and 1 air, as DIRECTSTRIKE_ORDER_SELL
+	SCENARIO_ACTION_LANEMOVE,					///< lanemove <slot> <grid> <column> <row> <to column> <to row>; move the seat's plot unit, as DIRECTSTRIKE_ORDER_MOVE
+	SCENARIO_ACTION_LANEUPGRADE,			///< laneupgrade <slot> <upgrade>; buy that player upgrade off the seat's Direct Strike list, as DIRECTSTRIKE_ORDER_UPGRADE
+	SCENARIO_ACTION_LANEVET,					///< lanevet <slot> <grid> <column> <row> [passenger]; raise the seat's plot unit on that slot one rank, as DIRECTSTRIKE_ORDER_VETERANCY
+	SCENARIO_ACTION_LANEGARRISON,			///< lanegarrison <slot> <template> <grid> <column> <row>; buy that infantryman into the seat's plot unit on that slot, as DIRECTSTRIKE_ORDER_GARRISON
+	SCENARIO_ACTION_LANEUNITUPGRADE,	///< laneunitupgrade <slot> <upgrade> <grid> <column> <row>; buy that object upgrade on the seat's plot unit on that slot, its button found in the unit's command set, as DIRECTSTRIKE_ORDER_UNIT_UPGRADE
+	SCENARIO_ACTION_LANECASH,					///< lanecash <slot> <amount>; the seat is paid that much, a test's shortcut past the ticks
+	SCENARIO_ACTION_LANEREVEAL,				///< lanereveal <slot> <x> <y>; the seat buys a satellite scan of that world spot, as DIRECTSTRIKE_ORDER_REVEAL (the numbers in name; 0 0 is the lane's middle)
+	SCENARIO_ACTION_LANEABILITY,			///< laneability <slot> <template> <buttonSlot> <0|1>; switch the seat's wave units of that template off or on for the button in that command set slot (from 0, the INI's number less one), as DIRECTSTRIKE_ORDER_ABILITY (slot and switch in at)
+	SCENARIO_ACTION_GROUPQUEUE,				///< groupqueue <slot> <template> <count>; a command bar unit tab's click that many times, as MSG_QUEUE_UNIT_FOR_GROUP with squad -1 onto the message stream, the logic picking the factory
+	SCENARIO_ACTION_SELL,							///< sell <slot> <id>; the sell button on that one structure (an id from objects, '#' optional), as MSG_SELL handed to the dispatcher for that seat
+	SCENARIO_ACTION_SCIENCE,					///< science <slot> <science>; the general's powers window's purchase with the seat's own rank and points, as MSG_PURCHASE_SCIENCE handed to the dispatcher (purchase grants rank and points first)
+	SCENARIO_ACTION_CLICKRALLY,				///< clickrally <slot> <building> <targetSlot> <targetSelector>; a player's click that puts the building's rally point in a building or transport, as MSG_SET_RALLY_POINT with the target's id
+	SCENARIO_ACTION_STATUES,					///< statues <slot> <anything>; turn the statue count (STATUE, HEADLESS STATUE) on from this frame; a file without it runs no count
+	SCENARIO_ACTION_SIGNAL						///< signal <slot> attack|defend|look <position>; the Alt+Z/X/C ally signal, as MSG_PLACE_SIGNAL handed to the dispatcher for that seat (one a second per seat, as ever)
 };
 
 /// ScenarioAction::atStart when the position is plain numbers
@@ -134,8 +159,8 @@ struct ScenarioAction
 	UnsignedInt frame;						///< the logic frame this fires on
 	ScenarioActionType action;
 	Int slot;											///< the seat, the same number -side takes; not an index into ThePlayerList
-	AsciiString selector;					///< a template name, or "*" for everything that seat owns
-	Coord2D at;										///< spawn, move, attackmove and arrive target, or the offset from atStart
+	AsciiString selector;					///< a template name, or "*" for the seat's army (the starting dozer or worker is skipped)
+	Coord2D at;										///< spawn, move, attackmove and arrive target, or the offset from atStart; lanemarch's dx in x
 	Int atStart;									///< the start position at is measured from, SCENARIO_NO_START for none
 	Int count;										///< how many to spawn; for tally, how many should be standing, -1 for no opinion
 	Real spacing;									///< how far apart to spawn them, in world units
@@ -160,6 +185,25 @@ extern void ScenarioDrill_tick( void );
 	  from inside a logic frame, and only while a match is running. */
 extern Bool ScenarioDrill_execute( const ScenarioAction &action );
 
+/** -control's produce, construct, sell and science, the socket's own versions of those lines: the same
+	  work, but every refusal named (money with the cost, the missing prerequisites by name, why the ground
+	  is illegal, which builders are busy at what), and construct sends only an idle builder, named to the
+	  dispatcher.  sell and science are the same functions the file's lines of those names run.  Writes the reply's JSON members, without braces, to members ("error" on a refusal) and
+	  returns whether the order took.  The file's verbs are untouched.  Only from inside a logic frame. */
+extern Bool ScenarioDrill_controlOrder( const ScenarioAction &action, AsciiString *members );
+
+/** -control's objects: the seat's money, power and every living structure, infantry, vehicle and
+	  aircraft (template, id, position, kind, health percent, construction, production queue; a builder's
+	  idle and task; a supply pile's boxes left) as JSON members, at most maxObjects of them; shots, effects and inert things are left out.  Slot -1
+	  is the map's own structures.  A std::string, since a late army runs past AsciiString's 32 KB.
+	  Read-only; FALSE when nobody sits there. */
+extern Bool ScenarioDrill_describeObjects( Int slot, Int maxObjects, std::string *members );
+
+/** -control's buildspot: the legal spot for the template nearest (x, y) within radius, by the same test
+	  construct makes, with the builder construct would send.  Read-only. */
+extern Bool ScenarioDrill_findBuildSpot( Int slot, const AsciiString &templateName, Real x, Real y, Real radius,
+																				 Coord3D *found, AsciiString *why );
+
 /** One line for the end-of-run summary: how much of the file actually happened. */
 extern const char *ScenarioDrill_report( void );
 
@@ -167,5 +211,11 @@ extern const char *ScenarioDrill_report( void );
 	  radius, and how many frames after the line fired the first and the last of them did.  The last
 	  one's time is the choke probe's number (ROADMAP M0.3). */
 extern void ScenarioDrill_logArrivals( void );
+
+class AIGroup;
+/** Log a wave just sent with AIGroup::groupLaneMarch (the lanemarch verb, the DirectStrikeDirector) on a
+	  LANEMARCH line, and every 5 game seconds after on HEADLESS LANEMARCH: how many stand, its x span
+	  and the worst drift off the y each member set out on.  Read-only; nothing in the logic reads it. */
+extern void ScenarioDrill_watchLaneMarch( Int slot, const AsciiString &label, AIGroup *group, Real dx );
 
 #endif // __SCENARIODRILL_H_

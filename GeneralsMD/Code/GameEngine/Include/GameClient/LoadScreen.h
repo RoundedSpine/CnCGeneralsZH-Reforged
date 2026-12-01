@@ -49,6 +49,19 @@ class VideoBuffer;
 class VideoStreamInterface;
 class WindowVideoManager;
 class LoadScreenBoard;
+class AudioManager;
+
+/// Separate original-Generals narration, cued once without restoring legacy window animation.
+class CampaignBriefingVoice
+{
+public:
+	CampaignBriefingVoice() : m_attempted(FALSE) {}
+	void reset() { m_attempted = FALSE; }
+	void cancel() { m_attempted = TRUE; }
+	void update(AudioManager &audio, const AudioEventRTS &voice, Int movieFrame, Bool skipMovie);
+private:
+	Bool m_attempted;
+};
 
 
 
@@ -67,6 +80,7 @@ public:
 	virtual void update( Int percent ); ///< Update the state of the slider bars
 	virtual void processProgress(Int playerId, Int percentage) = 0;
 	virtual void setProgressRange( Int min, Int max ) = 0;
+	virtual void showRejoin( Int percent, Bool waitingForLog ) { }	///< a seat coming back catches up behind the board
 protected:
 	void setLoadScreen( GameWindow *g ) { m_loadScreen = g; }
 	GameWindow *m_loadScreen;		///< The GameWindow that is our loadscreen
@@ -118,6 +132,8 @@ private:
 	VideoStreamInterface *m_videoStream;
 	LoadScreenBoard *m_board;					///< the mission's name, briefing and tip, over the picture once the movie is done
 
+	CampaignBriefingVoice m_briefingVoice;
+	void startBriefingAudio(const Mission &mission, Int movieFrame, Bool skipMovie = FALSE);
 	void moveWindows( Int frame );
 
 	AudioEventRTS m_ambientLoop;
@@ -222,7 +238,7 @@ public:
 
 private:
 	GameWindow *m_progressBar	;				///< Pointer to the Progress Bar on the window
-	LoadScreenBoard *m_board;					///< a replay's players, map and tip; NULL for a boot or a saved game
+	LoadScreenBoard *m_board;					///< a replay's players, map and tip, or a saved campaign game's mission; NULL for a boot
 
 };
 
@@ -245,6 +261,7 @@ public:
 	virtual void update(Int percent);		 ///< Update the state of the progress bar
 	void processProgress(Int playerId, Int percentage);
 	virtual void setProgressRange( Int min, Int max ) { }
+	virtual void showRejoin( Int percent, Bool waitingForLog );
 private:
 	LoadScreenBoard *m_board;
 
@@ -268,6 +285,7 @@ public:
 	virtual void update(Int percent);		 ///< Update the state of the progress bar
 	void processProgress(Int playerId, Int percentage);
 	virtual void setProgressRange( Int min, Int max ) { }
+	virtual void showRejoin( Int percent, Bool waitingForLog );
 private:
 	LoadScreenBoard *m_board;
 };
@@ -297,13 +315,8 @@ public:
 	void processTimeout(Int secondsLeft);
 	void setCurrentFilename(AsciiString filename);
 private:
-	GameWindow *m_progressBars[MAX_SLOTS];	///< pointer array to all the progress bars on the window
-	GameWindow *m_playerNames[MAX_SLOTS];		///< pointer array to all the static text player names on the window
-	GameWindow *m_progressText[MAX_SLOTS];	///< pointer array to all the static text player sides
-	Int m_playerLookup[MAX_SLOTS];					///< lookup table to translate network slot info screen slot (to account for holes in the slot list)
+	LoadScreenBoard *m_board;								///< every human on the board's rows, as many as the room seats
 	Int m_oldProgress[MAX_SLOTS];						///< old vals, so we can call processProgress() every frame and not touch the GUI
-	GameWindow *m_fileNameText;
-	GameWindow *m_timeoutText;
 	Int m_oldTimeout;												///< old val, so we can call processTimeout() every frame and not touch the GUI
 };
 

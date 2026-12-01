@@ -44,6 +44,8 @@
 #include "GameClient/Line2D.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/AodDirector.h"
+#include "GameLogic/ApocalypseDirector.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -2055,6 +2057,41 @@ Bool PathfindCell::removeObstacle( Object *obstacle )
 	return true;
 }
 
+enum
+{
+	SAVED_GROUND_TYPE = 0x0F,
+	SAVED_GROUND_PINCHED = 0x10,
+	SAVED_GROUND_FENCE = 0x20,
+	SAVED_GROUND_TRANSPARENT = 0x40,
+	SAVED_GROUND_OBSTACLE = 0x80
+};
+
+UnsignedByte PathfindCell::savedGround( void ) const
+{
+	UnsignedByte saved = (UnsignedByte)( m_type & SAVED_GROUND_TYPE );
+	if (m_pinched)
+		saved |= SAVED_GROUND_PINCHED;
+	if (m_obstacleIsFence)
+		saved |= SAVED_GROUND_FENCE;
+	if (m_obstacleIsTransparent)
+		saved |= SAVED_GROUND_TRANSPARENT;
+	if (m_obstacleID != INVALID_ID)
+		saved |= SAVED_GROUND_OBSTACLE;
+	return saved;
+}
+
+/// the cell's info is left to Pathfinder::restoreInfoCells, which runs after this
+void PathfindCell::restoreSavedGround( UnsignedByte saved, ObjectID obstacle )
+{
+	const UnsignedInt type = saved & SAVED_GROUND_TYPE;
+	noteWalkChange( m_type, type );
+	m_type = type;
+	m_pinched = ( saved & SAVED_GROUND_PINCHED ) != 0;
+	m_obstacleIsFence = ( saved & SAVED_GROUND_FENCE ) != 0;
+	m_obstacleIsTransparent = ( saved & SAVED_GROUND_TRANSPARENT ) != 0;
+	m_obstacleID = obstacle;
+}
+
 /// put self on "open" list in ascending cost order, return new list
 /* EA walked this list from the head on every insert and stopped only past the last cell of equal
 	 cost, so a search with a wide frontier paid O(open list) per cell it expanded.  Measured with the
@@ -2379,6 +2416,53 @@ PathfindCell *PathfindCell::removeFromClosedList( PathfindCell *list )
 	m_info->m_prevOpen = NULL;
 
 	return list;
+}
+
+void PathfindCell::setLoadedSearchCosts( UnsignedShort costSoFar, UnsignedShort totalCost, UnsignedShort travelSoFar, UnsignedShort openBucket )
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	m_info->m_costSoFar = costSoFar;
+	m_info->m_totalCost = totalCost;
+	m_info->m_travelSoFar = travelSoFar;
+	m_info->m_openBucket = openBucket;
+}
+
+void PathfindCell::releaseInfoNotInSave( void )
+{
+	if (m_info == NULL || m_info->m_prevOpen || m_info->m_nextOpen || m_info->m_open || m_info->m_closed)
+		return;
+	if (m_flags != NO_UNITS || m_aircraftGoal)
+		return;
+	PathfindCellInfo::releaseACellInfo(m_info);
+	m_info = NULL;
+}
+
+/* The cells come in the order the saved list had them, each holding its info already.  The open list
+	 is kept in bucket order (putOnSortedOpenList), so walking it front to back and taking each cell as
+	 its bucket's tail rebuilds the index exactly as the game that was saved held it. */
+PathfindCell *PathfindCell::linkLoadedList( PathfindCell *const *cells, Int count, Bool open )
+{
+	if (open) {
+		openBucketReset();
+		theOpenListTail = NULL;
+	}
+	PathfindCellInfo *prev = NULL;
+	for (Int i = 0; i < count; ++i) {
+		PathfindCellInfo *info = cells[i]->m_info;
+		info->m_prevOpen = prev;
+		info->m_nextOpen = NULL;
+		if (prev)
+			prev->m_nextOpen = info;
+		info->m_open = open ? TRUE : FALSE;
+		info->m_closed = open ? FALSE : TRUE;
+		if (open) {
+			theOpenBucketTail[info->m_openBucket] = info;
+			openBucketMark( info->m_openBucket );
+			theOpenListTail = info;
+		}
+		prev = info;
+	}
+	return count > 0 ? cells[0] : NULL;
 }
 
 const Int COST_ORTHOGONAL = 10;
@@ -2941,9 +3025,52 @@ void ZoneBlock::allocateZones(void)
 }
 
 
+/* A damaged save is refused here rather than read past the end of a table: getEffectiveZone takes
+	 an entry below m_numZones back down by m_firstZone and indexes the next table with it. */
+void ZoneBlock::xfer( Xfer *xfer )
+{
+	xfer->xferICoord2D( &m_cellOrigin );
+	xfer->xferUnsignedShort( &m_firstZone );
+	xfer->xferUnsignedShort( &m_numZones );
+	xfer->xferBool( &m_interactsWithBridge );
+	xfer->xferBool( &m_markedPassable );
+	UnsignedShort allocated = m_zonesAllocated;
+	Bool tables = m_groundCliffZones != NULL;
+	xfer->xferUnsignedShort( &allocated );
+	xfer->xferBool( &tables );
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		if ((m_numZones >= 2 && (!tables || allocated <= m_numZones)) || (tables && allocated == 0))
+			throw SC_INVALID_DATA;
+		freeZones();
+		m_zonesAllocated = allocated;
+		if (tables)
+		{
+			m_groundCliffZones = MSGNEW("PathfindZoneInfo") zoneStorageType[allocated];
+			m_groundWaterZones = MSGNEW("PathfindZoneInfo") zoneStorageType[allocated];
+			m_groundRubbleZones = MSGNEW("PathfindZoneInfo") zoneStorageType[allocated];
+			m_crusherZones = MSGNEW("PathfindZoneInfo") zoneStorageType[allocated];
+		}
+	}
+	if (!tables)
+		return;
+	zoneStorageType *t[4] = { m_groundCliffZones, m_groundWaterZones, m_groundRubbleZones, m_crusherZones };
+	for (Int k = 0; k < 4; ++k)
+	{
+		xfer->xferUser( t[k], allocated * sizeof(zoneStorageType) );
+		if (xfer->getXferMode() == XFER_LOAD && m_numZones >= 2)
+			for (Int i = 0; i < m_numZones; ++i)
+				if (t[k][i] < m_firstZone || t[k][i] >= m_firstZone + m_numZones)
+					throw SC_INVALID_DATA;
+	}
+}
+
 //------------------------  PathfindZoneManager  -------------------------------
-PathfindZoneManager::PathfindZoneManager() : m_maxZone(0), 
-m_nextFrameToCalculateZones(0), 
+PathfindZoneManager::PathfindZoneManager() : m_maxZone(0),
+m_nextFrameToCalculateZones(0),
+m_loadedNextFrameToCalculateZones(0),
+m_nextFrameFromSave(FALSE),
+m_loadedNumChanged(0),
 m_groundCliffZones(NULL), 
 m_groundWaterZones(NULL), 
 m_groundRubbleZones(NULL), 
@@ -3087,6 +3214,7 @@ void PathfindZoneManager::allocateBlocks(const IRegion2D &globalBounds)
 
 void PathfindZoneManager::reset(void)  ///< Called when the map is reset.
 {
+	m_nextFrameFromSave = FALSE;
 	freeZones();
 	freeBuildZones();
 	freeBlocks();
@@ -3175,19 +3303,29 @@ static IRegion2D zoneBlockBounds( const IRegion2D &globalBounds, Int xBlock, Int
 
 /* Raw zones for one column of zone blocks: runs of one terrain type inside each block.  A map that
 	 runs out of zone ids stops here, the same way on every machine, rather than pathing on wrapped
-	 zone numbers. */
+	 zone numbers.
+
+	 The raw pass only merges cells of one block, so once a block is done its sets never change
+	 again.  Each block's ids are taken back right there: its sets are numbered first, first+1, ...
+	 in the order of their smallest raw id, the cells rewritten to them, and the ids after them
+	 handed out again to the next block.  That is the numbering collapseRawZones gave the whole map
+	 (blocks own ascending ranges, a set's root is its smallest id), so it collapses to the same
+	 zones; the cap now counts real zones, not raw runs, and a 1999x1999 map that needed about 74000
+	 raw ids fits. */
 Int PathfindZoneManager::rawZonesForBlockColumn( Int xBlock )
 {
 	Rebuild &b = m_build;
 	const Int s = b.slot;
 	PathfindCell **map = b.map;
 	zoneStorageType *zoneEquivalency = &b.equivalency[0];
+	Int *compact = &b.collapsed[0];	// scratch: collapseRawZones writes it over before it is read
 	const UnsignedInt lastRawZone = MAX_RAW_ZONES - 1 - (LAYER_LAST + 1);
 	Int cells = 0;
 	for (Int yBlock=0; yBlock<b.yCount; yBlock++) {
 		const IRegion2D bounds = zoneBlockBounds( b.bounds, xBlock, yBlock );
 		ZoneBlock &block = b.zoneBlocks[xBlock][yBlock];
 		block.setInteractsWithBridge(false);
+		const UnsignedInt firstZone = b.maxZone;
 		for( Int j=bounds.lo.y; j<=bounds.hi.y; j++ )	{
 			for( Int i=bounds.lo.x; i<=bounds.hi.x; i++ )	{
 				PathfindCell *cell = &map[i][j];
@@ -3216,6 +3354,23 @@ Int PathfindZoneManager::rawZonesForBlockColumn( Int xBlock )
 				}
 			}
 		}
+		// take this block's merged ids back (see above); a root is below every id in its set
+		UnsignedInt nextZone = firstZone;
+		for (UnsignedInt z = firstZone; z < b.maxZone; ++z) {
+			const Int root = pathfindZoneFind(zoneEquivalency, z);
+			compact[z] = (root == (Int)z) ? (Int)nextZone++ : compact[root];
+		}
+		if (nextZone != b.maxZone) {
+			for( Int j=bounds.lo.y; j<=bounds.hi.y; j++ )	{
+				for( Int i=bounds.lo.x; i<=bounds.hi.x; i++ )	{
+					map[i][j].setZoneIn(s, (zoneStorageType)compact[map[i][j].getZoneIn(s)]);
+				}
+			}
+		}
+		for (UnsignedInt z = firstZone; z < b.maxZone; ++z) {
+			zoneEquivalency[z] = (zoneStorageType)z;
+		}
+		b.maxZone = nextZone;
 		cells += (bounds.hi.x-bounds.lo.x+1) * (bounds.hi.y-bounds.lo.y+1);
 	}
 	return cells;
@@ -3523,6 +3678,180 @@ Bool PathfindZoneManager::stepRebuild( Int cellBudget )
 		}
 	}
 	return swapped;
+}
+
+/* One zone table: count entries, each an index into a table of the same length. */
+static void xferZoneTable( Xfer *xfer, zoneStorageType *&table, UnsignedInt count )
+{
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		delete [] table;
+		table = MSGNEW("PathfindZoneInfo") zoneStorageType[count];
+	}
+	xfer->xferUser( table, count * sizeof(zoneStorageType) );
+	if (xfer->getXferMode() == XFER_LOAD)
+		for (UnsignedInt i = 0; i < count; ++i)
+			if (table[i] >= count)
+				throw SC_INVALID_DATA;
+}
+
+/* The cells' zones in one slot, ground only (the layers keep theirs, PathfindLayer::xferZones), down
+	 the columns as they lie in memory. */
+static void xferCellZones( Xfer *xfer, PathfindCell **map, const IRegion2D &bounds, Int slot )
+{
+	const Int height = bounds.hi.y - bounds.lo.y + 1;
+	std::vector<zoneStorageType> zones( (size_t)( bounds.hi.x - bounds.lo.x + 1 ) * height );
+	size_t n = 0;
+	if (xfer->getXferMode() == XFER_SAVE)
+		for (Int i = bounds.lo.x; i <= bounds.hi.x; ++i)
+			for (Int j = bounds.lo.y; j <= bounds.hi.y; ++j)
+				zones[n++] = map[i][j].getZoneIn(slot);
+	xfer->xferUser( &zones[0], (Int)( zones.size() * sizeof(zoneStorageType) ) );
+	if (xfer->getXferMode() == XFER_LOAD)
+		for (Int i = bounds.lo.x; i <= bounds.hi.x; ++i)
+			for (Int j = bounds.lo.y; j <= bounds.hi.y; ++j)
+				map[i][j].setZoneIn(slot, zones[n++]);
+}
+
+void PathfindZoneManager::xfer( Xfer *xfer, PathfindCell **map, PathfindLayer layers[], const IRegion2D &bounds )
+{
+	const Bool load = xfer->getXferMode() == XFER_LOAD;
+
+	ICoord2D extent = m_zoneBlockExtent;
+	xfer->xferICoord2D( &extent );
+	if (map == NULL || extent.x != m_zoneBlockExtent.x || extent.y != m_zoneBlockExtent.y)
+		throw SC_INVALID_DATA;
+
+	xfer->xferUnsignedInt( &m_nextFrameToCalculateZones );
+	if (load)
+	{
+		m_loadedNextFrameToCalculateZones = m_nextFrameToCalculateZones;
+		m_nextFrameFromSave = TRUE;
+	}
+	Int slot = PathfindCell::s_zoneSlot;
+	xfer->xferInt( &slot );
+	if (slot != 0 && slot != 1)
+		throw SC_INVALID_DATA;
+	PathfindCell::s_zoneSlot = slot;
+
+	// the zones in use
+	xfer->xferUnsignedInt( &m_maxZone );
+	UnsignedInt allocated = m_zonesAllocated;
+	xfer->xferUnsignedInt( &allocated );
+	if (load)
+	{
+		if (allocated > MAX_RAW_ZONES || m_maxZone >= allocated)
+			throw SC_INVALID_DATA;
+		m_zonesAllocated = allocated;
+	}
+	xferZoneTable( xfer, m_groundCliffZones, allocated );
+	xferZoneTable( xfer, m_groundWaterZones, allocated );
+	xferZoneTable( xfer, m_groundRubbleZones, allocated );
+	xferZoneTable( xfer, m_terrainZones, allocated );
+	xferZoneTable( xfer, m_crusherZones, allocated );
+	xferZoneTable( xfer, m_hierarchicalZones, allocated );
+	Int x, y;
+	for (x = 0; x < m_zoneBlockExtent.x; ++x)
+		for (y = 0; y < m_zoneBlockExtent.y; ++y)
+			m_zoneBlocks[x][y].xfer( xfer );
+	xferCellZones( xfer, map, bounds, slot );
+	for (Int i = 0; i <= LAYER_LAST; ++i)
+		layers[i].xferZones( xfer );
+
+	// the pass in progress, if one is: it carries on from the column it had reached
+	Rebuild &b = m_build;
+	Int phase = b.phase;
+	xfer->xferInt( &phase );
+	if (phase < BUILD_IDLE || phase > BUILD_HIERARCHY)
+		throw SC_INVALID_DATA;
+	if (load)
+		b.phase = (BuildPhase)phase;
+	if (phase == BUILD_IDLE)
+		return;
+
+	if (load)
+	{
+		b.slot = 1 - slot;
+		b.map = map;
+		b.layers = layers;
+		b.bounds = bounds;
+		b.xCount = m_zoneBlockExtent.x;
+		b.yCount = m_zoneBlockExtent.y;
+		b.frames = 0;
+		b.ticks = 0;
+		b.worstTicks = 0;
+	}
+	xfer->xferInt( &b.cursor );
+	xfer->xferUnsignedInt( &b.maxZone );
+	for (Int i = 0; i <= LAYER_LAST; ++i)
+		xfer->xferInt( &b.layerZone[i] );
+	xfer->xferInt( &b.numChanged );
+	if (load)
+	{
+		const Bool byBlock = phase == BUILD_RAW || phase == BUILD_BLOCKS;
+		const Int lo = byBlock ? 0 : bounds.lo.x;
+		const Int hi = byBlock ? b.xCount - 1 : bounds.hi.x;
+		if (b.cursor < lo || b.cursor > hi || b.maxZone > MAX_RAW_ZONES ||
+				b.numChanged < 0 || b.numChanged > Rebuild::MAX_CHANGED)
+			throw SC_INVALID_DATA;
+		m_loadedNumChanged = b.numChanged;
+	}
+	for (Int i = 0; i < b.numChanged; ++i)
+	{
+		xfer->xferInt( &b.changed[i].lo.x );
+		xfer->xferInt( &b.changed[i].lo.y );
+		xfer->xferInt( &b.changed[i].hi.x );
+		xfer->xferInt( &b.changed[i].hi.y );
+	}
+	xferCellZones( xfer, map, bounds, 1 - slot );
+	for (x = 0; x < m_zoneBlockExtent.x; ++x)
+		for (y = 0; y < m_zoneBlockExtent.y; ++y)
+			b.zoneBlocks[x][y].xfer( xfer );
+
+	if (load)
+	{
+		b.equivalency.resize( MAX_RAW_ZONES );
+		b.collapsed.resize( MAX_RAW_ZONES );
+	}
+	if (phase == BUILD_RAW)
+	{
+		// the merges so far; the ids past maxZone are still their own, as beginRebuild left them
+		if (load)
+			for (Int i = 0; i < MAX_RAW_ZONES; ++i)
+				b.equivalency[i] = (zoneStorageType)i;
+		if (b.maxZone > 0)
+			xfer->xferUser( &b.equivalency[0], (Int)( b.maxZone * sizeof(zoneStorageType) ) );
+	}
+	else
+	{
+		if (phase == BUILD_COLLAPSE)
+			xfer->xferUser( &b.collapsed[0], (Int)( MAX_RAW_ZONES * sizeof(Int) ) );
+		UnsignedInt buildAllocated = b.zonesAllocated;
+		xfer->xferUnsignedInt( &buildAllocated );
+		if (load)
+		{
+			if (buildAllocated > MAX_RAW_ZONES || b.maxZone >= buildAllocated)
+				throw SC_INVALID_DATA;
+			b.zonesAllocated = buildAllocated;
+		}
+		xferZoneTable( xfer, b.groundCliffZones, buildAllocated );
+		xferZoneTable( xfer, b.groundWaterZones, buildAllocated );
+		xferZoneTable( xfer, b.groundRubbleZones, buildAllocated );
+		xferZoneTable( xfer, b.terrainZones, buildAllocated );
+		xferZoneTable( xfer, b.crusherZones, buildAllocated );
+		xferZoneTable( xfer, b.hierarchicalZones, buildAllocated );
+	}
+}
+
+void PathfindZoneManager::loadPostProcess( void )
+{
+	if (!m_nextFrameFromSave)
+		return;
+	m_nextFrameFromSave = FALSE;
+	m_nextFrameToCalculateZones = m_loadedNextFrameToCalculateZones;
+	// a footprint an object's post-process touched joined the pass's list; the saved game had no such entry
+	if (m_build.phase != BUILD_IDLE)
+		m_build.numChanged = m_loadedNumChanged;
 }
 
 
@@ -4344,6 +4673,42 @@ void PathfindLayer::applyZone( void )
 	}
 }
 
+/**
+ * m_zone and the zone every cell reads, impassable ones included.  The layer is laid out by the map
+ * and its bridges, so a load has the same cells.
+ */
+void PathfindLayer::xferZones( Xfer *xfer )
+{
+	xfer->xferInt( &m_zone );
+	const Int count = m_layerCells ? m_width * m_height : 0;
+	Int saved = count;
+	xfer->xferInt( &saved );
+	if (saved != count)
+		throw SC_INVALID_DATA;
+	if (count == 0)
+		return;
+	std::vector<zoneStorageType> zones( count );
+	Int i, j, n = 0;
+	if (xfer->getXferMode() == XFER_SAVE)
+		for (i = 0; i < m_width; i++)
+			for (j = 0; j < m_height; j++)
+				zones[n++] = m_layerCells[i][j].getZone();
+	xfer->xferUser( &zones[0], count * (Int)sizeof(zoneStorageType) );
+	if (xfer->getXferMode() == XFER_LOAD)
+		for (i = 0; i < m_width; i++)
+			for (j = 0; j < m_height; j++)
+				m_layerCells[i][j].setZone( zones[n++] );
+}
+
+void PathfindLayer::collectCells( std::vector<PathfindCell *> &cells )
+{
+	if (m_layerCells == NULL)
+		return;
+	for (Int i = 0; i < m_width; i++)
+		for (Int j = 0; j < m_height; j++)
+			cells.push_back( &m_layerCells[i][j] );
+}
+
 
 /**
  * Return the bridge's object id.
@@ -4540,13 +4905,15 @@ Pathfinder::Pathfinder( void ) :m_map(NULL),
 	m_traffic(NULL), m_trafficCells(NULL), m_numTrafficCells(0), m_trafficDecayFrame(0),
 	m_claims(NULL), m_claimTouch(NULL),
 	m_flowCosts(false), m_flowSpeed(0), m_flowNow(0), m_flowNowBucket(0),
-	m_queueOwnerID(INVALID_ID)
+	m_queueOwnerID(INVALID_ID), m_infoCellsFromSave(FALSE), m_cellGroundFromSave(FALSE), m_unitMapFromSave(FALSE)
 {
 	debugPath = NULL;
 	m_search.owner = INVALID_ID;
 	m_search.done = FALSE;
 	m_search.claimed = FALSE;
 	m_search.result = NULL;
+	m_loadedSearch.pending = FALSE;
+	m_loadedSearch.s.result = NULL;
 	PathfindCellInfo::allocateCellInfos();
 	reset();
 }
@@ -5334,7 +5701,17 @@ const char *Pathfinder::getProfileReport( void )
 void Pathfinder::reset( void )
 {
 	dropSuspendedSearch();		// while its cells still exist
+	clearLoadedSearch();
+	m_loadedQueueLine.clear();
+	m_loadedInfoCells.clear();
+	m_infoCellsFromSave = FALSE;
+	m_loadedCellGround.clear();
+	m_loadedCellObstacles.clear();
+	m_loadedCellLayers.clear();
+	m_cellGroundFromSave = FALSE;
 	m_queueOwnerID = INVALID_ID;
+	m_unitCells.clear();
+	m_unitMapFromSave = FALSE;
 	m_probeBestDistSqr = 0x7FFFFFFF;
 	frameToShowObstacles = 0;
 	DEBUG_LOG(("Pathfind cell is %d bytes, PathfindCellInfo is %d bytes\n", sizeof(PathfindCell), sizeof(PathfindCellInfo)));
@@ -5577,6 +5954,8 @@ void Pathfinder::classifyFence( Object *obj, Bool insert )
 		m_zoneManager.markZonesDirty( insert );
 		m_zoneManager.updateZonesForModify(m_map, m_layers, cellBounds, m_extent);
 		markClearanceDirty();
+		if (TheApocalypseDirector->isActive())
+			TheApocalypseDirector->noteGroundChange(cellBounds);		// the Apocalypse dead's flow field
 	}
 #if 0 
 	// Perhaps it would make more sense to use the iteratecellsalongpath() provided in this class,
@@ -5835,6 +6214,15 @@ void Pathfinder::internal_classifyObjectFootprint( Object *obj, Bool insert )
 	} // switch
 	m_zoneManager.updateZonesForModify(m_map, m_layers, cellBounds, m_extent);
 	markClearanceDirty();
+	// the Apocalypse dead walk a field laid over this ground; the pinched marks below reach two cells out
+	if (TheApocalypseDirector->isActive()) {
+		IRegion2D changed = cellBounds;
+		changed.lo.x -= 2;
+		changed.lo.y -= 2;
+		changed.hi.x += 2;
+		changed.hi.y += 2;
+		TheApocalypseDirector->noteGroundChange(changed);
+	}
 
 	Int i, j;
 	cellBounds.lo.x -= 2;
@@ -6540,6 +6928,26 @@ Bool Pathfinder::validMovementPosition( Bool isCrusher, LocomotorSurfaceTypeMask
 	return true;
 }
 
+/** An Art of Defense wave walks through its own (AodDirector::passesThrough): a cell that only fellow wave units stand
+	* on or head for is empty to it, for its route and its goal alike.  Anybody else on the cell counts as ever. */
+static Bool heldOnlyByFellowWave( const PathfindCell *cell, const Object *obj )
+{
+	const ObjectID me = obj->getID();
+	const ObjectID pos = cell->getPosUnit();
+	const ObjectID goal = cell->getGoalUnit();
+	if (pos != INVALID_ID && pos != me && !TheAodDirector->passesThrough( obj, TheGameLogic->findObjectByID( pos ) ))
+		return false;
+	if (goal != INVALID_ID && goal != me && !TheAodDirector->passesThrough( obj, TheGameLogic->findObjectByID( goal ) ))
+		return false;
+	return true;
+}
+
+/// the mover is a wave walker, so heldOnlyByFellowWave may clear its cells; one ask a check
+static Bool movesAsWave( const Object *obj )
+{
+	return obj != NULL && TheAodDirector != NULL && TheAodDirector->passesThrough( obj, obj );
+}
+
 /**
  * Checks to see if obj can occupy the pathfind cell at x,y.
  * Returns false if there is another unit's goal already there.
@@ -6559,6 +6967,7 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 		checkForAircraft = obj->getAI()->isAircraftThatAdjustsDestination();
 		objID = obj->getID();
 	}
+	const Bool wave = movesAsWave(obj);
 	for (i=cellX-iRadius; i<cellX+numCellsAbove; i++) {
 		for (j=cellY-iRadius; j<cellY+numCellsAbove; j++) {
 			PathfindCell	*cell = getCell(layer, i, j);
@@ -6578,7 +6987,10 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 				}
 				if (cell->getFlags() == PathfindCell::NO_UNITS) {
 					continue;  // Nobody is here, so it's ok.
-				} 
+				}
+				if (wave && heldOnlyByFellowWave(cell, obj)) {
+					continue;
+				}
 				ObjectID goalUnitID = cell->getGoalUnit();
 				if (goalUnitID==objID) {
 					continue; // we got it.
@@ -6647,6 +7059,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 	Int numCellsAbove = info.radius;
 	if (info.centerInCell) numCellsAbove++;
 	const ObjectID myId = obj->getID();
+	const Bool wave = movesAsWave(obj);
 	/* A four-entry memo of the units already met in this window (object, relationship, crush answer)
 		 was tried here on 2026-10-27 and taken out: on the 530-unit crowd it halved the time spent in
 		 those three calls and added the same back in its own lookups, so the function cost what it did
@@ -6658,6 +7071,10 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			PathfindCell	*cell = getCell(info.layer,i, j);
 			if (cell) {
 				enum PathfindCell::CellFlags flags = cell->getFlags();
+				// fellow wave units neither block a wave's route nor make it pay for theirs
+				if (wave && flags != PathfindCell::NO_UNITS && heldOnlyByFellowWave(cell, obj)) {
+					continue;
+				}
 				if ((flags == PathfindCell::UNIT_GOAL) || (flags == PathfindCell::UNIT_GOAL_OTHER_MOVING)) {
 					info.allyGoal = true;
 				}
@@ -8693,6 +9110,15 @@ Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const
 			return path;
 		}
 		return continueFindPath(obj, locomotorSet, TRUE);
+	}
+	/* One of the Apocalypse dead going where the director sent it: the route is a walk down its flow
+		 field and no search, so nothing held is touched (ApocalypseDirector::fieldPath).  NULL when the
+		 field has no such route, and the search below answers as it always did. */
+	if (obj && TheApocalypseDirector->isActive()) {
+		Path *field = TheApocalypseDirector->fieldPath(obj, from, rawTo);
+		if (field) {
+			return field;
+		}
 	}
 	// the main search's state is about to be laid out again; only the queue asks for it, so whatever
 	// is held is the head unit's and it has just asked for something else (or an answer another
@@ -12885,6 +13311,12 @@ void Pathfinder::removePos( Object *obj)
  */
 void Pathfinder::removeUnitFromPathfindMap(  Object *obj )
 {
+	// Inside a load whose save holds the unit map (xfer, version 2), loadPostProcess puts every cell's
+	// units back as saved, so taking a unit off here changes nothing on the map.  What it did change
+	// was the unit's own idea of its cells: a passenger the container's post-process takes out of the
+	// world again came back with both set to -1, where the game that was saved still had them.
+	if (m_unitMapFromSave && TheGameState->isInLoadGame())
+		return;
 	removePos(obj);
 	removeGoal(obj);
 }
@@ -13080,7 +13512,15 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 	boxHalfWidth += otherRadius*PATHFIND_CELL_SIZE_F;
 	if (otherCenter) boxHalfWidth+=PATHFIND_CELL_SIZE_F/2;
 
-	while( m_openList != NULL )
+	/* A step aside is wanted near at hand or not at all. EA's search had no limit, and in a packed
+		 crowd the nearest cell off the other unit's route can be a long way out: on gxcompare's tank
+		 fight 27% of these searches took over 400 cells, most of the searches' time, and one in six
+		 sent the unit more than 24 cells away for ten seconds, where it asked others to move in turn.
+		 Past the limit the search fails as if walled in, and the unit stays put; the one that asked
+		 has the rest of its rescue ladder. 400 is the count adjustToLandingDestination tries. */
+	enum { MOVE_AWAY_MAX_CELLS = 400 };
+	Int cellsExpanded = 0;
+	while( m_openList != NULL && cellsExpanded++ < MOVE_AWAY_MAX_CELLS )
 	{
 		// take head cell off of open list - it has lowest estimated total path cost
 		parentCell = m_openList;
@@ -13149,7 +13589,7 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 			cleanOpenAndClosedLists();
 			parentCell->releaseInfo();
 			return newPath;
-		}	
+		}
 		// put parent cell onto closed list - its evaluation is finished
 		m_closedList = parentCell->putOnClosedList( m_closedList );
 
@@ -13935,21 +14375,727 @@ void Pathfinder::crc( Xfer *xfer )
 }  // end crc
 
 //-----------------------------------------------------------------------------
+PathfindCell *Pathfinder::getUnitCell( Int layer, Int x, Int y )
+{
+	if (layer == LAYER_GROUND)
+		return &m_map[x][y];
+	return m_layers[layer].hasCells() ? m_layers[layer].getCell(x, y) : NULL;
+}
+
+//-----------------------------------------------------------------------------
+/// one cell as a sortable key: layer, then row, then column, the order the map walks below go in
+static Int64 loadedSearchKey( Int layer, const ICoord2D &cell )
+{
+	return ( (Int64)layer << 40 ) | ( (Int64)(UnsignedInt)cell.y << 20 ) | (Int64)(UnsignedInt)cell.x;
+}
+
+//-----------------------------------------------------------------------------
+/** The save's CHUNK_Pathfinder, after GameLogic's, so a save without it loads as it always did.
+	* Version Info:
+	* 1: Initial version, nothing
+	* 2: Who stands in each cell and who is headed for it (fork).  A load used to have every unit put
+	*		 itself back in the cells under it, and that is not the map the game had: a unit held on a plot
+	*		 keeps the cells it stood in when it was taken, a unit that drove through another's cells leaves
+	*		 the last one in, a sniped hull keeps the goal its AI last set.  The loaded game pathed round
+	*		 another crowd from its first frame and played a different match.
+	* 3: The zones, a zone pass in progress and the frame the next one is due (PathfindZoneManager::xfer).
+	*		 A load zoned the bare map and patched each structure in, and answered every "is there a path"
+	*		 from those for up to ten seconds, where the game that was saved still had its own.
+	* 4: Which of the two request lines each queued unit waits in, and the main search the queue's cell
+	*		 budget stopped mid-way (or the answer another search finished for its unit).  The load used to
+	*		 put a queued unit in the line of the player that owns it now, so one whose owner changed or that
+	*		 died since it asked was answered in the other line's turn, and it threw the stopped search away,
+	*		 so its unit searched again from the first cell and spent the frame's cells elsewhere.  Then
+	*		 every cell that holds an info: a search pays its budget only for a cell it has to give one to,
+	*		 and a structure's cell keeps the one it was once given, so the loaded game's searches stopped a
+	*		 cell or two from where the saved game's did.
+	* 5: Every cell's structure ground (xferCellGround).  A load had each structure classify itself onto
+	*		 the bare map, and a GLA hole that went down while the building it replaces still stood had marked
+	*		 nothing in the game that was saved: the building's cells were taken, and its going cleared them. */
 void Pathfinder::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
+	if (version < 2)
+		return;
+
+	if (xfer->getXferMode() == XFER_SAVE)
+	{
+		m_unitCells.clear();
+		for (Int layer = LAYER_GROUND; layer <= LAYER_LAST; ++layer)
+		{
+			if (layer != LAYER_GROUND && !m_layers[layer].hasCells())
+				continue;
+			for (Int y = m_extent.lo.y; y <= m_extent.hi.y; ++y)
+				for (Int x = m_extent.lo.x; x <= m_extent.hi.x; ++x)
+				{
+					PathfindCell *cell = getUnitCell(layer, x, y);
+					if (cell == NULL || !cell->hasInfo())
+						continue;
+					UnitCell unit;
+					unit.layer = layer;
+					unit.cell.x = x;
+					unit.cell.y = y;
+					unit.goalUnit = cell->getGoalUnit();
+					unit.posUnit = cell->getPosUnit();
+					unit.goalAircraft = cell->getGoalAircraft();
+					if (unit.goalUnit != INVALID_ID || unit.posUnit != INVALID_ID || unit.goalAircraft != INVALID_ID)
+						m_unitCells.push_back(unit);
+				}
+		}
+	}
+
+	UnsignedInt count = (UnsignedInt)m_unitCells.size();
+	xfer->xferUnsignedInt( &count );
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		// one entry a cell, and only a cell getUnitCell hands out (impassable layer cells are NULL), so a
+		// damaged count is refused before it sizes the vector
+		UnsignedInt unitCells = 0;
+		for (Int layer = LAYER_GROUND; layer <= LAYER_LAST; ++layer)
+		{
+			if (layer != LAYER_GROUND && !m_layers[layer].hasCells())
+				continue;
+			for (Int y = m_extent.lo.y; y <= m_extent.hi.y; ++y)
+				for (Int x = m_extent.lo.x; x <= m_extent.hi.x; ++x)
+					if (getUnitCell(layer, x, y) != NULL)
+						++unitCells;
+		}
+		if (count > unitCells)
+			throw SC_INVALID_DATA;
+		m_unitCells.resize( count );
+	}
+	for (UnsignedInt i = 0; i < count; ++i)
+	{
+		UnitCell &unit = m_unitCells[ i ];
+		xfer->xferInt( &unit.layer );
+		xfer->xferICoord2D( &unit.cell );
+		xfer->xferObjectID( &unit.goalUnit );
+		xfer->xferObjectID( &unit.posUnit );
+		xfer->xferObjectID( &unit.goalAircraft );
+		if (xfer->getXferMode() == XFER_LOAD &&
+				(unit.layer < LAYER_GROUND || unit.layer > LAYER_LAST ||
+				 unit.cell.x < m_extent.lo.x || unit.cell.x > m_extent.hi.x ||
+				 unit.cell.y < m_extent.lo.y || unit.cell.y > m_extent.hi.y ||
+				 getUnitCell(unit.layer, unit.cell.x, unit.cell.y) == NULL))
+			throw SC_INVALID_DATA;
+	}
+
+	if (version >= 3)
+		m_zoneManager.xfer( xfer, m_map, m_layers, m_extent );
+
+	if (version >= 4)
+	{
+		/* xferFlowState wrote one line, the human players' line first; this is where it splits.  The
+			 load there split it by who owns each unit now, which is right for a save older than this. */
+		Int humanCount = 0;
+		if (xfer->getXferMode() == XFER_SAVE)
+			humanCount = m_humanQueue.depth() < PATHFIND_QUEUE_LEN - 1 ? m_humanQueue.depth() : PATHFIND_QUEUE_LEN - 1;
+		xfer->xferInt( &humanCount );
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			if (humanCount < 0 || humanCount > (Int)m_loadedQueueLine.size())
+				throw SC_INVALID_DATA;
+			m_humanQueue.clear();
+			m_computerQueue.clear();
+			const UnsignedInt now = TheGameLogic->getFrame();
+			for (Int i = 0; i < (Int)m_loadedQueueLine.size(); ++i)
+				( i < humanCount ? m_humanQueue : m_computerQueue ).push( m_loadedQueueLine[ i ], now );
+		}
+		xferHeldSearch( xfer );
+
+		// every cell holding an info, in the walk's order
+		std::vector<Int64> &keys = m_loadedInfoCells;
+		keys.clear();
+		if (xfer->getXferMode() == XFER_SAVE)
+		{
+			for (Int layer = LAYER_GROUND; layer <= LAYER_LAST; ++layer)
+			{
+				if (layer != LAYER_GROUND && !m_layers[layer].hasCells())
+					continue;
+				for (Int y = m_extent.lo.y; y <= m_extent.hi.y; ++y)
+					for (Int x = m_extent.lo.x; x <= m_extent.hi.x; ++x)
+					{
+						PathfindCell *cell = getUnitCell(layer, x, y);
+						if (cell != NULL && cell->hasInfo())
+						{
+							ICoord2D c;
+							c.x = x;
+							c.y = y;
+							keys.push_back( loadedSearchKey( layer, c ) );
+						}
+					}
+			}
+		}
+		UnsignedInt infoCount = (UnsignedInt)keys.size();
+		xfer->xferUnsignedInt( &infoCount );
+		if (xfer->getXferMode() == XFER_LOAD && infoCount > (UnsignedInt)CELL_INFOS_TO_ALLOCATE)
+			throw SC_INVALID_DATA;
+		for (UnsignedInt i = 0; i < infoCount; ++i)
+		{
+			Int layer = 0;
+			ICoord2D c;
+			c.x = c.y = 0;
+			if (xfer->getXferMode() == XFER_SAVE)
+			{
+				layer = (Int)( keys[ i ] >> 40 );
+				c.y = (Int)( ( keys[ i ] >> 20 ) & 0xFFFFF );
+				c.x = (Int)( keys[ i ] & 0xFFFFF );
+			}
+			xfer->xferInt( &layer );
+			xfer->xferICoord2D( &c );
+			if (xfer->getXferMode() == XFER_LOAD)
+			{
+				if (layer < LAYER_GROUND || layer > LAYER_LAST ||
+						c.x < m_extent.lo.x || c.x > m_extent.hi.x || c.y < m_extent.lo.y || c.y > m_extent.hi.y)
+					throw SC_INVALID_DATA;
+				const Int64 key = loadedSearchKey( layer, c );
+				if (!keys.empty() && key <= keys.back())
+					throw SC_INVALID_DATA;
+				keys.push_back( key );
+			}
+		}
+		if (xfer->getXferMode() == XFER_LOAD)
+			m_infoCellsFromSave = TRUE;
+		else
+			keys.clear();
+	}
+	if (version >= 5)
+		xferCellGround( xfer );
+	if (xfer->getXferMode() == XFER_LOAD)
+		m_loadedQueueLine.clear();
+
+	if (xfer->getXferMode() == XFER_LOAD)
+		m_unitMapFromSave = TRUE;
+	else
+		m_unitCells.clear();
 
 }  // end xfer
 
 //-----------------------------------------------------------------------------
+/** Every cell of one layer whatever its type: the ground's over the extent, a bridge's or the wall's block.
+	* getUnitCell hands back no cell for an impassable one of a layer, and a wall piece's going or a bridge's
+	* fall makes cells impassable between the save, its load and the post-process, so it cannot count them. */
+void Pathfinder::collectLayerCells( Int layer, std::vector<PathfindCell *> &cells )
+{
+	cells.clear();
+	if (layer != LAYER_GROUND)
+	{
+		m_layers[layer].collectCells( cells );
+		return;
+	}
+	for (Int x = m_extent.lo.x; x <= m_extent.hi.x; ++x)
+		for (Int y = m_extent.lo.y; y <= m_extent.hi.y; ++y)
+			cells.push_back( &m_map[x][y] );
+}
+
+//-----------------------------------------------------------------------------
+/** For each layer: how many cells it has, each cell's PathfindCell::savedGround in collectLayerCells'
+	* order as runs of one value, and the obstacle of every cell that names one.  A layer whose grid the
+	* load lays out at another size is read and left alone: a loaded game builds its wall layer only from
+	* the wall pieces the map placed, not the ones the save brings back. */
+void Pathfinder::xferCellGround( Xfer *xfer )
+{
+	const Bool load = xfer->getXferMode() == XFER_LOAD;
+	m_loadedCellGround.clear();
+	m_loadedCellObstacles.clear();
+	m_loadedCellLayers.clear();
+	std::vector<PathfindCell *> cells;
+	std::vector<UnsignedByte> ground;
+	std::vector<ObjectID> obstacles;
+	for (Int layer = LAYER_GROUND; layer <= LAYER_LAST; ++layer)
+	{
+		collectLayerCells( layer, cells );
+		const UnsignedInt cellCount = (UnsignedInt)cells.size();
+		UnsignedInt savedCount = cellCount;
+		xfer->xferUnsignedInt( &savedCount );
+		if (load && savedCount > (UnsignedInt)( ( m_extent.hi.x + 1 ) * ( m_extent.hi.y + 1 ) ))
+			throw SC_INVALID_DATA;
+		ground.clear();
+		obstacles.clear();
+		if (!load)
+			for (UnsignedInt i = 0; i < cellCount; ++i)
+			{
+				ground.push_back( cells[ i ]->savedGround() );
+				if (cells[ i ]->getObstacleID() != INVALID_ID)
+					obstacles.push_back( cells[ i ]->getObstacleID() );
+			}
+
+		std::vector< std::pair<UnsignedInt, UnsignedByte> > runs;
+		for (size_t at = 0; at < ground.size(); )
+		{
+			size_t end = at + 1;
+			while (end < ground.size() && ground[ end ] == ground[ at ])
+				++end;
+			runs.push_back( std::make_pair( (UnsignedInt)( end - at ), ground[ at ] ) );
+			at = end;
+		}
+		UnsignedInt runCount = (UnsignedInt)runs.size();
+		xfer->xferUnsignedInt( &runCount );
+		if (load && runCount > savedCount)
+			throw SC_INVALID_DATA;
+		for (UnsignedInt r = 0; r < runCount; ++r)
+		{
+			UnsignedInt length = load ? 0 : runs[ r ].first;
+			UnsignedByte value = load ? 0 : runs[ r ].second;
+			xfer->xferUnsignedInt( &length );
+			xfer->xferUnsignedByte( &value );
+			if (load)
+			{
+				if (length == 0 || length > savedCount - (UnsignedInt)ground.size())
+					throw SC_INVALID_DATA;
+				ground.insert( ground.end(), length, value );
+			}
+		}
+		if (load && ground.size() != savedCount)
+			throw SC_INVALID_DATA;
+
+		UnsignedInt obstacleCount = (UnsignedInt)obstacles.size();
+		xfer->xferUnsignedInt( &obstacleCount );
+		if (load)
+		{
+			UnsignedInt named = 0;
+			for (size_t i = 0; i < ground.size(); ++i)
+				if (ground[ i ] & SAVED_GROUND_OBSTACLE)
+					++named;
+			if (named != obstacleCount)
+				throw SC_INVALID_DATA;
+			obstacles.resize( obstacleCount );
+		}
+		for (UnsignedInt i = 0; i < obstacleCount; ++i)
+			xfer->xferObjectID( &obstacles[ i ] );
+
+		if (load && savedCount != cellCount)
+			DEBUG_LOG(( "Pathfinder::xferCellGround - layer %d held %u cells when saved, the load has %u: left as the load built it\n",
+				layer, savedCount, cellCount ));
+		if (load && savedCount > 0 && savedCount == cellCount)
+		{
+			m_loadedCellLayers.push_back( std::make_pair( layer, savedCount ) );
+			m_loadedCellGround.insert( m_loadedCellGround.end(), ground.begin(), ground.end() );
+			m_loadedCellObstacles.insert( m_loadedCellObstacles.end(), obstacles.begin(), obstacles.end() );
+		}
+	}
+	if (load)
+		m_cellGroundFromSave = TRUE;
+}
+
+//-----------------------------------------------------------------------------
+/** First of the pathfinder's post-process: the cells as the save holds them, over whatever the objects
+	* classified onto the map as they loaded.  Their infos are restoreInfoCells' business, after this. */
+void Pathfinder::restoreCellGround( void )
+{
+	if (!m_cellGroundFromSave)
+		return;
+	m_cellGroundFromSave = FALSE;
+	std::vector<PathfindCell *> cells;
+	size_t at = 0;
+	size_t obstacleAt = 0;
+	for (size_t l = 0; l < m_loadedCellLayers.size(); ++l)
+	{
+		collectLayerCells( m_loadedCellLayers[ l ].first, cells );
+		const size_t count = m_loadedCellLayers[ l ].second;
+		const Bool sameGrid = cells.size() == count;
+		DEBUG_ASSERTCRASH( sameGrid, ("Pathfinder layer %d changed size during the load", m_loadedCellLayers[ l ].first) );
+		for (size_t i = 0; i < count; ++i, ++at)
+		{
+			const UnsignedByte saved = m_loadedCellGround[ at ];
+			const ObjectID obstacle = ( saved & SAVED_GROUND_OBSTACLE ) ? m_loadedCellObstacles[ obstacleAt++ ] : INVALID_ID;
+			if (sameGrid)
+				cells[ i ]->restoreSavedGround( saved, obstacle );
+		}
+	}
+	m_loadedCellGround.clear();
+	m_loadedCellObstacles.clear();
+	m_loadedCellLayers.clear();
+}
+
+//-----------------------------------------------------------------------------
+/** After every object's own post-processing, which puts each unit where it stands (AIUpdate): off
+	* with all of that, and the save's cells back in. */
 void Pathfinder::loadPostProcess( void )
 {
+	restoreCellGround();
+	m_zoneManager.loadPostProcess();
+	m_loadedQueueLine.clear();
+
+	if (!m_unitMapFromSave)
+	{
+		restoreLoadedSearch();
+		restoreInfoCells();
+		return;
+	}
+	m_unitMapFromSave = FALSE;
+
+	for (Int layer = LAYER_GROUND; layer <= LAYER_LAST; ++layer)
+	{
+		if (layer != LAYER_GROUND && !m_layers[layer].hasCells())
+			continue;
+		for (Int y = m_extent.lo.y; y <= m_extent.hi.y; ++y)
+			for (Int x = m_extent.lo.x; x <= m_extent.hi.x; ++x)
+			{
+				PathfindCell *cell = getUnitCell(layer, x, y);
+				if (cell == NULL || !cell->hasInfo())
+					continue;
+				ICoord2D index;
+				index.x = x;
+				index.y = y;
+				if (cell->getGoalAircraft() != INVALID_ID)
+					cell->setGoalAircraft(INVALID_ID, index);
+				if (cell->getGoalUnit() != INVALID_ID)
+					cell->setGoalUnit(INVALID_ID, index);
+				if (cell->getPosUnit() != INVALID_ID)
+					cell->setPosUnit(INVALID_ID, index);
+			}
+	}
+
+	for (std::vector<UnitCell>::const_iterator it = m_unitCells.begin(); it != m_unitCells.end(); ++it)
+	{
+		// a wall piece's own post-process can have made its cell impassable since the save was read
+		PathfindCell *cell = getUnitCell(it->layer, it->cell.x, it->cell.y);
+		if (cell == NULL)
+			continue;
+		if (it->goalUnit != INVALID_ID)
+			cell->setGoalUnit(it->goalUnit, it->cell);
+		if (it->posUnit != INVALID_ID)
+			cell->setPosUnit(it->posUnit, it->cell);
+		if (it->goalAircraft != INVALID_ID)
+			cell->setGoalAircraft(it->goalAircraft, it->cell);
+	}
+	m_unitCells.clear();
+
+	// on the map as it now stands, units and all, as the search found it between the two frames
+	restoreLoadedSearch();
+	restoreInfoCells();
 
 }  // end loadPostProcess
+
+//-----------------------------------------------------------------------------
+/** Last of the load: the cells holding an info are the save's, no more and no fewer.  Units and the
+	* stopped search have theirs by now; the rest are structure cells a search or a unit once gave one,
+	* and cells the load's own post-processing gave one the saved game did not have. */
+void Pathfinder::restoreInfoCells( void )
+{
+	if (!m_infoCellsFromSave)
+		return;
+	m_infoCellsFromSave = FALSE;
+	const std::vector<Int64> &keys = m_loadedInfoCells;
+	size_t next = 0;
+	for (Int layer = LAYER_GROUND; layer <= LAYER_LAST; ++layer)
+	{
+		if (layer != LAYER_GROUND && !m_layers[layer].hasCells())
+			continue;
+		for (Int y = m_extent.lo.y; y <= m_extent.hi.y; ++y)
+			for (Int x = m_extent.lo.x; x <= m_extent.hi.x; ++x)
+			{
+				PathfindCell *cell = getUnitCell(layer, x, y);
+				if (cell == NULL)
+					continue;
+				ICoord2D c;
+				c.x = x;
+				c.y = y;
+				const Int64 key = loadedSearchKey( layer, c );
+				while (next < keys.size() && keys[ next ] < key)
+					++next;		// a cell the load took away
+				if (next < keys.size() && keys[ next ] == key)
+				{
+					cell->allocateInfo( c );
+					++next;
+				}
+				else
+					cell->releaseInfoNotInSave();
+			}
+	}
+	m_loadedInfoCells.clear();
+}
+
+//-----------------------------------------------------------------------------
+void Pathfinder::clearLoadedSearch( void )
+{
+	if (m_loadedSearch.s.result)
+		m_loadedSearch.s.result->deleteInstance();
+	// zeroed whole: a finished search's load reads only a few fields and copies the rest into m_search
+	m_loadedSearch.s = ResumableSearch();
+	m_loadedSearch.s.owner = INVALID_ID;
+	m_loadedSearch.pending = FALSE;
+	m_loadedSearch.open.clear();
+	m_loadedSearch.closed.clear();
+}
+
+
+//-----------------------------------------------------------------------------
+/** The main search the queue's budget stopped, or the answer another search finished for its unit
+	* (ResumableSearch).  Its cells go by layer and index, each with its numbers and its parent, in list
+	* order, since the order is what the next frame's expansion follows. */
+void Pathfinder::xferHeldSearch( Xfer *xfer )
+{
+	const Bool load = xfer->getXferMode() == XFER_LOAD;
+	LoadedSearch saving;
+	LoadedSearch &l = load ? m_loadedSearch : saving;
+	if (load)
+		clearLoadedSearch();
+	else
+	{
+		l.s = m_search;
+		l.goalLayer = l.parentLayer = l.closestLayer = LAYER_INVALID;
+		l.parentNdx.x = l.parentNdx.y = l.closestNdx.x = l.closestNdx.y = 0;
+		l.goalHadInfo = FALSE;
+		l.probeBestDistSqr = m_probeBestDistSqr;
+		if (m_search.owner != INVALID_ID && !m_search.done)
+		{
+			l.goalLayer = m_search.goalCell->getLayer();
+			l.goalHadInfo = m_search.goalCell->hasInfo();
+			l.parentLayer = m_search.parentCell->getLayer();
+			l.parentNdx.x = m_search.parentCell->getXIndex();
+			l.parentNdx.y = m_search.parentCell->getYIndex();
+			if (m_search.closestCell)
+			{
+				l.closestLayer = m_search.closestCell->getLayer();
+				l.closestNdx.x = m_search.closestCell->getXIndex();
+				l.closestNdx.y = m_search.closestCell->getYIndex();
+			}
+			for (Int list = 0; list < 2; ++list)
+			{
+				std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+				for (PathfindCell *cell = list == 0 ? m_openList : m_closedList; cell; cell = cell->getNextOpen())
+				{
+					LoadedSearchCell c;
+					c.layer = cell->getLayer();
+					c.cell.x = cell->getXIndex();
+					c.cell.y = cell->getYIndex();
+					const PathfindCell *parent = cell->getParentCell();
+					c.parentLayer = parent ? parent->getLayer() : LAYER_INVALID;
+					c.parent.x = parent ? parent->getXIndex() : 0;
+					c.parent.y = parent ? parent->getYIndex() : 0;
+					c.costSoFar = (UnsignedShort)cell->getCostSoFar();
+					c.totalCost = (UnsignedShort)cell->getTotalCost();
+					c.travelSoFar = (UnsignedShort)cell->getTravelSoFar();
+					c.openBucket = list == 0 ? cell->getOpenBucket() : 0;
+					c.blockedByAlly = cell->isBlockedByAlly();
+					cells.push_back( c );
+				}
+			}
+		}
+	}
+
+	Bool held = l.s.owner != INVALID_ID;
+	xfer->xferBool( &held );
+	if (!held)
+		return;
+
+	ResumableSearch &s = l.s;
+	xfer->xferObjectID( &s.owner );
+	xfer->xferBool( &s.done );
+	xfer->xferBool( &s.claimed );
+	xfer->xferCoord3D( &s.rawTo );
+	if (s.done)
+	{
+		Bool hasResult = s.result != NULL;
+		xfer->xferBool( &hasResult );
+		if (load)
+			s.result = hasResult ? newInstance(Path) : NULL;
+		if (hasResult)
+			xfer->xferSnapshot( s.result );
+	}
+	else
+	{
+		if (load)
+			s.result = NULL;
+		xfer->xferCoord3D( &s.from );
+		xfer->xferCoord3D( &s.to );
+		xfer->xferInt( &l.goalLayer );
+		xfer->xferICoord2D( &s.goalCellNdx );
+		xfer->xferBool( &l.goalHadInfo );
+		xfer->xferInt( &l.parentLayer );
+		xfer->xferICoord2D( &l.parentNdx );
+		xfer->xferInt( &l.closestLayer );
+		xfer->xferICoord2D( &l.closestNdx );
+		xfer->xferReal( &s.closestDistanceSqr );
+		xfer->xferICoord2D( &s.startCellNdx );
+		xfer->xferInt( &s.radius );
+		xfer->xferBool( &s.centerInCell );
+		xfer->xferBool( &s.isHuman );
+		xfer->xferInt( &s.cellCount );
+		xfer->xferInt( &s.credited );
+		xfer->xferBool( &s.isTunneling );
+		xfer->xferBool( &s.ignoreUnderConstruction );
+		xfer->xferBool( &s.restricted );
+		xfer->xferObjectID( &s.ignoreObstacleID );
+		xfer->xferUnsignedInt( &s.flowNow );
+		xfer->xferUnsignedInt( &s.flowNowBucket );
+		xfer->xferReal( &s.startDirX );
+		xfer->xferReal( &s.startDirY );
+		xfer->xferBool( &s.startDirValid );
+		xfer->xferInt( &l.probeBestDistSqr );
+		for (Int list = 0; list < 2; ++list)
+		{
+			std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+			UnsignedInt count = (UnsignedInt)cells.size();
+			xfer->xferUnsignedInt( &count );
+			if (load)
+			{
+				if (count > (UnsignedInt)CELL_INFOS_TO_ALLOCATE)
+					throw SC_INVALID_DATA;
+				cells.resize( count );
+			}
+			for (UnsignedInt i = 0; i < count; ++i)
+			{
+				LoadedSearchCell &c = cells[ i ];
+				xfer->xferInt( &c.layer );
+				xfer->xferICoord2D( &c.cell );
+				xfer->xferInt( &c.parentLayer );
+				xfer->xferICoord2D( &c.parent );
+				xfer->xferUnsignedShort( &c.costSoFar );
+				xfer->xferUnsignedShort( &c.totalCost );
+				xfer->xferUnsignedShort( &c.travelSoFar );
+				xfer->xferUnsignedShort( &c.openBucket );
+				xfer->xferBool( &c.blockedByAlly );
+			}
+		}
+	}
+	if (!load)
+		return;
+
+	// everything the restore will look up has to be on the map, once, with every parent among them
+	if (s.owner == INVALID_ID)
+		throw SC_INVALID_DATA;
+	if (!s.done)
+	{
+		if (l.open.size() + l.closed.size() > (size_t)CELL_INFOS_TO_ALLOCATE)
+			throw SC_INVALID_DATA;
+		std::vector<Int64> keys;
+		keys.reserve( l.open.size() + l.closed.size() );
+		for (Int list = 0; list < 2; ++list)
+		{
+			const std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+			for (size_t i = 0; i < cells.size(); ++i)
+				keys.push_back( loadedSearchKey( cells[ i ].layer, cells[ i ].cell ) );
+		}
+		std::sort( keys.begin(), keys.end() );
+		if (std::adjacent_find( keys.begin(), keys.end() ) != keys.end())
+			throw SC_INVALID_DATA;
+		struct Check
+		{
+			static Bool onMap( const IRegion2D &extent, Int layer, const ICoord2D &c )
+			{
+				return layer >= LAYER_GROUND && layer <= LAYER_LAST &&
+					c.x >= extent.lo.x && c.x <= extent.hi.x && c.y >= extent.lo.y && c.y <= extent.hi.y;
+			}
+			static Bool listed( const std::vector<Int64> &keys, Int layer, const ICoord2D &c )
+			{
+				return std::binary_search( keys.begin(), keys.end(), loadedSearchKey( layer, c ) );
+			}
+		};
+		for (Int list = 0; list < 2; ++list)
+		{
+			const std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+			for (size_t i = 0; i < cells.size(); ++i)
+			{
+				const LoadedSearchCell &c = cells[ i ];
+				if (!Check::onMap( m_extent, c.layer, c.cell ))
+					throw SC_INVALID_DATA;
+				if (c.parentLayer != LAYER_INVALID && !Check::listed( keys, c.parentLayer, c.parent ))
+					throw SC_INVALID_DATA;
+			}
+		}
+		if (l.open.empty() || !Check::onMap( m_extent, l.goalLayer, s.goalCellNdx ) ||
+				!Check::listed( keys, l.parentLayer, l.parentNdx ) ||
+				(l.closestLayer != LAYER_INVALID && !Check::listed( keys, l.closestLayer, l.closestNdx )))
+			throw SC_INVALID_DATA;
+	}
+	l.pending = TRUE;
+}
+
+//-----------------------------------------------------------------------------
+/** Lay the saved stopped search back on the lists, as the game that was saved held it between its
+	* two frames.  A cell that is no longer there (a wall piece's post-process can take a layer cell
+	* away) or a pool that has run dry loses the search, and its unit starts over at its turn, which is
+	* what every load did before version 4. */
+void Pathfinder::restoreLoadedSearch( void )
+{
+	LoadedSearch &l = m_loadedSearch;
+	if (!l.pending)
+		return;
+	l.pending = FALSE;
+	dropSuspendedSearch();
+	if (l.s.done)
+	{
+		m_search = l.s;
+		l.s.result = NULL;
+		return;
+	}
+
+	std::vector<PathfindCell *> open( l.open.size() ), closed( l.closed.size() );
+	PathfindCell *goalCell = getUnitCell( l.goalLayer, l.s.goalCellNdx.x, l.s.goalCellNdx.y );
+	PathfindCell *parentCell = getUnitCell( l.parentLayer, l.parentNdx.x, l.parentNdx.y );
+	PathfindCell *closestCell = l.closestLayer == LAYER_INVALID ? NULL : getUnitCell( l.closestLayer, l.closestNdx.x, l.closestNdx.y );
+	Bool ok = goalCell != NULL && parentCell != NULL && (closestCell != NULL || l.closestLayer == LAYER_INVALID);
+	for (Int list = 0; list < 2 && ok; ++list)
+	{
+		const std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+		std::vector<PathfindCell *> &out = list == 0 ? open : closed;
+		for (size_t i = 0; i < cells.size() && ok; ++i)
+		{
+			out[ i ] = getUnitCell( cells[ i ].layer, cells[ i ].cell.x, cells[ i ].cell.y );
+			ok = out[ i ] != NULL;
+		}
+	}
+	// every cell first gets its info (a unit's cell keeps the one it has), then its numbers and parent
+	size_t allocated[ 2 ] = { 0, 0 };
+	for (Int list = 0; list < 2 && ok; ++list)
+	{
+		const std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+		std::vector<PathfindCell *> &out = list == 0 ? open : closed;
+		for (size_t i = 0; i < cells.size() && ok; ++i)
+		{
+			ok = out[ i ]->allocateInfo( cells[ i ].cell );
+			if (ok)
+				allocated[ list ] = i + 1;
+		}
+	}
+	if (ok && l.goalHadInfo)
+		ok = goalCell->allocateInfo( l.s.goalCellNdx );
+	if (!ok)
+	{
+		for (Int list = 0; list < 2; ++list)
+		{
+			std::vector<PathfindCell *> &out = list == 0 ? open : closed;
+			for (size_t i = 0; i < allocated[ list ]; ++i)
+				out[ i ]->releaseInfo();
+		}
+		clearLoadedSearch();
+		return;
+	}
+	for (Int list = 0; list < 2; ++list)
+	{
+		const std::vector<LoadedSearchCell> &cells = list == 0 ? l.open : l.closed;
+		std::vector<PathfindCell *> &out = list == 0 ? open : closed;
+		for (size_t i = 0; i < cells.size(); ++i)
+		{
+			const LoadedSearchCell &c = cells[ i ];
+			out[ i ]->setLoadedSearchCosts( c.costSoFar, c.totalCost, c.travelSoFar, c.openBucket );
+			out[ i ]->setBlockedByAlly( c.blockedByAlly );
+			if (c.parentLayer == LAYER_INVALID)
+				out[ i ]->clearParentCell();
+			else
+				out[ i ]->setParentCellHierarchical( getUnitCell( c.parentLayer, c.parent.x, c.parent.y ) );
+		}
+	}
+	m_openList = PathfindCell::linkLoadedList( open.empty() ? NULL : &open[ 0 ], (Int)open.size(), TRUE );
+	m_closedList = PathfindCell::linkLoadedList( closed.empty() ? NULL : &closed[ 0 ], (Int)closed.size(), FALSE );
+	m_probeBestDistSqr = l.probeBestDistSqr;
+
+	m_search = l.s;
+	m_search.goalCell = goalCell;
+	m_search.parentCell = parentCell;
+	m_search.closestCell = closestCell;
+	m_search.result = NULL;
+	DEBUG_LOG(("Pathfinder load: the stopped search of unit %d carries on, %d open and %d closed cells\n", m_search.owner, (Int)open.size(), (Int)closed.size()));
+	l.open.clear();
+	l.closed.clear();
+}
 
 //-----------------------------------------------------------------------------
 /** What the pathfinder carries from one frame to the next beyond the map itself: the queue of
@@ -13961,7 +15107,8 @@ void Pathfinder::xferFlowState( Xfer *xfer )
 {
 	/* One line on disk, the layout saves have always had: human players' requests first, then the
 		 computer players'.  A load splits it by player type again, which reads a save from before there
-		 were two lines the same way.  Past one line's length the rest are left out; a unit still waiting
+		 were two lines the same way; from Pathfinder xfer 4 on, xfer splits it again where the human
+		 line ended, since a unit's owner can change while it waits.  Past one line's length the rest are left out; a unit still waiting
 		 for its path asks again when it loads (AIUpdateInterface::loadPostProcess). */
 	static ObjectID line[ PATHFIND_QUEUE_LEN ];
 	Int head = 0, tail = 0;
@@ -13987,9 +15134,11 @@ void Pathfinder::xferFlowState( Xfer *xfer )
 		// queueForPath turns away a unit already waiting by this, so it has to say who is
 		m_isQueuedForPath.assign( m_isQueuedForPath.size(), false );
 		const UnsignedInt now = TheGameLogic->getFrame();
+		m_loadedQueueLine.clear();		// kept for xfer, which from version 4 knows where the human line ends
 		for( Int slot = head; slot != tail; slot = ( slot + 1 ) % PATHFIND_QUEUE_LEN )
 		{
 			const ObjectID id = line[ slot ];
+			m_loadedQueueLine.push_back( id );
 			PathRequestRing &ring = pathRequestIsHuman( TheGameLogic->findObjectByID( id ) ) ? m_humanQueue : m_computerQueue;
 			ring.push( id, now );
 			const size_t index = (size_t)id;

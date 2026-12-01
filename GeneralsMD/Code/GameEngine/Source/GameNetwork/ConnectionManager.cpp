@@ -55,7 +55,10 @@
 #include "GameNetwork/CushionMetrics.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/NAT.h"
+#include "zhio.h"
 #include "GameNetwork/NetCommandWrapperList.h"
+#include "GameNetwork/NetPacket.h"
+#include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/NetworkUtil.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptActions.h"
@@ -63,6 +66,7 @@
 #include "GameLogic/VictoryConditions.h"
 #include "GameClient/DisconnectMenu.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/AllyViews.h"
 #include "Platform/StrdupAsWindows.h"
 
 #ifdef _INTERNAL
@@ -175,7 +179,36 @@ void ConnectionManager::init()
 		 the last one would be counted against them. */
 	for (i = 0; i < MAX_SLOTS; ++i) {
 		m_lastHeardFrom[i] = 0;
+		m_rejoinFrameFor[i] = 0;
+		m_rejoinLogFor[i] = FALSE;
+		m_rejoinLogFromFrame[i] = 0;
+		m_rejoinLogAttemptAsked[i] = 0;
+		m_rejoinLogAttemptSent[i] = -1;
+		m_absentSince[i] = 0;
+		m_forfeitSent[i] = FALSE;
+		m_lostShown[i] = FALSE;
 	}
+	m_rejoining = FALSE;
+	m_rejoinAccepted = FALSE;
+	m_rejoinAcceptFrame = 0;
+	m_rejoinRoomTaken = FALSE;
+	m_rejoinRoomFrame = 0;
+	m_rejoinRoomSeats = 0;
+	m_rejoinRoomRouter = 0;
+	m_rejoinLogSlot = MAX_SLOTS;
+	m_rejoinLogPath.clear();
+	m_rejoinLogArrived = FALSE;
+	m_rejoinLogTo = -1;
+	m_rejoinLogAtFrame = 0;
+	m_rejoinLogToFrom = 0;
+	m_rejoinLogToAttempt = 0;
+	m_rejoinCheckpointFrame = 0;
+	m_rejoinLogAttempt = 0;
+	m_rejoinLogWritten = 0;
+	m_rejoinLogTotal = 0;
+	m_rejoinLogChunks.clear();
+	m_packetFromAddr = 0;
+	m_awayNoticeSeconds = -1;
 	m_keepAliveRoundStart = 0;
 	m_keepAliveNextSlot = 0;
 
@@ -291,6 +324,581 @@ void ConnectionManager::destroyGameMessages() {
 }
 
 /**
+ * -rejoin (Network::finishRejoin): the frames this copy is about to play were never on its wire.  The
+ * opening zeroed the first run-ahead's frames for every slot (parseUserList), and a zeroed frame reads as
+ * ready with no orders, so a frame of the ring that lands on one of those would run without the room's.
+ */
+void ConnectionManager::forgetFrames() {
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		if (m_frameData[i] != NULL) {
+			m_frameData[i]->reset();
+		}
+	}
+	memset(m_cushionMeasured, 0, sizeof(m_cushionMeasured));
+	m_smallestPacketArrivalCushion = -1;
+	m_resendWatchFrame = 0;
+	m_resendWatchSince = 0;
+	m_resendLastRequest = 0;
+}
+
+/**
+ * The seat coming back asks every seat, over the connections it made at the start like any seat; the seats
+ * that dropped it hold no connection for it any more, so nobody acks it, and Network::feedRejoinFrame asks
+ * again every couple of seconds until the router answers.
+ */
+void ConnectionManager::setRejoining(Bool rejoining, Int logSlot, AsciiString logPath) {
+	m_rejoining = rejoining;
+	m_rejoinLogSlot = logSlot;
+	m_rejoinLogPath = logPath;
+	m_rejoinLogArrived = FALSE;
+	m_rejoinLogWritten = 0;
+	m_rejoinLogTotal = 0;
+	m_rejoinLogChunks.clear();
+}
+
+void ConnectionManager::askRejoinLogAgain(UnsignedInt fromFrame) {
+	++m_rejoinLogAttempt;
+	m_rejoinCheckpointFrame = fromFrame;
+	m_rejoinLogArrived = FALSE;
+	m_rejoinLogWritten = 0;
+	m_rejoinLogTotal = 0;
+	m_rejoinLogChunks.clear();
+	if (m_rejoinLogPath.isNotEmpty()) {
+		zh_remove(m_rejoinLogPath.str());
+	}
+	DEBUG_LOG(("ConnectionManager::askRejoinLogAgain - REJOIN attempt %u: the log from frame %u\n", m_rejoinLogAttempt, fromFrame));
+}
+
+/* The request carries the frame of the checkpoint the seat loaded in its execution frame, 0 for none, and in
+	 its player index the slot it asks the log of, with the attempt above the low byte. */
+void ConnectionManager::sendRejoinRequest() {
+	NetDestroyPlayerCommandMsg *msg = newInstance(NetDestroyPlayerCommandMsg);
+	msg->setNetCommandType(NETCOMMANDTYPE_REJOINREQUEST);
+	msg->setPlayerID(m_localSlot);
+	msg->setID(GenerateNextCommandID());
+	msg->setExecutionFrame(m_rejoinCheckpointFrame);
+	// named until the whole log is here: a seat that drops after the first chunk leaves it to be asked again
+	const UnsignedInt asked = isRejoinLogComplete() ? MAX_SLOTS : (UnsignedInt)m_rejoinLogSlot;
+	msg->setPlayerIndex((asked & 0xFF) | (m_rejoinLogAttempt << 8));
+	DEBUG_LOG(("ConnectionManager::sendRejoinRequest - REJOIN slot %d asks to come back, the log from slot %d from frame %u, attempt %u\n",
+		m_localSlot, m_rejoinLogSlot, m_rejoinCheckpointFrame, m_rejoinLogAttempt));
+	sendLocalCommandDirect(msg, allSlotsBut(m_localSlot));
+	msg->detach();
+}
+
+/**
+ * The packet router takes a dropped seat back.  The frame is the router's next execution frame, as a
+ * DestroyPlayer's is, so every seat runs the SEATREJOIN on it.  The seat is told the frame and the room
+ * in a packet of its own, sent straight to its address: the router has no connection to it until then.
+ * A request for a seat still in the lockstep waits for the drop; the seat keeps asking.
+ */
+void ConnectionManager::processRejoinRequest(NetCommandMsg *msg) {
+	const Int slot = (Int)msg->getPlayerID();
+	if ((slot < 0) || (slot >= MAX_SLOTS) || (slot == (Int)m_localSlot) || (TheGameInfo == NULL)) {
+		return;
+	}
+	const GameSlot *gameSlot = TheGameInfo->getConstSlot(slot);
+	if ((gameSlot == NULL) || !gameSlot->isHuman()) {
+		return;
+	}
+	/* Only from the seat's own address: online that is the vip match.rejoining gave it, set on every seat
+		 before the request can count (OnlineNoteRejoining). */
+	if ((m_packetFromAddr != 0) && (m_packetFromAddr != gameSlot->getIP())) {
+		DEBUG_LOG(("ConnectionManager::processRejoinRequest - REJOIN slot %d asks from %X, its address is %X; ignored\n",
+			slot, m_packetFromAddr, gameSlot->getIP()));
+		return;
+	}
+	// every seat: the one the log is asked of sends it once the room stands on the seat's frame
+	const UnsignedInt asked = ((NetDestroyPlayerCommandMsg *)msg)->getPlayerIndex();
+	if ((asked & 0xFF) == m_localSlot) {
+		const UnsignedInt attempt = asked >> 8;
+		m_rejoinLogFor[slot] = TRUE;
+		m_rejoinLogFromFrame[slot] = msg->getExecutionFrame();
+		m_rejoinLogAttemptAsked[slot] = attempt;
+		/* Asked again by a seat already taken back, a later attempt: its checkpoint played out other than
+			 recorded and it starts the match again, so the log goes once more, from the frame it names. */
+		const UnsignedInt from = m_disconnectManager->seatRejoiningFrom(slot);
+		if ((from != 0) && ((Int)attempt > m_rejoinLogAttemptSent[slot]) && (m_connections[slot] != NULL)) {
+			m_rejoinLogFor[slot] = FALSE;
+			m_rejoinLogAttemptSent[slot] = (Int)attempt;
+			m_rejoinLogTo = slot;
+			m_rejoinLogAtFrame = from;
+			m_rejoinLogToFrom = m_rejoinLogFromFrame[slot];
+			m_rejoinLogToAttempt = attempt;
+			DEBUG_LOG(("ConnectionManager::processRejoinRequest - REJOIN slot %d asks for its log again from frame %u, attempt %u\n",
+				slot, m_rejoinLogToFrom, attempt));
+		}
+	}
+	if (m_localSlot != m_packetRouterSlot) {
+		return;
+	}
+	if (m_forfeitSent[slot]) {
+		DEBUG_LOG(("ConnectionManager::processRejoinRequest - REJOIN slot %d asks to come back after its side forfeited; refused\n", slot));
+		return;
+	}
+	if ((m_rejoinFrameFor[slot] == 0) && (m_connections[slot] != NULL)) {
+		/* Taken back by a router that dropped before its REJOINROOM got through: the room as it stands, from
+			 its successor, for the seat still waiting on it. */
+		const UnsignedInt from = m_disconnectManager->seatRejoiningFrom(slot);
+		if (from != 0) {
+			sendRejoinRoom(slot, from);
+			return;
+		}
+		DEBUG_LOG(("ConnectionManager::processRejoinRequest - REJOIN slot %d asks to come back but is still in the lockstep\n", slot));
+		return;
+	}
+	/* Taken back on F and played past F + 1: the copy that came back has frames in the room, so a copy asking
+		 now (it died again) cannot be given F.  It waits for the drop like any silent seat and asks afresh. */
+	if ((m_rejoinFrameFor[slot] != 0) && (TheGameLogic->getFrame() > m_rejoinFrameFor[slot] + 1)) {
+		return;
+	}
+
+	if (m_rejoinFrameFor[slot] == 0) {
+		m_rejoinFrameFor[slot] = TheNetwork->getExecutionFrame() + 1;
+		NetDestroyPlayerCommandMsg *seat = newInstance(NetDestroyPlayerCommandMsg);
+		seat->setNetCommandType(NETCOMMANDTYPE_SEATREJOIN);
+		seat->setExecutionFrame(m_rejoinFrameFor[slot]);
+		seat->setPlayerID(m_localSlot);
+		seat->setID(GenerateNextCommandID());
+		seat->setPlayerIndex(slot);
+		DEBUG_LOG(("ConnectionManager::processRejoinRequest - REJOIN slot %d comes back: SEATREJOIN on frame %d, asked on frame %d\n",
+			slot, m_rejoinFrameFor[slot], TheGameLogic->getFrame()));
+		sendLocalCommand(seat);
+		seat->detach();
+	}
+
+	// the frame alone: the room as it takes the seat back follows on F (REJOINROOM, readmitPlayer)
+	NetDestroyPlayerCommandMsg *accept = newInstance(NetDestroyPlayerCommandMsg);
+	accept->setNetCommandType(NETCOMMANDTYPE_REJOINACCEPT);
+	accept->setExecutionFrame(m_rejoinFrameFor[slot]);
+	accept->setPlayerID(m_localSlot);
+	accept->setID(GenerateNextCommandID());
+	accept->setPlayerIndex(0);
+	NetCommandRef *ref = NEW_NETCOMMANDREF(accept);
+	ref->setRelay(slotBit(slot));
+	NetPacket *packet = newInstance(NetPacket);
+	packet->init();
+	packet->setAddress(gameSlot->getIP(), gameSlot->getPort());
+	if (packet->addCommand(ref)) {
+		m_transport->queueSend(packet->getAddr(), packet->getPort(), packet->getData(), packet->getLength());
+	}
+	packet->deleteInstance();
+	ref->deleteInstance();
+	accept->detach();
+}
+
+/**
+ * The router's frame.  A later answer with another frame wins until the room has taken the seat back: the
+ * router that named the first may have dropped before it, and its successor names a new one.
+ */
+void ConnectionManager::processRejoinAccept(NetCommandMsg *msg) {
+	if (!m_rejoining || m_rejoinRoomTaken || (m_rejoinAccepted && m_rejoinAcceptFrame == msg->getExecutionFrame())) {
+		return;
+	}
+	m_rejoinAccepted = TRUE;
+	m_rejoinAcceptFrame = msg->getExecutionFrame();
+	DEBUG_LOG(("ConnectionManager::processRejoinAccept - REJOIN router %d takes this seat back on frame %d\n",
+		msg->getPlayerID(), m_rejoinAcceptFrame));
+}
+
+/// sent by the router as it runs SEATREJOIN: whoever it is then, and whoever plays from the next frame
+void ConnectionManager::processRejoinRoom(NetCommandMsg *msg) {
+	if (!m_rejoining || m_rejoinRoomTaken) {
+		return;
+	}
+	m_rejoinRoomTaken = TRUE;
+	m_rejoinRoomFrame = msg->getExecutionFrame();
+	m_rejoinRoomSeats = ((NetDestroyPlayerCommandMsg *)msg)->getPlayerIndex();
+	m_rejoinRoomRouter = msg->getPlayerID();
+	m_rejoinAccepted = TRUE;
+	m_rejoinAcceptFrame = m_rejoinRoomFrame;
+	DEBUG_LOG(("ConnectionManager::processRejoinRoom - REJOIN the room took this seat back on frame %d, seats 0x%X, router %d\n",
+		m_rejoinRoomFrame, m_rejoinRoomSeats, m_rejoinRoomRouter));
+}
+
+/* A REJOINLOG is one chunk of the log: this header, then its bytes.  Chunks end where a frame's commands start,
+	 so every frame below the chunk's held count is whole once the chunk is on disk. */
+struct RejoinLogChunkHeader
+{
+	char magic[4];							///< "RJT1"
+	UnsignedInt attempt;				///< the ask it answers (askRejoinLogAgain)
+	UnsignedInt offset;					///< where its bytes go in the log
+	UnsignedInt held;						///< the frames the log holds whole up to its end
+	UnsignedInt total;					///< the whole log's length
+};
+static const char REJOIN_LOG_CHUNK_MAGIC[4] = { 'R', 'J', 'T', '1' };
+enum { REJOIN_LOG_CHUNK_BYTES = 48 * 1024 };
+
+/**
+ * A chunk of the replay of the seat the log was asked of, written where the feed opens it.  The chunks are
+ * written in order, each with the frame count after it in the header, so the feed plays what is whole while
+ * the rest is on its way; one that comes ahead of its turn waits here.
+ */
+void ConnectionManager::processRejoinLog(NetCommandMsg *msg) {
+	if (!m_rejoining || ((Int)msg->getPlayerID() != m_rejoinLogSlot) || m_rejoinLogPath.isEmpty()) {
+		return;
+	}
+	NetFileCommandMsg *file = (NetFileCommandMsg *)msg;
+	RejoinLogChunkHeader header;
+	if (file->getFileLength() < sizeof(header)) {
+		return;
+	}
+	memcpy(&header, file->getFileData(), sizeof(header));
+	if (memcmp(header.magic, REJOIN_LOG_CHUNK_MAGIC, sizeof(header.magic)) != 0 || header.attempt != m_rejoinLogAttempt) {
+		DEBUG_LOG(("ConnectionManager::processRejoinLog - REJOIN a chunk of attempt %u dropped, this is attempt %u\n", header.attempt, m_rejoinLogAttempt));
+		return;
+	}
+	if (header.offset < m_rejoinLogWritten || m_rejoinLogChunks.count(header.offset) != 0) {
+		return;		// a chunk had already
+	}
+	const char *bytes = (const char *)file->getFileData() + sizeof(header);
+	m_rejoinLogChunks[header.offset] = std::make_pair(header.held, std::vector<char>(bytes, bytes + file->getFileLength() - sizeof(header)));
+	m_rejoinLogTotal = header.total;
+
+	while (!m_rejoinLogChunks.empty() && m_rejoinLogChunks.begin()->first == m_rejoinLogWritten) {
+		const UnsignedInt held = m_rejoinLogChunks.begin()->second.first;
+		const std::vector<char> &data = m_rejoinLogChunks.begin()->second.second;
+		FILE *out = zh_fopen(m_rejoinLogPath.str(), m_rejoinLogWritten == 0 ? "wb" : "r+b");
+		if (out == NULL) {
+			DEBUG_LOG(("ConnectionManager::processRejoinLog - REJOIN cannot write '%s'\n", m_rejoinLogPath.str()));
+			return;
+		}
+		fseek(out, (long)m_rejoinLogWritten, SEEK_SET);
+		const Bool written = data.empty() || fwrite(&data[0], data.size(), 1, out) == 1;
+		// the frame count the feed reads, for the frames whole now
+		Bool counted = m_rejoinLogWritten + data.size() > RecorderClass::replayFramesOffset() + sizeof(held)
+			&& fseek(out, (long)RecorderClass::replayFramesOffset(), SEEK_SET) == 0 && fwrite(&held, sizeof(held), 1, out) == 1;
+		fclose(out);
+		if (!written || !counted) {
+			DEBUG_LOG(("ConnectionManager::processRejoinLog - REJOIN could not write a chunk to '%s'\n", m_rejoinLogPath.str()));
+			return;
+		}
+		m_rejoinLogWritten += (UnsignedInt)data.size();
+		m_rejoinLogArrived = TRUE;
+		DEBUG_LOG(("ConnectionManager::processRejoinLog - REJOIN %u of %u bytes of slot %d's replay, frames to %u whole, at %u ms\n",
+			m_rejoinLogWritten, m_rejoinLogTotal, m_rejoinLogSlot, held, (UnsignedInt)Clock_Milliseconds()));
+		m_rejoinLogChunks.erase(m_rejoinLogChunks.begin());
+	}
+}
+
+Bool ConnectionManager::getRejoinAccept(UnsignedInt &frame) const {
+	frame = m_rejoinAcceptFrame;
+	return m_rejoinAccepted;
+}
+
+Bool ConnectionManager::getRejoinRoom(UnsignedInt &frame, UnsignedInt &seats, UnsignedInt &router) const {
+	frame = m_rejoinRoomFrame;
+	seats = m_rejoinRoomSeats;
+	router = m_rejoinRoomRouter;
+	return m_rejoinRoomTaken;
+}
+
+/**
+ * The room as the router described it, on the frame this seat joins: a seat that left meanwhile is let go
+ * without a word on the screen, the router is the router's own, and the fallback plan is what every seat
+ * left of it, the seat coming back at its end (readmitPlayer appends it).
+ */
+void ConnectionManager::takeRejoinAccept(UnsignedInt seats, UnsignedInt router) {
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		if ((i == (Int)m_localSlot) || (seats & (1u << i))) {
+			continue;
+		}
+		if (m_frameData[i] != NULL) {
+			m_frameData[i]->deleteInstance();
+			m_frameData[i] = NULL;
+		}
+		if (m_connections[i] != NULL) {
+			DEBUG_LOG(("ConnectionManager::takeRejoinAccept - REJOIN slot %d is not in the room any more\n", i));
+			m_connections[i]->deleteInstance();
+			m_connections[i] = NULL;
+			// ponytail: counted away from here, not from its own drop, which only the room saw; the forfeit comes late, never early
+			m_absentSince[i] = max(TheGameLogic->getFrame(), (UnsignedInt)1);
+		}
+	}
+	Int kept = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		const Int slot = (Int)m_packetRouterFallback[i];
+		if ((slot >= 0) && (slot < MAX_SLOTS) && (slot != (Int)m_localSlot) && (seats & (1u << slot))) {
+			m_packetRouterFallback[kept++] = slot;
+		}
+	}
+	m_packetRouterFallback[kept++] = m_localSlot;
+	while (kept < MAX_SLOTS) {
+		m_packetRouterFallback[kept++] = -1;
+	}
+	m_packetRouterSlot = router;
+	m_rejoining = FALSE;
+	m_rejoinAccepted = FALSE;
+	m_rejoinRoomTaken = FALSE;
+	DEBUG_LOG(("ConnectionManager::takeRejoinAccept - REJOIN seats 0x%X, router %d\n", seats, router));
+}
+
+/**
+ * SEATREJOIN, run by every seat on the same frame F.  The seat plays again from fromFrame, F + 1: frame F's
+ * commands are already on their way to the logic, so the room's first wait on it is fromFrame, where it
+ * stands until the seat has played up to there and sent its frames.  Our own frames from there on go to
+ * it now; the queues that hold them have nobody else to give them to, and a resend request covers the rest.
+ * Nothing in the logic hears of it: the seat's side stood on the map the whole time.
+ */
+void ConnectionManager::readmitPlayer(Int slot, UnsignedInt fromFrame) {
+	if ((slot < 0) || (slot >= MAX_SLOTS) || (slot == (Int)m_localSlot) || (TheGameInfo == NULL)) {
+		return;
+	}
+	GameSlot *gameSlot = TheGameInfo->getSlot(slot);
+	if ((gameSlot == NULL) || !gameSlot->isHuman()) {
+		return;
+	}
+	/* What a seat that left by the quit menu leaves behind goes when its queue empties or on its quit frame,
+		 which differ from seat to seat; every seat starts it afresh here alike. */
+	if (m_frameData[slot] != NULL) {
+		m_frameData[slot]->deleteInstance();
+		m_frameData[slot] = NULL;
+	}
+	if (m_connections[slot] != NULL) {
+		DEBUG_LOG(("ConnectionManager::readmitPlayer - REJOIN slot %d still had a connection, made again\n", slot));
+		m_connections[slot]->deleteInstance();
+		m_connections[slot] = NULL;
+	}
+
+	m_connections[slot] = newInstance(Connection)();
+	m_connections[slot]->init();
+	m_connections[slot]->attachTransport(m_transport);
+	m_connections[slot]->setUser(newInstance(User)(gameSlot->getName(), gameSlot->getIP(), gameSlot->getPort()));
+	m_frameData[slot] = newInstance(FrameDataManager)(FALSE);
+	m_frameData[slot]->init();
+	m_frameData[slot]->reset();
+	m_lastHeardFrom[slot] = Clock_Milliseconds();
+	m_lostShown[slot] = FALSE;
+	m_fpsAverages[slot] = -1;
+	m_latencyAverages[slot] = 0.0;
+	m_latencyJitters[slot] = 0.0;
+
+	// to the end of the fallback plan, out of wherever it still stood, and the plan cut to the seats playing,
+	// as takeRejoinAccept builds it on the seat coming back
+	Int end = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		const Int entry = (Int)m_packetRouterFallback[i];
+		if ((entry >= 0) && (entry < MAX_SLOTS) && (entry != slot) && ((entry == (Int)m_localSlot) || (m_connections[entry] != NULL))) {
+			m_packetRouterFallback[end++] = entry;
+		}
+	}
+	if (end < MAX_SLOTS) {
+		m_packetRouterFallback[end++] = slot;
+	}
+	while (end < MAX_SLOTS) {
+		m_packetRouterFallback[end++] = -1;
+	}
+
+	gameSlot->markAsReconnected();
+	m_absentSince[slot] = 0;
+	m_disconnectManager->seatRejoining(slot, fromFrame, this);
+	DEBUG_LOG(("ConnectionManager::readmitPlayer - REJOIN slot %d is back in the lockstep from frame %d, on frame %d\n", slot, fromFrame, TheGameLogic->getFrame()));
+	sendFrameDataToPlayer(slot, fromFrame);
+
+	/* The router tells the seat the room as it stands now, on F: a seat that dropped between its answer and
+		 F is not in it, and the router may be another than the one that answered. */
+	if (m_localSlot == m_packetRouterSlot) {
+		sendRejoinRoom(slot, fromFrame);
+	}
+	if (m_rejoinLogFor[slot]) {
+		m_rejoinLogFor[slot] = FALSE;
+		m_rejoinLogTo = slot;
+		m_rejoinLogAtFrame = fromFrame;
+		m_rejoinLogToFrom = m_rejoinLogFromFrame[slot];
+		m_rejoinLogToAttempt = m_rejoinLogAttemptAsked[slot];
+		m_rejoinLogAttemptSent[slot] = (Int)m_rejoinLogAttemptAsked[slot];
+	}
+}
+
+/// REJOINROOM: the seats in the lockstep, this router, and the frame the seat was taken back on
+void ConnectionManager::sendRejoinRoom(Int slot, UnsignedInt fromFrame) {
+	UnsignedInt seats = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		if ((i == (Int)m_localSlot) || ((m_frameData[i] != NULL) && !m_frameData[i]->getIsQuitting())) {
+			seats |= (1u << i);
+		}
+	}
+	NetDestroyPlayerCommandMsg *room = newInstance(NetDestroyPlayerCommandMsg);
+	room->setNetCommandType(NETCOMMANDTYPE_REJOINROOM);
+	room->setExecutionFrame(fromFrame - 1);
+	room->setPlayerID(m_localSlot);
+	room->setID(GenerateNextCommandID());
+	room->setPlayerIndex(seats);
+	sendLocalCommandDirect(room, slotBit(slot));
+	room->detach();
+}
+
+/**
+ * Our replay to the seat coming back, once our logic stands on the first frame it plays: every frame it
+ * has to play is in the file then, and we write no more until it has joined.  A seat that loaded its own
+ * checkpoint gets the header and the frames from that checkpoint on, the rest the whole file.  It goes in
+ * chunks cut where a frame starts, each a command of its own split into wrapper pieces like a map transfer
+ * and acked piece by piece, so the seat plays the first while the others are on their way.
+ */
+void ConnectionManager::sendPendingRejoinLog() {
+	if ((m_rejoinLogTo < 0) || (TheGameLogic->getFrame() < m_rejoinLogAtFrame)) {
+		return;
+	}
+	const Int to = m_rejoinLogTo;
+	m_rejoinLogTo = -1;
+	if ((m_connections[to] == NULL) || m_connections[to]->isQuitting()) {
+		return;
+	}
+	std::vector<char> bytes;
+	UnsignedInt headerBytes = 0;
+	UnsignedInt held = 0;
+	std::vector<RecorderClass::FrameStart> starts;
+	if (!TheRecorder->buildRejoinTail(m_rejoinLogToFrom, bytes, headerBytes, starts, held) || bytes.size() <= headerBytes) {
+		DEBUG_LOG(("ConnectionManager::sendPendingRejoinLog - REJOIN no replay to send slot %d ('%s')\n", to, TheRecorder->getRecordingPath().str()));
+		return;
+	}
+
+	Int chunks = 0;
+	UnsignedInt begin = 0;
+	size_t next = 0;		// the first frame start past begin
+	while (begin < bytes.size()) {
+		// the chunk ends on the last frame start that fits, or on the first one past begin when none does
+		while (next < starts.size() && starts[next].offset <= begin) {
+			++next;
+		}
+		size_t end = next;
+		while (end + 1 < starts.size() && starts[end + 1].offset <= begin + REJOIN_LOG_CHUNK_BYTES) {
+			++end;
+		}
+		UnsignedInt stop = (UnsignedInt)bytes.size();
+		UnsignedInt chunkHeld = held;
+		if (end < starts.size() && bytes.size() > begin + REJOIN_LOG_CHUNK_BYTES) {
+			stop = starts[end].offset;
+			chunkHeld = starts[end].frame;
+		}
+		if (begin == 0) {
+			memcpy(&bytes[RecorderClass::replayFramesOffset()], &chunkHeld, sizeof(chunkHeld));
+		}
+
+		RejoinLogChunkHeader header;
+		memcpy(header.magic, REJOIN_LOG_CHUNK_MAGIC, sizeof(header.magic));
+		header.attempt = m_rejoinLogToAttempt;
+		header.offset = begin;
+		header.held = chunkHeld;
+		header.total = (UnsignedInt)bytes.size();
+		std::vector<UnsignedByte> chunk(sizeof(header) + (stop - begin));
+		memcpy(&chunk[0], &header, sizeof(header));
+		memcpy(&chunk[sizeof(header)], &bytes[begin], stop - begin);
+
+		NetFileCommandMsg *log = newInstance(NetFileCommandMsg);
+		log->setNetCommandType(NETCOMMANDTYPE_REJOINLOG);
+		log->setPlayerID(m_localSlot);
+		log->setID(GenerateNextCommandID());
+		log->setPortableFilename("rejoin.rep");
+		log->setFileData(&chunk[0], (UnsignedInt)chunk.size());
+		sendLocalCommandDirect(log, slotBit(to));
+		log->detach();
+		++chunks;
+		begin = stop;
+	}
+	DEBUG_LOG(("ConnectionManager::sendPendingRejoinLog - REJOIN %u bytes of our replay, frames %u to %u, to slot %d in %d chunks on frame %d, attempt %u\n",
+		(UnsignedInt)bytes.size(), m_rejoinLogToFrom, held, to, chunks, TheGameLogic->getFrame(), m_rejoinLogToAttempt));
+}
+
+/// DestroyPlayer for a seat that forfeits, as the drop of a seat voted out sends it
+void ConnectionManager::sendPlayerForfeit(Int slot) {
+	NetDestroyPlayerCommandMsg *netmsg = newInstance(NetDestroyPlayerCommandMsg);
+	netmsg->setExecutionFrame(TheNetwork->getExecutionFrame() + 1);
+	netmsg->setPlayerID(m_localSlot);
+	netmsg->setID(GenerateNextCommandID());
+	netmsg->setPlayerIndex(slot);
+	DEBUG_LOG(("ConnectionManager::sendPlayerForfeit - FORFEIT slot %d, away since frame %d, DestroyPlayer for frame %d on frame %d\n",
+		slot, m_absentSince[slot], netmsg->getExecutionFrame(), TheGameLogic->getFrame()));
+	sendLocalCommand(netmsg);
+	netmsg->detach();
+}
+
+/**
+ * A seat that left the lockstep keeps its side, idle (DisconnectManager::updateDisconnectStatus).  Once
+ * every enemy of a seat still playing has been away FORFEIT_FRAMES, the seats away lose: the router sends
+ * their DestroyPlayer, a frame-synchronized command, so every seat, the replay and a seat coming back later
+ * play it on the same frame, and the match is decided the usual way.  A seat that comes back first stops
+ * the count (readmitPlayer), and one asking to come back stays (m_rejoinFrameFor).  Every seat still
+ * playing shows the count down on its own screen.
+ */
+void ConnectionManager::updateAbsentSeats() {
+	const UnsignedInt FORFEIT_FRAMES = 5 * 60 * LOGICFRAMES_PER_SECOND;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	Int shownSeconds = -1;
+	UnicodeString shownName;
+	for (Int p = 0; p < MAX_SLOTS; ++p) {
+		if ((p != (Int)m_localSlot) && ((m_connections[p] == NULL) || m_connections[p]->isQuitting())) {
+			continue;
+		}
+		AsciiString name;
+		name.format("player%d", p);
+		Player *present = ThePlayerList->findPlayerWithNameKey(TheNameKeyGenerator->nameToKey(name));
+		if ((present == NULL) || !present->isPlayerActive()) {
+			continue;
+		}
+		Bool anyEnemy = FALSE;
+		Bool allAway = TRUE;
+		UnsignedInt latest = 0;
+		Int awaySlot = -1;
+		for (Int i = 0; (i < ThePlayerList->getPlayerCount()) && allAway; ++i) {
+			Player *other = ThePlayerList->getNthPlayer(i);
+			if ((other == NULL) || (other == present) || !other->isPlayableSide() || !other->isPlayerActive() ||
+					(present->getRelationship(other->getDefaultTeam()) != ENEMIES)) {
+				continue;
+			}
+			anyEnemy = TRUE;
+			const Int slot = ThePlayerList->getSlotIndex(other->getPlayerIndex());
+			if ((slot < 0) || (slot >= MAX_SLOTS) || (m_absentSince[slot] == 0) || (m_rejoinFrameFor[slot] != 0)) {
+				allAway = FALSE;
+				break;
+			}
+			latest = max(latest, m_absentSince[slot]);
+			awaySlot = slot;
+		}
+		if (!anyEnemy || !allAway) {
+			continue;
+		}
+
+		const UnsignedInt due = latest + FORFEIT_FRAMES;
+		if (frame >= due) {
+			if (m_localSlot == m_packetRouterSlot) {
+				for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
+					Player *other = ThePlayerList->getNthPlayer(i);
+					if ((other == NULL) || (other == present) || !other->isPlayableSide() || !other->isPlayerActive() ||
+							(present->getRelationship(other->getDefaultTeam()) != ENEMIES)) {
+						continue;
+					}
+					const Int slot = ThePlayerList->getSlotIndex(other->getPlayerIndex());
+					if ((slot >= 0) && (slot < MAX_SLOTS) && !m_forfeitSent[slot]) {
+						m_forfeitSent[slot] = TRUE;
+						sendPlayerForfeit(slot);
+					}
+				}
+			}
+		} else if (p == (Int)m_localSlot) {
+			shownSeconds = (Int)((due - frame + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND);
+			if ((awaySlot >= 0) && (TheGameInfo != NULL) && (TheGameInfo->getConstSlot(awaySlot) != NULL)) {
+				shownName = TheGameInfo->getConstSlot(awaySlot)->getName();
+			}
+		}
+	}
+
+	// the notice: each whole minute, then at 30 and 10 seconds
+	if (shownSeconds < 0) {
+		m_awayNoticeSeconds = -1;
+		return;
+	}
+	const Bool due = (m_awayNoticeSeconds < 0) || ((shownSeconds % 60 == 0) && (shownSeconds != m_awayNoticeSeconds)) ||
+		((shownSeconds == 30 || shownSeconds == 10) && (shownSeconds != m_awayNoticeSeconds));
+	if (due) {
+		m_awayNoticeSeconds = shownSeconds;
+		UnicodeString text;
+		text.format(TheGameText->fetch("GUI:RejoinAwayForfeit"), shownName.str(), shownSeconds / 60, shownSeconds % 60);
+		TheInGameUI->message(UnicodeString(u"%ls"), text.str());
+	}
+}
+
+/**
  * ConnectionManager::doRelay()
  * Takes what the transport received, breaks it into commands, acks and processes each one.  Nothing
  * is passed on any more: every player sends each of its commands to every other player itself.
@@ -320,12 +928,14 @@ void ConnectionManager::doRelay() {
 			UnsignedInt senderSlot = MAX_SLOTS;
 			UnsignedInt addressSlot = MAX_SLOTS;
 			Int addressMatches = 0;
+			Bool exactSender = FALSE;	// address and port both: only then is the author check below fair
 			for (Int s = 0; s < MAX_SLOTS; ++s) {
 				if ((m_connections[s] == NULL) || (m_connections[s]->getUser()->GetIPAddr() != m_transport->m_inBuffer[i].addr)) {
 					continue;
 				}
 				if (m_connections[s]->getUser()->GetPort() == m_transport->m_inBuffer[i].port) {
 					senderSlot = s;
+					exactSender = TRUE;
 					break;
 				}
 				addressSlot = s;
@@ -360,12 +970,48 @@ void ConnectionManager::doRelay() {
 					 and nobody forwards for anybody. */
 				cmd->setRelay(cmd->getRelay() & slotBit(m_localSlot));
 
+				/* Coming back, the frames on the wire are far ahead of the one played here: left unacked,
+					 they wait in their senders' queues until this seat joins on the frame they belong to. */
+				/* A wrapper's pieces are acked as ever, since the log comes in them: a frame-synchronized command
+					 put back together from pieces while coming back is lost, and the frame's resend request after
+					 the join brings it again. */
+				if (m_rejoining && IsCommandSynchronized(cmd->getCommand()->getNetCommandType())) {
+					cmd = cmd->getNext();
+					continue;
+				}
+
+				/* The sender has to be the author.  A frame resend answer (sendSlotFrameToPlayer, a rejoin's
+					 readmitPlayer included) carries other seats' frame-synchronized commands and frame infos, and a
+					 big one of them goes in wrapper pieces under its author's id, so those may come from anybody
+					 in the room; nothing else may, and nobody ever sends us our own commands.  Judged only on an
+					 exact address and port: the address-only guess (a remapped port) would pin a rejoiner's
+					 REJOINREQUEST, from a seat with no connection yet, on another player behind the same address
+					 and drop it.  Anything else is judged by nobody, as before. */
+				if (exactSender && (senderSlot < MAX_SLOTS)) {
+					NetCommandMsg *carried = cmd->getCommand();
+					const UnsignedInt author = carried->getPlayerID();
+					const NetCommandType type = carried->getNetCommandType();
+					const Bool mayBeAnotherSeats = IsCommandSynchronized(type) || (type == NETCOMMANDTYPE_WRAPPER);
+					if ((author != senderSlot) && ((author == m_localSlot) || !mayBeAnotherSeats)) {
+						static Int s_reportedForgedAuthor = 0;
+						if (s_reportedForgedAuthor < 8) {
+							++s_reportedForgedAuthor;
+							DEBUG_LOG(("ConnectionManager::doRelay - player %d sent a %s under player %d's id, dropped\n",
+								senderSlot, GetAsciiNetCommandType(type).str(), author));
+						}
+						cmd = cmd->getNext();
+						continue;
+					}
+				}
+
 				if (CommandRequiresAck(cmd->getCommand())) {
 					ackCommand(cmd, m_localSlot, senderSlot);
 				}
+				m_packetFromAddr = m_transport->m_inBuffer[i].addr;
 				if (!processNetCommand(cmd)) {
 					sendRemoteCommand(cmd);
 				}
+				m_packetFromAddr = 0;
 				cmd = cmd->getNext();
 			}
 
@@ -385,6 +1031,10 @@ void ConnectionManager::doRelay() {
 	NetCommandRef *cmd = cmdList->getFirstMessage();
 	while (cmd != NULL) {
 		cmd->setRelay(cmd->getRelay() & slotBit(m_localSlot));
+		if (m_rejoining && IsCommandSynchronized(cmd->getCommand()->getNetCommandType())) {
+			cmd = cmd->getNext();
+			continue;
+		}
 		if (CommandRequiresAck(cmd->getCommand())) {
 			ackCommand(cmd, m_localSlot);
 		}
@@ -416,6 +1066,24 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 
 		processAck(msg);
 		return FALSE;
+	}
+
+	// from a seat that left the lockstep, so before the test that ignores such a seat
+	if (msg->getNetCommandType() == NETCOMMANDTYPE_REJOINREQUEST) {
+		processRejoinRequest(msg);
+		return TRUE;
+	}
+	if (msg->getNetCommandType() == NETCOMMANDTYPE_REJOINACCEPT) {
+		processRejoinAccept(msg);
+		return TRUE;
+	}
+	if (msg->getNetCommandType() == NETCOMMANDTYPE_REJOINROOM) {
+		processRejoinRoom(msg);
+		return TRUE;
+	}
+	if (msg->getNetCommandType() == NETCOMMANDTYPE_REJOINLOG) {
+		processRejoinLog(msg);
+		return TRUE;
 	}
 
 	if ((m_connections[msg->getPlayerID()] == NULL) && (msg->getPlayerID() != m_localSlot)) {
@@ -498,6 +1166,12 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 	if (msg->getNetCommandType() == NETCOMMANDTYPE_CHAT) {
 		processChat((NetChatCommandMsg *)msg);
 		return FALSE;
+	}
+
+	// drawn on arrival and never relayed: every command goes straight to each player
+	if (msg->getNetCommandType() == NETCOMMANDTYPE_ALLYVIEW) {
+		processAllyView((NetAllyViewCommandMsg *)msg);
+		return TRUE;
 	}
 
 	if (msg->getNetCommandType() == NETCOMMANDTYPE_FILE) {
@@ -910,6 +1584,12 @@ void ConnectionManager::processAck(NetCommandMsg *msg) {
  */
 PlayerLeaveCode ConnectionManager::processPlayerLeave(NetPlayerLeaveCommandMsg *msg) {
 	UnsignedByte playerID = msg->getLeavingPlayerID();
+	/* Only a seat says it leaves (handleLocalPlayerLeaving): a leave naming another seat, or no seat, is
+		 refused on every machine alike, since every machine runs the same command on the same frame. */
+	if ((playerID >= MAX_SLOTS) || ((UnsignedInt)playerID != msg->getPlayerID())) {
+		DEBUG_LOG(("ConnectionManager::processPlayerLeave() - player %d says player %d leaves, refused\n", msg->getPlayerID(), playerID));
+		return PLAYERLEAVECODE_UNKNOWN;
+	}
 	if ((playerID != m_localSlot) && (m_connections[playerID] != NULL)) {
 		DEBUG_LOG(("ConnectionManager::processPlayerLeave() - setQuitting() on player %d on frame %d\n", playerID, TheGameLogic->getFrame()));
 		m_connections[playerID]->setQuitting();
@@ -1660,13 +2340,47 @@ void ConnectionManager::doKeepAlive() {
 	}
 }
 
-PlayerLeaveCode ConnectionManager::disconnectPlayer(Int slot) {
+void ConnectionManager::showPlayerLine(Int slot, const char *label) {
+	UnicodeString unicodeName = getPlayerName(slot);
+	if (unicodeName.getLength() == 0) {
+		return;
+	}
+	UnicodeString line;
+	line.format( TheGameText->fetch( label ), unicodeName.str() );
+	AsciiString slotName;
+	slotName.format( "player%d", slot );
+	Player *player = ThePlayerList->findPlayerWithNameKey( TheNameKeyGenerator->nameToKey( slotName ) );
+	if( player )
+		TheInGameUI->playerMessage( player, line );
+	else
+		TheInGameUI->message( UnicodeString( u"%ls" ), line.str() );
+
+	// People are boneheads. Also play a sound
+	static AudioEventRTS leftGameSound("GUIMessageReceived");
+	TheAudio->addAudioEvent(&leftGameSound);
+}
+
+/* A seat that went quiet reads "lost connection" because it can come back; when its side is destroyed after
+	 that (the 5-minute forfeit) it has left for good, and says so then. */
+void ConnectionManager::notePlayerGone(Int slot) {
+	if ((slot < 0) || (slot >= MAX_SLOTS) || !m_lostShown[slot]) {
+		return;
+	}
+	m_lostShown[slot] = FALSE;
+	showPlayerLine(slot, "Network:PlayerLeftGame");
+}
+
+PlayerLeaveCode ConnectionManager::disconnectPlayer(Int slot, Bool mayComeBack) {
 	// Need to do the deletion of the slot's connection and frame data here.
 	PlayerLeaveCode retval = PLAYERLEAVECODE_CLIENT;
 	DEBUG_LOG(("ConnectionManager::disconnectPlayer - disconnecting slot %d on frame %d\n", slot, TheGameLogic->getFrame()));
 
 	if ((slot < 0) || (slot >= MAX_SLOTS)) {
 		return PLAYERLEAVECODE_UNKNOWN;
+	}
+	m_rejoinFrameFor[slot] = 0;		// a seat that comes back after this is a new return, on a new frame
+	if ((slot != (Int)m_localSlot) && (m_absentSince[slot] == 0)) {
+		m_absentSince[slot] = max(TheGameLogic->getFrame(), (UnsignedInt)1);		// every seat drops it on one frame
 	}
 
 	if (TheGameInfo)
@@ -1680,22 +2394,9 @@ PlayerLeaveCode ConnectionManager::disconnectPlayer(Int slot) {
 		}
 	}
 
-	UnicodeString unicodeName;
-	unicodeName = getPlayerName(slot);
-	if (unicodeName.getLength() > 0 && m_connections[slot]) {
-		UnicodeString left;
-		left.format( TheGameText->fetch( "Network:PlayerLeftGame" ), unicodeName.str() );
-		AsciiString slotName;
-		slotName.format( "player%d", slot );
-		Player *player = ThePlayerList->findPlayerWithNameKey( TheNameKeyGenerator->nameToKey( slotName ) );
-		if( player )
-			TheInGameUI->playerMessage( player, left );
-		else
-			TheInGameUI->message( UnicodeString( u"%ls" ), left.str() );
-
-		// People are boneheads. Also play a sound
-		static AudioEventRTS leftGameSound("GUIMessageReceived");
-		TheAudio->addAudioEvent(&leftGameSound);
+	if (m_connections[slot]) {
+		showPlayerLine(slot, mayComeBack ? "Network:PlayerLostConnection" : "Network:PlayerLeftGame");
+		m_lostShown[slot] = mayComeBack;
 	}
 
 	if ((m_frameData[slot] != NULL) && (m_frameData[slot]->getIsQuitting() == FALSE)) {
@@ -2059,6 +2760,35 @@ void ConnectionManager::sendChat(UnicodeString text, SlotMask playerMask, Unsign
 	processChat(msg);
 
 	msg->detach();
+}
+
+/**
+ * The local cursor and camera to the players in the mask.  Nothing acks this and nothing resends it:
+ * a lost one is replaced by the next a tenth of a second later.  The caller builds the mask from the
+ * local player's own alliances, so an enemy is never sent one; the receiver checks again.
+ */
+void ConnectionManager::sendAllyView(const Short *coords, SlotMask playerMask)
+{
+	NetAllyViewCommandMsg *msg = newInstance(NetAllyViewCommandMsg);
+	for (Int c = 0; c < NetAllyViewCommandMsg::COORD_COUNT; ++c) {
+		msg->setCoord(c, coords[c]);
+	}
+	msg->setPlayerID(m_localSlot);
+	msg->setID(0);
+	msg->setExecutionFrame(0);
+
+	sendLocalCommand(msg, playerMask & allSlotsBut(m_localSlot));
+
+	msg->detach();
+}
+
+void ConnectionManager::processAllyView(NetAllyViewCommandMsg *msg)
+{
+	Short coords[NetAllyViewCommandMsg::COORD_COUNT];
+	for (Int c = 0; c < NetAllyViewCommandMsg::COORD_COUNT; ++c) {
+		coords[c] = msg->getCoord(c);
+	}
+	AllyViews_note(msg->getPlayerID(), coords);
 }
 
 void ConnectionManager::sendDisconnectChat(UnicodeString text) {

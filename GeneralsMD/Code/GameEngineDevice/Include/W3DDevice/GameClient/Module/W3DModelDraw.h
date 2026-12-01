@@ -58,6 +58,7 @@ public:
 #include "Common/SparseMatchFinder.h"
 #include "GameClient/ParticleSys.h"
 #include "Common/STLTypedefs.h"
+#include "W3DDevice/GameClient/W3DRagdoll.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Thing;
@@ -65,6 +66,9 @@ class RenderObjClass;
 class Shadow;
 class TerrainTracksRenderObjClass;
 class HAnimClass;
+class CameraClass;
+class RenderInfoClass;
+namespace NightLights { struct Light; }
 //-------------------------------------------------------------------------------------------------
 /** The default client update module */
 //-------------------------------------------------------------------------------------------------
@@ -275,6 +279,9 @@ typedef std::vector<ModelConditionInfo> ModelConditionVector;
 //typedef std::hash_map< TransitionSig, ModelConditionInfo, std::hash<TransitionSig>, std::equal_to<TransitionSig> > TransitionMap;
 typedef std::map< TransitionSig, ModelConditionInfo, std::less<TransitionSig> > TransitionMap;
 
+/// a ShowSubObject or HideSubObject line on one model, every level of detail and the bones below; FALSE when nothing has the name
+Bool hideShowSubObject(RenderObjClass *fullObject, const char *name, Bool hide);
+
 //-------------------------------------------------------------------------------------------------
 // this is more efficient and also helps solve a projectile-launch-offset problem for double-upgraded
 // technicals. it is not within risk, however, and WILL NOT WORK if the attach-to-module is animated
@@ -375,11 +382,18 @@ public:
 	/// Hands the frame's lit headlights to the Direct3D 11 frame, nearest the camera first.  Once a
 	/// frame, after the smooth motion has placed every model and before anything is drawn.
 	static void lightHeadlights(const Vector3& cameraPosition);
+	/// The night lights for the frame's per pixel slots (FireLights.h's NightLights): of the lit
+	/// structures, lamps and searchlights last drawn and the lamp props, the NightLights::MAX_LIGHTS in
+	/// view nearest the camera into out; returns how many.  Keeps every lamp card in view for drawNightGlows.
+	static Int pickNightLights(const CameraClass &camera, NightLights::Light *out);
+	/// The cards on the lamps and searchlights the last pickNightLights found in view.
+	static void drawNightGlows(RenderInfoClass &rinfo);
 	/// For a render object whose animation carries it out of its bind pose, which is the volume W3D
 	/// culls by: the sphere round its parts posed at this frame.  FALSE, and the sphere untouched,
 	/// for every other render object.
 	static Bool getPosedBoundingSphere(RenderObjClass *robj, SphereClass &sphere);
 	virtual void setShadowsEnabled(Bool enable);
+	void holdShadowOff(void);			///< this model's own shadow off, not the contact patch (W3DFractureDraw's fragments cast instead); asked again each picture
 	virtual void releaseShadows(void);	///< frees all shadow resources used by this module - used by Options screen.
 	virtual void allocateShadows(void); ///< create shadow resources if not already present. Used by Options screen.
 	void allocateContactShadow(void);		///< the soft patch under a structure, which is what stands it on the ground
@@ -398,6 +412,8 @@ public:
 	virtual Bool isVisible() const;
 	virtual void reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPos, Real oldAngle);
 	virtual void reactToGeometryChange() { }
+	/// Ragdoll option: the last hit, which pushes the body when the soldier dies (W3DRagdoll.h)
+	virtual void reactToImpact( const Coord3D &pos, Real radius, const Coord3D *source, DamageType damageType );
 
 	// R1, smooth motion (W3DSmoothMotion.h): W3DDisplay::draw's capture, blend and restore.
 	virtual void smoothMotionCapture(UnsignedInt clientFrame, Bool marked);
@@ -561,6 +577,8 @@ private:
 	Shadow*												m_shadow;													///< Updates/Renders shadows of this object
 	Shadow*												m_contactShadow;									///< the soft patch under a structure's footprint, which is what makes it stand on the ground rather than sit on it
 	Shadow*												m_terrainDecal;
+	Real													m_terrainDecalSizeX;							///< the size setTerrainDecalSize last asked for, 0 for the template's; put back on every rebuilt decal
+	Real													m_terrainDecalSizeY;
 	TerrainTracksRenderObjClass*	m_trackRenderObject;							///< This is rendered under object
 	ParticleSystemIDVec						m_particleSystemIDs;							///< The ID numbers of the particle systems currently running.
 	std::vector<ModelConditionInfo::HideShowSubObjInfo>		m_subObjectVec;
@@ -580,6 +598,7 @@ private:
 		UnsignedInt									askedFrame;					///< the logic frame of this slot's last ask
 	};
 	ProjectileShown								m_projectileShown[WEAPONSLOT_COUNT];	///< what doHideShowProjectileObjects last applied to each slot
+	void applyConditionStateSubObjects(const ModelConditionInfo& state);
 	void applyHideShowSubObjs(const std::vector<ModelConditionInfo::HideShowSubObjInfo>* vec);
 	void applySubObjectVec();
 	void forgetProjectileShown();
@@ -599,6 +618,15 @@ private:
 #if defined(_DEBUG) || defined(_INTERNAL)	//art wants to see buildings without flags as a test.
 	void hideGarrisonFlags(Bool hide);
 #endif
+	void updateRagdoll();
+	void dropRagdoll();
+
+	W3DRagdoll*										m_ragdoll;					///< Ragdoll option: the limp body that has taken over the bones, or NULL
+	RagdollImpact									m_ragdollImpact;		///< the last hit, for the push
+	Bool													m_ragdollWanted;		///< the template is infantry, so its death may go limp
+	Bool													m_ragdollRefused;		///< tried and fell back to the animation; never again for this drawable
+	Bool													m_ragdollDying;			///< the condition flags this module last applied hold DYING
+	W3DRagdoll::SavedPose*				m_ragdollSaved;			///< a loaded save's body, put on the ragdoll that is made for it, or NULL
 };
 
 #endif // __W3DModelDraw_H_

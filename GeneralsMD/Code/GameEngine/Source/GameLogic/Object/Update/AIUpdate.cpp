@@ -60,6 +60,8 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AodDirector.h"
+#include "GameLogic/ApocalypseDirector.h"
 #include "GameLogic/CrowdModel.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -93,7 +95,11 @@ AIUpdateModuleData::AIUpdateModuleData()
 	for (int i = 0; i < MAX_TURRETS; i++)
 		m_turretData[i] = NULL;
 	m_autoAcquireEnemiesWhenIdle = 0;
-	m_moodAttackCheckRate.setRaw( 2000 );
+	// EA's 2000 let an idle unit watch an enemy inside its reach for up to two game seconds, three on
+	// the first check with its random half-rate offset (amovefield's STATUE stops, TODO 68); the idle
+	// state sleeps no longer than this clock, so it alone sets the wait. Twice the idle scans for every
+	// unit whose INI names no rate; they run as the frame's mood search jobs.
+	m_moodAttackCheckRate.setRaw( 1000 );
 #ifdef ALLOW_SURRENDER
 	m_surrenderDuration.setRaw( 120000 );
 #endif
@@ -263,6 +269,20 @@ static void AIUpdate_traceMove( const Object *obj, const Coord3D& framePos, Bool
 	LocomotorSetType set = (LocomotorSetType)INI::scanIndexList(ini->getNextToken(), TheLocomotorSetNames);
 	if (!self->m_locomotorTemplates[set].empty())
 	{
+		if (ini->getLoadType() == INI_LOAD_MULTIFILE)
+		{
+			/* TalentsReforged.ini adds SET_NORMAL_UPGRADED to objects retail leaves without one (the
+				 Rocket Buggy, the Demolitions Bomb Truck, the Inferno Cannon).  Base files from a repack or
+				 another mod that already give the object that set stopped v4.1.0 and v4.2.0 at start; the
+				 line is skipped and the object keeps the set its own files gave it.  On EA's files the set
+				 is empty here, so nothing changes there.  A Debug build still stops: one of our own patch
+				 lines naming a set twice (an ObjectReskin sharing its source's AI data) is ours to fix. */
+			DEBUG_LOG(("[LINE: %d in '%s'] %s already has locomotor set %s; the line is skipped\n",
+				ini->getLineNum(), ini->getFilename().str(), tt->getName().str(), TheLocomotorSetNames[set]));
+			DEBUG_CRASH(("[LINE: %d in '%s'] %s states locomotor set %s twice\n",
+				ini->getLineNum(), ini->getFilename().str(), tt->getName().str(), TheLocomotorSetNames[set]));
+			return;
+		}
 		if (ini->getLoadType() != INI_LOAD_CREATE_OVERRIDES)
 		{
 			g_LastErrorDump.format("[LINE: %d in '%s'] %s states locomotor set %s twice\n",
@@ -395,8 +415,12 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_moveOutOfWay2 = INVALID_ID;
 	m_exitProductionRallyPoint.zero();
 	m_hasExitProductionRallyPoint = FALSE;
+	m_exitProductionRallyTarget = INVALID_ID;
+	m_exitProductionRallyEntered = FALSE;
 	m_salvageReturnPosition.zero();
 	m_hasSalvageReturnPosition = FALSE;
+	m_leashPost.zero();
+	m_hasLeashPost = FALSE;
 	m_tunnelTripGoal.zero();
 	m_hasTunnelTrip = FALSE;
 	m_tunnelTripEnd = TUNNEL_TRIP_MOVE;
@@ -652,7 +676,7 @@ void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
 pathfinder (air units just move point to point) it generates the path immediately.  Otherwise the path
 will be processed when we get to the front of the pathfind queue. jba */
 //-------------------------------------------------------------------------------------------------
-void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal ) 
+void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 {
 
 	if (m_locomotorSet.getValidSurfaces() == 0) {
@@ -689,6 +713,31 @@ void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 		}
 		return;
 	}
+	/* One of the Apocalypse dead going where the director sent it walks down the director's flow
+		 field: the route costs a walk of its cells, so it is answered now rather than from the back
+		 of the queue, and set up as computePath sets up a path the search found. */
+	if (TheApocalypseDirector->isActive() && !m_isBlockedAndStuck) {
+		Path *fieldPath = TheApocalypseDirector->fieldPath(getObject(), getObject()->getPosition(), destination);
+		if (fieldPath) {
+			m_waitingForPath = FALSE;
+			m_retryPath = false;
+			m_pathfindFoundNothing = FALSE;
+			destroyPath();
+			m_path = fieldPath;
+			setLocomotorGoalPositionOnPath();
+			if (!getObject()->isKindOf(KINDOF_NO_COLLIDE))
+				TheAI->pathfinder()->moveAllies(getObject(), fieldPath);
+			m_pathTimestamp = TheGameLogic->getFrame();
+			m_blockedFrames = 0;
+			m_isBlockedAndStuck = FALSE;
+			if (m_isFinalGoal && isDoingGroundMovement())
+				TheAI->pathfinder()->updateGoal(getObject(), m_path->getLastNode()->getPosition(), m_path->getLastNode()->getLayer());
+#ifdef SLEEPY_AI
+			wakeUpNow();		// as doPathfind does once a path is in
+#endif
+			return;
+		}
+	}
 	queueForPathOrRetry();
 
 }
@@ -716,7 +765,7 @@ void AIUpdateInterface::requestAttackPath( ObjectID victimID, const Coord3D* vic
 }
 
 //-------------------------------------------------------------------------------------------------
-void AIUpdateInterface::requestApproachPath( Coord3D *destination ) 
+void AIUpdateInterface::requestApproachPath( Coord3D *destination )
 {
 	if (m_locomotorSet.getValidSurfaces() == 0) {
 		DEBUG_CRASH(("Attempting to path immobile unit."));
@@ -1278,7 +1327,7 @@ UpdateSleepTime AIUpdateInterface::update( void )
 	//DEBUG_LOG(("AIUpdateInterface frame %d: %08lx\n",TheGameLogic->getFrame(),getObject()));
 
 	USE_PERF_TIMER(AIUpdateInterface_update)
-	
+
 	m_isInUpdate = TRUE;
 
 	m_completedWaypoint = NULL; // Reset so state machine update can set it if we just completed the path.
@@ -1319,6 +1368,32 @@ UpdateSleepTime AIUpdateInterface::update( void )
 	// reason to stop for what it meets, so it takes the plain move instead.  isAbleToAttack alone
 	// does not say that: a dozer or a GLA worker carries a mine disarming weapon and an ambulance a
 	// hazard cleanup one, and both count as weapons there.
+	//
+	// A rally point set on a building or transport (issue #299) goes in instead, with a player's enter
+	// and the checks it makes: the side, the seats, what the player last saw of it.  The point is held
+	// after that enter, so a unit turned away at the door (full by then, taken, dead) still walks to
+	// it, and one that got in drops it on its next idle.
+	if (m_hasExitProductionRallyPoint && m_exitProductionRallyEntered && getAIStateType() == AI_IDLE)
+	{
+		m_exitProductionRallyEntered = FALSE;
+		if (getObject()->getContainedBy() != NULL)
+			m_hasExitProductionRallyPoint = FALSE;
+	}
+	if (m_hasExitProductionRallyPoint && getAIStateType() == AI_IDLE && m_exitProductionRallyTarget != INVALID_ID)
+	{
+		Object *rallyTarget = TheGameLogic->findObjectByID( m_exitProductionRallyTarget );
+		m_exitProductionRallyTarget = INVALID_ID;
+		if (rallyTarget != NULL && TheActionManager->canEnterObject( getObject(), rallyTarget, CMD_FROM_PLAYER, CHECK_CAPACITY ))
+		{
+			const Coord3D rallyPoint = m_exitProductionRallyPoint;
+			aiEnter( rallyTarget, CMD_FROM_PLAYER );
+			// the enter cleared it (aiDoCommand); a later order from anybody clears it again
+			m_exitProductionRallyPoint = rallyPoint;
+			m_hasExitProductionRallyPoint = TRUE;
+			m_exitProductionRallyEntered = TRUE;
+			stRet = STATE_CONTINUE;
+		}
+	}
 	if (m_hasExitProductionRallyPoint && getAIStateType() == AI_IDLE)
 	{
 		Coord3D rallyPoint = m_exitProductionRallyPoint;
@@ -1354,6 +1429,22 @@ UpdateSleepTime AIUpdateInterface::update( void )
 		stRet = STATE_CONTINUE;
 	}
 
+	// The aggressive stance's leash: a unit that went after something from idle walks back to where it
+	// stood once the fight is over, the victim dead or out of the circle it was taken in (isPastLeash).
+	// A unit that fired from where it stood, or sits in a building, has nowhere to go.
+	if (m_hasLeashPost && getAIStateType() == AI_IDLE)
+	{
+		m_hasLeashPost = FALSE;
+		const Real dx = m_leashPost.x - getObject()->getPosition()->x;
+		const Real dy = m_leashPost.y - getObject()->getPosition()->y;
+		if (getObject()->getContainedBy() == NULL && dx * dx + dy * dy > PATHFIND_CELL_SIZE_F * PATHFIND_CELL_SIZE_F)
+		{
+			Coord3D post = m_leashPost;
+			privateMoveToPosition( &post, CMD_FROM_AI );
+			stRet = STATE_CONTINUE;
+		}
+	}
+
 	// A move order that a tunnel shortened: idle inside the network means the enter just finished, so
 	// leave by the mouth nearest the goal that the goal can be walked to from, the one the shortcut was
 	// chosen for; idle outside means the exit is done, or the enter gave up, and either way what is left
@@ -1362,7 +1453,8 @@ UpdateSleepTime AIUpdateInterface::update( void )
 	{
 		Object *me = getObject();
 		Object *tunnel = me->getContainedBy();
-		if (tunnel != NULL && tunnel->getContain()->isTunnelContain())
+		// what holds it can have no contain module (v4.2.0, frame 30495); Object::onDestroy asks the same
+		if (tunnel != NULL && tunnel->getContain() != NULL && tunnel->getContain()->isTunnelContain())
 		{
 			Object *exit = me->getControllingPlayer()->getTunnelSystem()->findTunnelNear( &m_tunnelTripGoal, me );
 			privateExit( exit != NULL ? exit : tunnel, CMD_FROM_AI );
@@ -1895,10 +1987,10 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 	return false;
 #endif
 
-	if (m_ignoreCollisionsUntil > TheGameLogic->getFrame()) 
+	if (m_ignoreCollisionsUntil > TheGameLogic->getFrame())
 		return FALSE;
 
-	if (m_canPathThroughUnits) 
+	if (m_canPathThroughUnits)
 		return FALSE;
 
 	AIUpdateInterface* aiOther = other->getAI();
@@ -2103,16 +2195,24 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 			}
 			// jba intense debug
 			//DEBUG_LOG(("*****Units ended up on top of each other.  Shouldn't happen.\n"));
+			// One order per collision at most, and none that leaves a unit where it stands: the
+			// other unit's collision runs this too, so moving both from both sides gave each up to
+			// two orders a tick, and a spot the pathfinder hands back unchanged repeated forever.
+			Bool moved = FALSE;
 			if (isIdle()) {
 				Coord3D safePosition = *getObject()->getPosition();
-				
 				TheAI->pathfinder()->adjustToPossibleDestination(getObject(), getLocomotorSet(), &safePosition);
-				aiMoveToPosition( &safePosition, CMD_FROM_AI ); 
+				if (safePosition.x != getObject()->getPosition()->x || safePosition.y != getObject()->getPosition()->y) {
+					aiMoveToPosition( &safePosition, CMD_FROM_AI );
+					moved = TRUE;
+				}
 			}
-			if (aiOther->isIdle()) {
-				TheAI->pathfinder()->adjustToPossibleDestination(other, aiOther->getLocomotorSet(), 
+			if (!moved && aiOther->isIdle()) {
+				TheAI->pathfinder()->adjustToPossibleDestination(other, aiOther->getLocomotorSet(),
 					&otherPos);
-				aiOther->aiMoveToPosition( &otherPos, CMD_FROM_AI);
+				if (otherPos.x != other->getPosition()->x || otherPos.y != other->getPosition()->y) {
+					aiOther->aiMoveToPosition( &otherPos, CMD_FROM_AI);
+				}
 			}
 		}
 	}
@@ -4857,6 +4957,10 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (parms->m_cmdSource != CMD_FROM_AI)
 		m_isSeekingGarrison = FALSE;
 
+	// And the aggressive stance's post: the unit belongs wherever the player sends it next.
+	if (parms->m_cmdSource != CMD_FROM_AI)
+		m_hasLeashPost = FALSE;
+
 	// And a group panel reinforcement's walk to its squad: the player (or a script) has taken it over.
 	if (parms->m_cmdSource != CMD_FROM_AI)
 		getObject()->setReinforcement( -1, NULL, FALSE );
@@ -5464,6 +5568,10 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 	if (unit == NULL)
 		return;
 
+	// an Art of Defense wave walks through its own, so none of it steps off its lane for another
+	if (TheAodDirector != NULL && TheAodDirector->passesThrough( getObject(), unit ))
+		return;
+
 	ObjectID id = unit->getID();
 	if (m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY) {
 		if (m_moveOutOfWay1 == id) {
@@ -5630,10 +5738,12 @@ void AIUpdateInterface::privateFollowPathAppend( const Coord3D *pos, CommandSour
  * Remember the rally point of the producer that just built us.  The exit path is only the step out
  * of the door; update() turns this into an attack move once that step is done.
  */
-void AIUpdateInterface::friend_setExitProductionRallyPoint( const Coord3D *pos )
+void AIUpdateInterface::friend_setExitProductionRallyPoint( const Coord3D *pos, ObjectID enterTarget )
 {
 	m_exitProductionRallyPoint = *pos;
 	m_hasExitProductionRallyPoint = TRUE;
+	m_exitProductionRallyTarget = enterTarget;
+	m_exitProductionRallyEntered = FALSE;
 }
 
 //----------------------------------------------------------------------------------------
@@ -5644,6 +5754,42 @@ void AIUpdateInterface::friend_setSalvageReturnPosition( const Coord3D *pos )
 {
 	m_salvageReturnPosition = *pos;
 	m_hasSalvageReturnPosition = TRUE;
+}
+
+//----------------------------------------------------------------------------------------
+/**
+ * An idle unit has just gone after something: on the aggressive stance a player's unit remembers the
+ * spot, the first time only, so a second target taken mid-fight keeps the post the fight began from.
+ */
+void AIUpdateInterface::noteIdleChase()
+{
+	if (m_hasLeashPost || !m_aggressiveStance || getObject()->getContainedBy() != NULL)
+		return;
+	const Player *player = getObject()->getControllingPlayer();
+	if (player == NULL || player->getPlayerType() != PLAYER_HUMAN)
+		return;
+	m_leashPost = *getObject()->getPosition();
+	m_hasLeashPost = TRUE;
+}
+
+//----------------------------------------------------------------------------------------
+/**
+ * The leash is the circle the unit looked for targets in from its post, the guard order's chase circle
+ * (vision times GuardOuterModifierHuman), or its weapon's reach when that is longer.  A victim inside it
+ * was one the unit could have taken from the post, so the chase never ends on the target it began with,
+ * and a target that leaves it is dropped before the unit follows it off: a Ranger that sees 220 walks at
+ * most about 120 from its post to shoot.
+ */
+Bool AIUpdateInterface::isPastLeash( const Object *victim ) const
+{
+	if (!m_hasLeashPost || victim == NULL)
+		return FALSE;
+	const Object *obj = getObject();
+	Real reach = TheAI->getAdjustedVisionRangeForObject( obj, AI_VISIONFACTOR_OWNERTYPE | AI_VISIONFACTOR_MOOD );
+	reach = max( reach, obj->getLargestWeaponRange() );
+	const Real dx = victim->getPosition()->x - m_leashPost.x;
+	const Real dy = victim->getPosition()->y - m_leashPost.y;
+	return dx * dx + dy * dy > reach * reach;
 }
 
 //----------------------------------------------------------------------------------------
@@ -7436,6 +7582,7 @@ namespace
 		std::vector<Object *>	objects;
 		std::vector<Real>			distSqr;
 		SimpleObjectIterator	*iterator = NULL;
+		Int										reserved = 0;		///< clumps the iterator holds blocks for, filled on the logic thread
 	};
 
 	std::vector<MoodSearch>	s_moodSearches;
@@ -7488,8 +7635,21 @@ namespace
 		first.scan = triggerScan;
 		first.attackMove = triggerAttackMove;
 		s_moodSearches.push_back( first );
+		/* The lazy caches a search reads are filled in this one walk, on the logic thread, so the jobs only
+			 read them: the AI's worth and armour tables and name keys for every Object's template
+			 (AI_prewarmTargetTables), and an aircraft's facing for the searches that read it. They fill
+			 whether or not this frame then searches ahead; a fill is the same whenever it happens. An
+			 Object's own armour is not asked here any more: a job works it out under Thing::CachePeek
+			 without storing it, and the template's cache of armour sets it reads already holds every
+			 Object's flags, since ActiveBody works them out the moment they change. Asking it of every
+			 Object every frame was a lock and a map lookup apiece, about a third of this function at 3000
+			 objects. A height above the ground is likewise worked out in the job and not stored. */
+		Int objectCount = 0;
 		for( Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject() )
 		{
+			AI_prewarmTargetTables( o );
+			++objectCount;
+
 			AIUpdateInterface *ai = o->getAI();
 			if( ai == NULL )
 				continue;
@@ -7527,29 +7687,34 @@ namespace
 			s_moodSearches[ i ].ai->m_moodBatchIndex = i;
 		}
 
-		/* The lazy caches a search reads are filled here, on the logic thread, so the jobs only read
-			 them: every Object's armour for its armour flags now, and the AI's worth and armour tables and
-			 name keys for its template (AI_prewarmTargetTables); an aircraft's facing is filled in the walk
-			 above. A height above the ground is worked out in the job and not stored (Thing::CachePeek). */
-		for( Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject() )
-		{
-			DamageInfoInput probe;
-			probe.m_damageType = DAMAGE_EXPLOSION;
-			probe.m_amount = 0.0f;
-			o->estimateDamage( probe );
-			AI_prewarmTargetTables( o );
-		}
 		ThePartitionManager->prepareJobGathers();
+		/* A gather holds each object once and gives up past MOOD_SEARCH_CAPACITY, so no job's iterator
+			 fills past the smaller of the two. Its pool blocks are taken here, on the logic thread, by one
+			 throwaway fill that recycle() keeps as spares: a job then takes nothing from the pool (the
+			 iterator's blocks were the last allocations from a job in HEADLESS JOBS, TODO 190). */
+		const Int fill = min( objectCount, (Int)MOOD_SEARCH_CAPACITY );
 		const Int slots = min( JobSystem::workerCount() + 1, (Int)MOOD_SEARCH_SLOTS );
 		for( Int s = 0; s < slots; ++s )
 		{
-			if( (Int)s_moodSearchScratch[ s ].objects.size() < (Int)MOOD_SEARCH_CAPACITY )
+			MoodSearchScratch &scratch = s_moodSearchScratch[ s ];
+			if( (Int)scratch.objects.size() < (Int)MOOD_SEARCH_CAPACITY )
 			{
-				s_moodSearchScratch[ s ].objects.resize( MOOD_SEARCH_CAPACITY );
-				s_moodSearchScratch[ s ].distSqr.resize( MOOD_SEARCH_CAPACITY );
+				scratch.objects.resize( MOOD_SEARCH_CAPACITY );
+				scratch.distSqr.resize( MOOD_SEARCH_CAPACITY );
 			}
-			if( s_moodSearchScratch[ s ].iterator == NULL )
-				s_moodSearchScratch[ s ].iterator = newInstance( SimpleObjectIterator );
+			if( scratch.iterator == NULL )
+			{
+				scratch.iterator = newInstance( SimpleObjectIterator );
+				scratch.reserved = 0;
+			}
+			if( scratch.reserved < fill )
+			{
+				Object *any = TheGameLogic->getFirstObject();
+				for( Int i = 0; i < fill; ++i )
+					scratch.iterator->insert( any, 0.0f );
+				scratch.iterator->recycle();
+				scratch.reserved = fill;
+			}
 		}
 
 		JobSystem::parallel_for( (Int)s_moodSearches.size(), 1, moodSearchJob, NULL );
@@ -7581,6 +7746,7 @@ void AIUpdate_resetMoodSearches( void )
 			s_moodSearchScratch[ s ].iterator->deleteInstance();
 			s_moodSearchScratch[ s ].iterator = NULL;
 		}
+		s_moodSearchScratch[ s ].reserved = 0;
 	}
 }
 
@@ -7995,12 +8161,20 @@ void AIUpdateInterface::crc( Xfer *x )
 	* 20: the aggressive stance
 	* 21: the player's orders held until the exit path is done
 	* 22: the auto garrison search
-	* 23: the stuck ladder's state, the closest-path retry flag and the compact group goal */
+	* 23: the stuck ladder's state, the closest-path retry flag and the compact group goal
+	* 24: the crowd scan kept between looks
+	* 25: the last path's frame, the blocked state, the bump cap, the goal path index, the crowd
+	*     filters and the route's band, none of them in the CRC (see the version line)
+	* 26: the building or transport the production rally point sends the unit into, not in the CRC either
+	* 27: the aggressive stance's post and its flag, not in the CRC either */
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer( Xfer *xfer )
 {
   // version
-  const XferVersion currentVersion = 23;
+	/* crc() runs this same function, so every byte written here is also the object's CRC, and a new
+		 field would split the CRC from every replay and pin recorded before it.  The CRC therefore sees
+		 version 24 and none of what 25 adds, which is movement state the CRC'd positions already follow. */
+  const XferVersion currentVersion = ( xfer->getXferMode() == XFER_CRC ) ? 24 : 27;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
  
@@ -8088,15 +8262,17 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	xfer->xferCoord3D(&m_requestedDestination);
 	xfer->xferCoord3D(&m_requestedDestination2);
 
-	// Not needed - we will recompute paths on load.
-	//xfer->xferUnsignedInt(&m_pathTimestamp);		
+	// EA left it out ("we will recompute paths on load"), but the repath debounce reads it: a unit
+	// ordered again within a tenth of a second of its last path waits on the retry timer, and a
+	// loaded one queued at once.  Saved from version 25 on, at the end.
+	//xfer->xferUnsignedInt(&m_pathTimestamp);
 	
 	xfer->xferObjectID(&m_ignoreObstacleID);
 	xfer->xferReal(&m_pathExtraDistance);
 	xfer->xferICoord2D(&m_pathfindGoalCell);
 	xfer->xferICoord2D(&m_pathfindCurCell);
 
-	// Not needed - jba.
+	// Not needed - jba.  (The first four are saved from version 25 on, at the end.)
 	//Int					m_blockedFrames;						///< Number of frames we've been blocked.
 	//Real				m_curMaxBlockedSpeed;				///< Max speed we can have and not run into blocking things.
 	//Bool				m_isBlocked;
@@ -8381,6 +8557,87 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferBool(&m_compactGoal);
 	}
 
+	if (version >= 24)
+	{
+		// The neighbour scan crowdSteer reuses between its staggered looks.  Without it every loaded
+		// unit looked on its first crowd frame, where the game that was saved read the copy.  An
+		// invalid copy is never read (the next frame scans) and its fields were never set, so only a
+		// valid one is written.
+		CrowdScan &s = m_crowdScan;
+		xfer->xferBool(&s.valid);
+	}
+	if (version >= 24 && m_crowdScan.valid)
+	{
+		CrowdScan &s = m_crowdScan;
+		xfer->xferReal(&s.sep);
+		xfer->xferObjectID(&s.blocker);
+		xfer->xferObjectID(&s.joiner);
+		xfer->xferReal(&s.joinerSide);
+		xfer->xferReal(&s.joinerR);
+		xfer->xferBool(&s.giveWay);
+		xfer->xferReal(&s.giveWayLat);
+		xfer->xferInt(&s.rank);
+		xfer->xferBool(&s.touching);
+		xfer->xferBool(&s.crossing);
+		xfer->xferInt(&s.nearCount);
+		if (s.nearCount < 0 || s.nearCount > CROWD_SCAN_NEAR_MAX)
+			throw SC_INVALID_DATA;
+		for (Int n = 0; n < s.nearCount; ++n)
+		{
+			xfer->xferReal(&s.nearLat[n]);
+			xfer->xferReal(&s.nearR[n]);
+		}
+		xfer->xferBool(&s.packAny);
+		xfer->xferReal(&s.packLo);
+		xfer->xferReal(&s.packHi);
+	}
+
+	if (version >= 25)
+	{
+		/* What the movement carries from one frame to the next and a load used to start afresh: the
+			 repath debounce's clock, the blocked state and its speed caps, the goal path's next index, the
+			 crowd model's filters and the band measured along the route.  The band is not measured again
+			 on load: it probes the ground beside the route as it stood when the route was handed out. */
+		xfer->xferUnsignedInt(&m_pathTimestamp);
+		xfer->xferInt(&m_blockedFrames);
+		xfer->xferReal(&m_curMaxBlockedSpeed);
+		xfer->xferBool(&m_isBlocked);
+		xfer->xferBool(&m_isBlockedAndStuck);
+		xfer->xferReal(&m_bumpSpeedLimit);
+		xfer->xferInt(&m_nextGoalPathIndex);
+		xfer->xferInt(&m_crowdFit);
+		xfer->xferInt(&m_crowdSample);
+		xfer->xferReal(&m_crowdSepSmooth);
+		xfer->xferReal(&m_crowdCap);
+		xfer->xferBool(&m_crowdCapValid);
+		xfer->xferReal(&m_crowdAim);
+		xfer->xferBool(&m_crowdAimValid);
+		Bool hasCorridor = m_corridor != NULL;
+		xfer->xferBool(&hasCorridor);
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			if (m_corridor)
+				delete m_corridor;
+			m_corridor = hasCorridor ? new CrowdCorridor : NULL;
+		}
+		if (hasCorridor)
+			m_corridor->xferSamples(xfer);
+	}
+
+	if (version >= 26)
+	{
+		// a save made on the exit path, or on the walk to the building, owes the unit its way in
+		xfer->xferObjectID(&m_exitProductionRallyTarget);
+		xfer->xferBool(&m_exitProductionRallyEntered);
+	}
+
+	if (version >= 27)
+	{
+		// a save made mid-chase on the aggressive stance owes the unit its walk home
+		xfer->xferCoord3D(&m_leashPost);
+		xfer->xferBool(&m_hasLeashPost);
+	}
+
 }  // end xfer
 
 // ------------------------------------------------------------------------------------------------
@@ -8406,26 +8663,29 @@ void AIUpdateInterface::loadPostProcess( void )
 		chooseLocomotorSet(lst);
 	}
 
+	// A save with the pathfinder's map in it puts every cell back as it was once every object has
+	// loaded (Pathfinder::loadPostProcess), and this unit keeps the cells it saved.  From an older one
+	// each unit puts itself back.
+	const Bool mapFromSave = TheAI->pathfinder()->isUnitMapFromSave();
+
 	// A unit waiting for its path is on its way as much as one driving: it keeps the goal it holds,
 	// or another unit takes the spot it was ordered to.
-	if (!isMoving() && !m_waitingForPath) {
+	if (!mapFromSave && !isMoving() && !m_waitingForPath) {
 		m_pathfindGoalCell.x = -1;
 		m_pathfindGoalCell.y = -1;
 		TheAI->pathfinder()->updateGoal(getObject(), getObject()->getPosition(), getObject()->getLayer());
 		m_pathfindCurCell.x = -1;
 		m_pathfindCurCell.y = -1;
 		TheAI->pathfinder()->updatePos(getObject(), getObject()->getPosition());
-	}	else {
-		if (m_pathfindGoalCell.x >= 0 && m_pathfindGoalCell.y >= 0) {
-			// a quarter cell in: updateGoal floors the position for a unit that centres in a cell and
-			// rounds it for one that does not, and from the middle of the cell rounding went one over
-			Coord3D goalPos;
-			goalPos.x = m_pathfindGoalCell.x * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F*0.25f;
-			goalPos.y = m_pathfindGoalCell.y * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F*0.25f;
-			m_pathfindGoalCell.x = -1;
-			m_pathfindGoalCell.y = -1;
-			TheAI->pathfinder()->updateGoal(getObject(), &goalPos, getObject()->getLayer());
-		}
+	}	else if (!mapFromSave && m_pathfindGoalCell.x >= 0 && m_pathfindGoalCell.y >= 0) {
+		// a quarter cell in: updateGoal floors the position for a unit that centres in a cell and
+		// rounds it for one that does not, and from the middle of the cell rounding went one over
+		Coord3D goalPos;
+		goalPos.x = m_pathfindGoalCell.x * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F*0.25f;
+		goalPos.y = m_pathfindGoalCell.y * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F*0.25f;
+		m_pathfindGoalCell.x = -1;
+		m_pathfindGoalCell.y = -1;
+		TheAI->pathfinder()->updateGoal(getObject(), &goalPos, getObject()->getLayer());
 	}
 
 	// A save before GameLogic 18 has no pathfinder queue, so a unit that was in it when the game was

@@ -383,6 +383,11 @@ public:
 	// shoot, and goes after it the way a computer player's unit does.  Defensive is EA's rule
 	Bool hasAggressiveStance() const { return m_aggressiveStance; }
 	void setAggressiveStance( Bool aggressive ) { m_aggressiveStance = aggressive; }
+	// The aggressive stance's leash: an idle unit that goes after something remembers where it stood,
+	// drops the chase once its victim is farther from that spot than it looks for targets, and walks
+	// back once the fight is over.  Any order from somebody else ends it.
+	void noteIdleChase();
+	Bool isPastLeash( const Object *victim ) const;
 
 	virtual Object* construct( const ThingTemplate *what, 
 														 const Coord3D *pos, Real angle, 
@@ -777,7 +782,7 @@ public:
 	inline void friend_setCurrentGoalPathIndex( Int index ) { m_nextGoalPathIndex = index; }
 
 	// this is intended for use ONLY by the production exit modules.
-	void friend_setExitProductionRallyPoint( const Coord3D *pos );
+	void friend_setExitProductionRallyPoint( const Coord3D *pos, ObjectID enterTarget = INVALID_ID );
 	void friend_dropOrdersAfterExit() { m_hasExitProductionRallyPoint = FALSE; m_ordersAfterExit.clear(); }	///< a newer order replaces the rally point and the held ones
 
 	// this is intended for use ONLY by the salvage collection pass in GameLogic.
@@ -933,9 +938,9 @@ private:
 	Int					m_crowdSample;							///< whichsample of the band we were beside last frame (search hint; -1 = no band).
 	Int					m_crowdQueued;							///< consecutiveframes spent braking or stuck behind somebody.
 	Int					m_crowdSide;								///< whichside we prefer to pass on, +1 left, -1 right.
-	/* The rest of the crowd state is transient and deliberately not saved, for the same reason the
-		 band itself is not: a filter, a stuck count and a half-finished backing-out manoeuvre are all
-		 rebuilt within a second of the load, and a saved one restarts a jam that is over. */
+	/* The filters below were left out of the save as rebuilt within a second of a load.  Rebuilt is not
+		 the same: a loaded game drove differently for that second and never came back to the match that
+		 was saved.  They are saved from AIUpdateInterface xfer 25 on, with the band (m_corridor). */
 	Real				m_crowdSepSmooth;						///< low-passedsideways push from the neighbours.
 	Real				m_crowdCap;									///< the speed cap held from last frame: a brake lowers it at once, only a ramp raises it.
 	Bool				m_crowdCapValid;						///< FALSE until there is a held cap to ramp up from.
@@ -1007,9 +1012,13 @@ private:
 	ObjectID		m_moveOutOfWay2;
 	Coord3D			m_exitProductionRallyPoint;	///< Rally point to attack-move to once we are clear of the producer that just built us.
 	Bool				m_hasExitProductionRallyPoint;	///< True while m_exitProductionRallyPoint is still waiting to be ordered.
+	ObjectID		m_exitProductionRallyTarget;	///< The building or transport at that rally point to get into instead, if it takes us; INVALID_ID for none.
+	Bool				m_exitProductionRallyEntered;	///< That enter was given; the rally point is held only for a unit turned away at the door.
 	mutable std::vector<AICommandParmsStorage> m_ordersAfterExit;	///< Player orders given while still on the exit path, carried out in order once off it.
 	Coord3D			m_salvageReturnPosition;		///< Where we stood when we were sent to fetch a salvage crate.
 	Bool				m_hasSalvageReturnPosition;	///< True while the walk back to m_salvageReturnPosition is still owed.
+	Coord3D			m_leashPost;								///< Where an aggressive unit stood when it went after something from idle.
+	Bool				m_hasLeashPost;							///< True from that chase until the walk back to m_leashPost is ordered or another order comes.
 	Coord3D			m_tunnelTripGoal;						///< Where a move order sent us before a tunnel shortened the way there.
 	Bool				m_hasTunnelTrip;						///< True from the order to enter a tunnel until the walk from the exit to m_tunnelTripGoal is ordered.
 	TunnelTripEnd	m_tunnelTripEnd;					///< How the last leg from the far mouth to m_tunnelTripGoal is walked.

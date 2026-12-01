@@ -41,6 +41,8 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/DirectStrikeDirector.h"
+#include "Common/Upgrade.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/CreateModule.h"
@@ -60,10 +62,17 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Weapon.h"
 #include "GameClient/ReachOverlay.h"
+#include "Common/Energy.h"
+#include "Common/ProductionPrerequisite.h"
+#include "GameLogic/Module/DozerAIUpdate.h"
+#include "GameLogic/Module/SupplyTruckAIUpdate.h"
+#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
+#include "GameLogic/VictoryConditions.h"
 
 #include <algorithm>
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 // ------------------------------------------------------------------------------------------------
@@ -132,7 +141,8 @@ static Bool isScenarioSpace( char c )
 }
 
 /** Split a line into whitespace-separated tokens, stopping at a comment.  Returns how many it
-	  found, which may be more than maxTokens - the caller checks the count it wanted. */
+	  found, which may be more than maxTokens - the caller checks the count it wanted.  A '#' that
+	  starts a token and is followed by a digit is an id selector ("#12,40,77"), not a comment. */
 static Int tokenizeScenarioLine( const char *line, AsciiString *tokens, Int maxTokens )
 {
 	Int found = 0;
@@ -143,17 +153,20 @@ static Int tokenizeScenarioLine( const char *line, AsciiString *tokens, Int maxT
 		while (*at != 0 && isScenarioSpace( *at ))
 			++at;
 
-		if (*at == 0 || *at == SCENARIO_COMMENT_CHAR)
+		const Bool idList = *at == SCENARIO_COMMENT_CHAR && at[ 1 ] >= '0' && at[ 1 ] <= '9';
+		if (*at == 0 || (*at == SCENARIO_COMMENT_CHAR && !idList))
 			break;
 
 		const char *start = at;
+		if (idList)
+			++at;
 		while (*at != 0 && !isScenarioSpace( *at ) && *at != SCENARIO_COMMENT_CHAR)
 			++at;
 
 		if (found < maxTokens)
 		{
 			const Int length = (Int)(at - start);
-			char word[ 128 ];
+			char word[ 2048 ];	// an id selector can list a whole army
 			const Int copied = (length < (Int)sizeof( word ) - 1) ? length : (Int)sizeof( word ) - 1;
 			memcpy( word, start, copied );
 			word[ copied ] = 0;
@@ -248,6 +261,10 @@ static Bool parseActionType( const AsciiString &token, ScenarioActionType *actio
 		*action = SCENARIO_ACTION_FORCEATTACK;
 	else if (token == "clickenter")
 		*action = SCENARIO_ACTION_CLICKENTER;
+	else if (token == "clickrally")
+		*action = SCENARIO_ACTION_CLICKRALLY;
+	else if (token == "tallyinside")
+		*action = SCENARIO_ACTION_TALLY;	// told apart from tally by its name, below
 	else if (token == "weaponat")
 		*action = SCENARIO_ACTION_WEAPONAT;
 	else if (token == "switchweapon")
@@ -274,6 +291,40 @@ static Bool parseActionType( const AsciiString &token, ScenarioActionType *actio
 		*action = SCENARIO_ACTION_AIRLIFT;
 	else if (token == "health")
 		*action = SCENARIO_ACTION_HEALTH;
+	else if (token == "lanemarch")
+		*action = SCENARIO_ACTION_LANEMARCH;
+	else if (token == "laneplace")
+		*action = SCENARIO_ACTION_LANEPLACE;
+	else if (token == "lanetier")
+		*action = SCENARIO_ACTION_LANETIER;
+	else if (token == "lanesell")
+		*action = SCENARIO_ACTION_LANESELL;
+	else if (token == "lanemove")
+		*action = SCENARIO_ACTION_LANEMOVE;
+	else if (token == "laneupgrade")
+		*action = SCENARIO_ACTION_LANEUPGRADE;
+	else if (token == "laneability")
+		*action = SCENARIO_ACTION_LANEABILITY;
+	else if (token == "lanevet")
+		*action = SCENARIO_ACTION_LANEVET;
+	else if (token == "lanegarrison")
+		*action = SCENARIO_ACTION_LANEGARRISON;
+	else if (token == "laneunitupgrade")
+		*action = SCENARIO_ACTION_LANEUNITUPGRADE;
+	else if (token == "lanecash")
+		*action = SCENARIO_ACTION_LANECASH;
+	else if (token == "lanereveal")
+		*action = SCENARIO_ACTION_LANEREVEAL;
+	else if (token == "groupqueue")
+		*action = SCENARIO_ACTION_GROUPQUEUE;
+	else if (token == "sell")
+		*action = SCENARIO_ACTION_SELL;
+	else if (token == "science")
+		*action = SCENARIO_ACTION_SCIENCE;
+	else if (token == "statues")
+		*action = SCENARIO_ACTION_STATUES;
+	else if (token == "signal")
+		*action = SCENARIO_ACTION_SIGNAL;
 	else
 		return FALSE;
 
@@ -366,6 +417,7 @@ static Int tokensNeededFor( ScenarioActionType action )
 		case SCENARIO_ACTION_SHIFTATTACK:	return SCENARIO_TOKENS_ATTACK;
 		case SCENARIO_ACTION_FORCEATTACK:	return SCENARIO_TOKENS_ATTACK;
 		case SCENARIO_ACTION_CLICKENTER:	return SCENARIO_TOKENS_ATTACK;
+		case SCENARIO_ACTION_CLICKRALLY:	return SCENARIO_TOKENS_ATTACK;
 		case SCENARIO_ACTION_SHIFTPOWER:	return SCENARIO_TOKENS_SHIFTPOWER;
 		case SCENARIO_ACTION_SHIFTUPGRADE:	return SCENARIO_TOKENS_SHIFTUPGRADE;
 		case SCENARIO_ACTION_ATTACK:			return SCENARIO_TOKENS_ATTACK;
@@ -388,6 +440,23 @@ static Int tokensNeededFor( ScenarioActionType action )
 		case SCENARIO_ACTION_HANDOVER:		return SCENARIO_TOKENS_ATTACK;
 		case SCENARIO_ACTION_AIRLIFT:			return SCENARIO_TOKENS_ATTACK;
 		case SCENARIO_ACTION_HEALTH:			return SCENARIO_TOKENS_STANCE;
+		case SCENARIO_ACTION_LANEMARCH:		return SCENARIO_TOKENS_MOVE;
+		case SCENARIO_ACTION_LANEPLACE:		return SCENARIO_TOKENS_ATTACK;
+		case SCENARIO_ACTION_LANETIER:		return SCENARIO_TOKENS_MOVE;
+		case SCENARIO_ACTION_LANESELL:		return SCENARIO_TOKENS_ATTACK;
+		case SCENARIO_ACTION_LANEMOVE:		return SCENARIO_TOKENS_ATTACK + 2;
+		case SCENARIO_ACTION_LANEUPGRADE:	return SCENARIO_TOKENS_STOP;
+		case SCENARIO_ACTION_LANEABILITY:	return SCENARIO_TOKENS_ATTACK;
+		case SCENARIO_ACTION_LANEVET:			return SCENARIO_TOKENS_ATTACK;
+		case SCENARIO_ACTION_LANEGARRISON:	return SCENARIO_TOKENS_ATTACK + 1;
+		case SCENARIO_ACTION_LANEUNITUPGRADE:	return SCENARIO_TOKENS_ATTACK + 1;
+		case SCENARIO_ACTION_LANECASH:		return SCENARIO_TOKENS_STOP;
+		case SCENARIO_ACTION_LANEREVEAL:	return SCENARIO_TOKENS_MOVE;
+		case SCENARIO_ACTION_GROUPQUEUE:	return SCENARIO_TOKENS_MOVE;
+		case SCENARIO_ACTION_SELL:				return SCENARIO_TOKENS_STOP;
+		case SCENARIO_ACTION_SCIENCE:			return SCENARIO_TOKENS_STOP;
+		case SCENARIO_ACTION_STATUES:			return SCENARIO_TOKENS_STOP;
+		case SCENARIO_ACTION_SIGNAL:			return SCENARIO_TOKENS_MOVE;
 	}
 	return SCENARIO_TOKENS_STOP;
 }
@@ -411,8 +480,11 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 	if (!parseActionType( tokens[ 1 ], &actionType ))
 		return SCENARIO_PARSE_BAD_ACTION;
 
+	// "civilian" acts for PlyrCivilian, the Apocalypse map's dead among them
 	Int slot = 0;
-	if (!parseWholeNumber( tokens[ 2 ], &slot ))
+	if (tokens[ 2 ] == SCENARIO_CIVILIAN_TOKEN)
+		slot = SCENARIO_CIVILIAN_SLOT;
+	else if (!parseWholeNumber( tokens[ 2 ], &slot ))
 		return SCENARIO_PARSE_BAD_SLOT;
 
 	if (count < tokensNeededFor( actionType ))
@@ -435,6 +507,7 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 	switch (actionType)
 	{
 		case SCENARIO_ACTION_TOPUP:
+		case SCENARIO_ACTION_GROUPQUEUE:
 			if (!parseWholeNumber( tokens[ 4 ], &action->count ) || action->count < 1)
 				return SCENARIO_PARSE_BAD_COUNT;
 			break;
@@ -496,6 +569,7 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 		case SCENARIO_ACTION_SHIFTATTACK:
 		case SCENARIO_ACTION_FORCEATTACK:
 		case SCENARIO_ACTION_CLICKENTER:
+		case SCENARIO_ACTION_CLICKRALLY:
 		case SCENARIO_ACTION_SHIFTPOWER:
 		{
 			if (tokens[ 4 ] == SCENARIO_CIVILIAN_TOKEN)
@@ -505,6 +579,13 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 			action->targetSelector = tokens[ 5 ];
 			if (actionType == SCENARIO_ACTION_SHIFTPOWER)
 				action->name = tokens[ SCENARIO_SHIFTPOWER_NAME_TOKEN ];
+			if (actionType == SCENARIO_ACTION_FORCEATTACK && count > 6)
+			{
+				// a FIRE_WEAPON button clicked on that unit instead (Jarmen Kell's snipe is his secondary)
+				action->name = tokens[ 6 ];
+				if (action->name != "primary" && action->name != "secondary" && action->name != "tertiary")
+					return SCENARIO_PARSE_BAD_ACTION;
+			}
 			break;
 		}
 
@@ -583,6 +664,82 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 				return SCENARIO_PARSE_BAD_COUNT;
 			break;
 
+		case SCENARIO_ACTION_LANEMARCH:
+		{
+			// how far along x each unit goes from where it stands, negative for west
+			const char *text = tokens[ 4 ].str();
+			char *end = NULL;
+			action->at.x = (Real)strtod( text, &end );
+			if (end == text || *end != 0)
+				return SCENARIO_PARSE_BAD_POSITION;
+			break;
+		}
+
+		case SCENARIO_ACTION_LANETIER:
+		case SCENARIO_ACTION_LANESELL:
+		case SCENARIO_ACTION_LANEMOVE:
+		case SCENARIO_ACTION_LANEVET:
+		case SCENARIO_ACTION_LANEREVEAL:
+		{
+			// the order's integers, kept as written and read again when it runs; a sale and a rank take
+			// a passenger's index after the slot
+			const Bool passenger = actionType == SCENARIO_ACTION_LANESELL || actionType == SCENARIO_ACTION_LANEVET;
+			const Int last = passenger && count > tokensNeededFor( actionType ) ? tokensNeededFor( actionType ) + 1 : tokensNeededFor( actionType );
+			for (Int t = 3; t < last; ++t)
+			{
+				Int value;
+				if (!parseWholeNumber( tokens[ t ], &value ))
+					return SCENARIO_PARSE_BAD_POSITION;
+				if (t > 3)
+					action->name.concat( ' ' );
+				action->name.concat( tokens[ t ] );
+			}
+			break;
+		}
+
+		case SCENARIO_ACTION_LANEGARRISON:
+		case SCENARIO_ACTION_LANEUNITUPGRADE:
+		{
+			// the name in selector, then the plot unit's grid, column and row
+			for (Int t = 4; t < SCENARIO_TOKENS_ATTACK + 1; ++t)
+			{
+				Int value;
+				if (!parseWholeNumber( tokens[ t ], &value ))
+					return SCENARIO_PARSE_BAD_POSITION;
+				if (t > 4)
+					action->name.concat( ' ' );
+				action->name.concat( tokens[ t ] );
+			}
+			break;
+		}
+
+		case SCENARIO_ACTION_LANECASH:
+			if (!parseWholeNumber( tokens[ 3 ], &action->count ) || action->count < 1)
+				return SCENARIO_PARSE_BAD_COUNT;
+			break;
+
+		case SCENARIO_ACTION_LANEPLACE:
+		{
+			// the slot on the seat's own plot grid, whole numbers from its low corner
+			Int slotX, slotY;
+			if (!parseWholeNumber( tokens[ 4 ], &slotX ) || !parseWholeNumber( tokens[ 5 ], &slotY ))
+				return SCENARIO_PARSE_BAD_POSITION;
+			action->at.x = (Real)slotX;
+			action->at.y = (Real)slotY;
+			break;
+		}
+
+		case SCENARIO_ACTION_LANEABILITY:
+		{
+			// the button's command set slot and the switch, 0 off or 1 on
+			Int slot, on;
+			if (!parseWholeNumber( tokens[ 4 ], &slot ) || !parseWholeNumber( tokens[ 5 ], &on ) || on > 1)
+				return SCENARIO_PARSE_BAD_POSITION;
+			action->at.x = (Real)slot;
+			action->at.y = (Real)on;
+			break;
+		}
+
 		case SCENARIO_ACTION_GIVEMONEY:
 			if (!parseWholeNumber( tokens[ 3 ], &action->targetSlot ))
 				return SCENARIO_PARSE_BAD_SLOT;
@@ -596,6 +753,9 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 				return SCENARIO_PARSE_BAD_COUNT;
 			// and how far from their middle the furthest of them may stand, 0 for no opinion
 			action->radius = (count > SCENARIO_TOKENS_STOP + 1) ? (Real)atof( tokens[ SCENARIO_TOKENS_STOP + 1 ].str() ) : 0.0f;
+			// tallyinside: the count is of those inside a building or transport, not of those alive
+			if (tokens[ 1 ] == "tallyinside")
+				action->name = "inside";
 			break;
 
 		case SCENARIO_ACTION_STOP:
@@ -603,7 +763,21 @@ ScenarioParseResult ScenarioDrill_parseLine( const char *line, ScenarioAction *a
 		case SCENARIO_ACTION_AUTOGARRISON:
 		case SCENARIO_ACTION_AUTOREPAIR:
 		case SCENARIO_ACTION_PURCHASE:
+		case SCENARIO_ACTION_SELL:
+		case SCENARIO_ACTION_SCIENCE:
+		case SCENARIO_ACTION_STATUES:
 			break;
+
+		case SCENARIO_ACTION_SIGNAL:
+		{
+			if (action->selector != "attack" && action->selector != "defend" && action->selector != "look")
+				return SCENARIO_PARSE_BAD_ACTION;
+			Int next = SCENARIO_ORDER_POSITION_TOKEN;
+			const ScenarioParseResult position = parseScenarioPosition( tokens, count, &next, action );
+			if (position != SCENARIO_PARSE_OK)
+				return position;
+			break;
+		}
 	}
 
 	return SCENARIO_PARSE_OK;
@@ -631,6 +805,7 @@ const char *ScenarioDrill_parseResultName( ScenarioParseResult result )
 
 static std::vector<ScenarioAction> theScenarioActions;
 static std::vector<ScenarioAction> theScenarioTopups;
+static Bool theStatuesWanted = FALSE;		///< a statues line ran: updateStatues counts from then on
 static Int theScenarioCursor = 0;
 static Bool theScenarioLoaded = FALSE;
 static Int theScenarioActionsRun = 0;
@@ -697,12 +872,34 @@ struct ScenarioResponse
 static const Real SCENARIO_RESPOND_AIM = 0.26f;	// 15 degrees
 static std::vector<ScenarioResponse> theScenarioResponses;
 
+/// per seat, what its spawn lines made since its last lanemarch took them: the wave that lanemarch
+/// sends, so a survivor of an older wave of the same template is not ordered again
+static std::map<Int, std::vector<ObjectID> > theScenarioFreshSpawns;
+
+/** One lanemarch line: the units it sent and the y each was told to hold, read every
+	  SCENARIO_LANEMARCH_REPORT_FRAMES for the HEADLESS LANEMARCH line.  Read-only. */
+struct ScenarioLaneMarch
+{
+	Int slot;
+	AsciiString selector;
+	UnsignedInt fromFrame;
+	Int reports;
+	std::vector<ObjectID> ids;
+	std::vector<Real> laneY;
+};
+#define SCENARIO_LANEMARCH_REPORT_FRAMES ((UnsignedInt)(5 * LOGICFRAMES_PER_GAME_SECOND))
+static const Int SCENARIO_LANEMARCH_MAX_REPORTS = 30;
+static std::vector<ScenarioLaneMarch> theScenarioLaneMarches;
+
 static void resetScenario( void )
 {
 	theScenarioArrivals.clear();
 	theScenarioResponses.clear();
+	theScenarioFreshSpawns.clear();
+	theScenarioLaneMarches.clear();
 	theScenarioActions.clear();
 	theScenarioTopups.clear();
+	theStatuesWanted = FALSE;
 	theScenarioCursor = 0;
 	theScenarioLoaded = FALSE;
 	theScenarioActionsRun = 0;
@@ -812,6 +1009,31 @@ static Bool selectorMatches( const AsciiString &selector, const Object *obj )
 	if (selector == SCENARIO_SELECTOR_ALL)
 		return TRUE;
 
+	// "#12,40,77": those object ids (the ids objects reports); a missing or dead one simply matches nothing
+	// ponytail: the list is re-read per object, O(objects x ids); parse once into the action if it ever shows in a frame
+	if (selector.str()[ 0 ] == SCENARIO_COMMENT_CHAR)
+	{
+		// digits only and at most nine of them, so every platform reads the same ids (no strtoul: its long differs)
+		const char *at = selector.str() + 1;
+		for (;;)
+		{
+			Int id = 0, digits = 0;
+			for (; *at >= '0' && *at <= '9'; ++at)
+			{
+				if (++digits > 9)
+					return FALSE;
+				id = id * 10 + (*at - '0');
+			}
+			if (digits == 0)
+				return FALSE;
+			if ((ObjectID)id == obj->getID())
+				return TRUE;
+			if (*at != ',')
+				return FALSE;
+			++at;
+		}
+	}
+
 	const ThingTemplate *tmpl = obj->getTemplate();
 	if (tmpl == NULL)
 		return FALSE;
@@ -824,9 +1046,14 @@ static Bool selectorMatches( const AsciiString &selector, const Object *obj )
 	return tmpl->getName() == selector;
 }
 
-/** Whether this player owns the object, it matches the selector and it can be given an order at all. */
+/** Whether this player owns the object, it matches the selector and it can be given an order at all.
+	  An order to "*" is an order to the seat's army: the dozer or worker every side starts with would
+	  otherwise walk along into the fight, so a builder only takes an order that names it.  A tally of
+	  "*" still counts it. */
 static Bool isOrderableMatch( const Player *player, const AsciiString &selector, Object *obj )
 {
+	if (selector == SCENARIO_SELECTOR_ALL && obj->isKindOf( KINDOF_DOZER ))
+		return FALSE;
 	return obj->getControllingPlayer() == player && !obj->isEffectivelyDead()
 			&& obj->getAIUpdateInterface() != NULL && selectorMatches( selector, obj );
 }
@@ -1064,8 +1291,12 @@ static Bool executeSpawn( const ScenarioAction &action, Player *player, const Co
 			}
 		}
 
-		if (spawnOne( action, tmpl, team, &pos ))
+		Object *obj = spawnOne( action, tmpl, team, &pos );
+		if (obj != NULL)
+		{
+			theScenarioFreshSpawns[ action.slot ].push_back( obj->getID() );
 			++made;
+		}
 	}
 
 	theScenarioUnitsSpawned += made;
@@ -1314,7 +1545,8 @@ static void logResponses( void )
 
 /** Statues: a unit with an enemy it could shoot inside its own reach that has neither moved nor fired
 	  for STATUE_FRAMES.  Counted once per stop, by what the unit was doing when it reached the mark,
-	  and per second for as long as it keeps standing there.  Read-only, and only with a scenario. */
+	  and per second for as long as it keeps standing there.  Read-only, and only when the scenario file
+	  has a statues line. */
 struct StatueTrack
 {
 	Coord3D lastSeenAt;
@@ -1577,6 +1809,7 @@ static Bool executeTally( const ScenarioAction &action, Player *player )
 {
 	Int alive = 0;
 	Int inside = 0;
+	Int selectable = 0;		// what a player could click, box or group (Object::isSelectable): Direct Strike's wave units none
 	Real health = 0.0f;
 	Real maxHealth = 0.0f;
 	Int worth = 0;
@@ -1586,10 +1819,18 @@ static Bool executeTally( const ScenarioAction &action, Player *player )
 	// and how fast the slowest and the fastest of them are moving: an Angry Mob's men keep one pace
 	Real slowest = 1.0e9f;
 	Real fastest = 0.0f;
+	// and their ranks and the experience behind them: the engine logs no promotion, so a rule that
+	// stops veterancy (Direct Strike's) is read here
+	Int ranks[ LEVEL_COUNT ] = { 0 };
+	Int experience = 0;
 	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
 		if (obj->getControllingPlayer() != player || obj->isEffectivelyDead() || !selectorMatches( action.selector, obj ))
 			continue;
+
+		++ranks[ obj->getVeterancyLevel() ];
+		if (obj->getExperienceTracker())
+			experience += obj->getExperienceTracker()->getCurrentExperience();
 
 		if (alive < SPREAD_MAX)
 			spot[ alive ] = *obj->getPosition();
@@ -1600,14 +1841,19 @@ static Bool executeTally( const ScenarioAction &action, Player *player )
 		++alive;
 		if (obj->getContainedBy() != NULL)
 			++inside;
+		if (obj->isSelectable())
+			++selectable;
 		health += obj->getBodyModule()->getHealth();
 		maxHealth += obj->getBodyModule()->getMaxHealth();
 		worth += obj->getTemplate()->friend_getBuildCost();
 	}
 
-	DEBUG_LOG(("HEADLESS TALLY: frame %d slot %d '%s': %d alive, health %.0f of %.0f, worth %d, %d inside, money %d\n",
+	DEBUG_LOG(("HEADLESS TALLY: frame %d slot %d '%s': %d alive, health %.0f of %.0f, worth %d, %d inside, money %d, %d selectable\n",
 						 action.frame, action.slot, action.selector.str(), alive, health, maxHealth, worth, inside,
-						 player->getMoney()->countMoney()));
+						 player->getMoney()->countMoney(), selectable));
+	DEBUG_LOG(("HEADLESS RANKS: frame %d slot %d '%s': regular %d veteran %d elite %d heroic %d, experience %d\n",
+						 action.frame, action.slot, action.selector.str(), ranks[ LEVEL_REGULAR ], ranks[ LEVEL_VETERAN ],
+						 ranks[ LEVEL_ELITE ], ranks[ LEVEL_HEROIC ], experience));
 	if (alive >= 2 && alive <= SPREAD_MAX)
 	{
 		// each unit's distance to its nearest neighbour on the ground: the closest pair and the mean
@@ -1648,7 +1894,11 @@ static Bool executeTally( const ScenarioAction &action, Player *player )
 								 widest <= action.radius ? "PASS" : "FAIL",
 								 action.frame, action.slot, action.selector.str(), widest, action.radius));
 	}
-	if (action.count >= 0)
+	if (action.count >= 0 && action.name == "inside")
+		DEBUG_LOG(("HEADLESS EXPECT: %s: frame %d slot %d '%s': %d inside, wanted %d\n",
+							 inside == action.count ? "PASS" : "FAIL",
+							 action.frame, action.slot, action.selector.str(), inside, action.count));
+	else if (action.count >= 0)
 		DEBUG_LOG(("HEADLESS EXPECT: %s: frame %d slot %d '%s': %d alive, wanted %d\n",
 							 alive == action.count ? "PASS" : "FAIL",
 							 action.frame, action.slot, action.selector.str(), alive, action.count));
@@ -1803,6 +2053,34 @@ static Bool executeForceAttack( const ScenarioAction &action, Player *player, AI
 {
 	Player *targetPlayer = findPlayerForSlot( action.targetSlot );
 	Object *target = (targetPlayer != NULL) ? findFirstMatching( targetPlayer, action.targetSelector ) : NULL;
+
+	/* With a weapon slot, a FIRE_WEAPON button with NEED_TARGET_ENEMY_OBJECT clicked on the target, as
+		 GUICommandTranslator sends it: MSG_DO_WEAPON_AT_OBJECT, which locks that slot until the attack is
+		 done.  Jarmen Kell's vehicle snipe is one; the attack key alone fires his rifle. */
+	if (action.name.isNotEmpty())
+	{
+		if (target == NULL)
+		{
+			DEBUG_LOG(("SCENARIO: frame %d forceattack %s: slot %d has no '%s'\n",
+								 action.frame, action.name.str(), action.targetSlot, action.targetSelector.str()));
+			TheAI->destroyGroup( group );
+			return FALSE;
+		}
+		const WeaponSlotType weaponSlot = (action.name == "primary") ? PRIMARY_WEAPON
+																		: (action.name == "secondary") ? SECONDARY_WEAPON : TERTIARY_WEAPON;
+		GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_DO_WEAPON_AT_OBJECT );
+		msg->friend_setPlayerIndex( player->getPlayerIndex() );
+		msg->appendIntegerArgument( weaponSlot );
+		msg->appendObjectIDArgument( target->getID() );
+		msg->appendIntegerArgument( 0x7fffffff );		// CommandButton's MaxShotsToFire when the INI says none
+		TheGameLogic->logicMessageDispatcher( msg, group );
+		msg->deleteInstance();
+		DEBUG_LOG(("SCENARIO: frame %d forceattack slot %d '%s' x%d %s -> slot %d '%s' %d\n",
+							 action.frame, action.slot, action.selector.str(), taken, action.name.str(), action.targetSlot,
+							 action.targetSelector.str(), target->getID()));
+		return TRUE;
+	}
+
 	Bool canShoot = FALSE;
 	const VecObjectID ids = group->getAllIDs();
 	for( VecObjectID::const_iterator it = ids.begin(); target != NULL && it != ids.end(); ++it )
@@ -1866,6 +2144,44 @@ static Bool executeClickEnter( const ScenarioAction &action, Player *player, AIG
 
 	DEBUG_LOG(("SCENARIO: frame %d clickenter slot %d '%s' x%d -> slot %d '%s' %d\n",
 						 action.frame, action.slot, action.selector.str(), taken, action.targetSlot,
+						 action.targetSelector.str(), target->getID()));
+	return TRUE;
+}
+
+/** A player's click with the seat's first matching factory selected on a building or transport
+	  (issue #299): one MSG_SET_RALLY_POINT with the target's id after its position, as CommandXlat
+	  sends it.  Run before any group is built, as produce is: the order groups take no structures. */
+static Bool executeClickRally( const ScenarioAction &action, Player *player )
+{
+	Object *factory = findFirstMatching( player, action.selector );
+	Object *target = NULL;
+	if (factory != NULL && action.targetSlot == SCENARIO_CIVILIAN_SLOT)
+		target = findNearestCivilian( action.targetSelector, factory->getPosition() );
+	else if (factory != NULL)
+	{
+		Player *targetPlayer = findPlayerForSlot( action.targetSlot );
+		target = (targetPlayer != NULL) ? findFirstMatching( targetPlayer, action.targetSelector ) : NULL;
+	}
+	if (factory == NULL || target == NULL)
+	{
+		DEBUG_LOG(("SCENARIO: frame %d clickrally: no '%s' of slot %d or no '%s' of slot %d\n",
+							 action.frame, action.selector.str(), action.slot, action.targetSelector.str(), action.targetSlot));
+		return FALSE;
+	}
+
+	// the building selected, as the click has it; the dispatcher destroys the group
+	AIGroup *selected = TheAI->createGroup();
+	selected->add( factory );
+	GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_SET_RALLY_POINT );
+	msg->friend_setPlayerIndex( player->getPlayerIndex() );
+	msg->appendObjectIDArgument( factory->getID() );
+	msg->appendLocationArgument( *target->getPosition() );
+	msg->appendObjectIDArgument( target->getID() );
+	TheGameLogic->logicMessageDispatcher( msg, selected );
+	msg->deleteInstance();
+
+	DEBUG_LOG(("SCENARIO: frame %d clickrally slot %d '%s' %d -> slot %d '%s' %d\n",
+						 action.frame, action.slot, action.selector.str(), factory->getID(), action.targetSlot,
 						 action.targetSelector.str(), target->getID()));
 	return TRUE;
 }
@@ -1944,7 +2260,7 @@ static Bool executePurchase( const ScenarioAction &action, Player *player )
 
 	GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_PURCHASE_SCIENCE );
 	msg->friend_setPlayerIndex( player->getPlayerIndex() );
-	msg->appendIntegerArgument( science );
+	msg->appendIntegerArgument( TheScienceStore->getScienceMessageID( science ) );
 	TheGameLogic->logicMessageDispatcher( msg, NULL );
 	msg->deleteInstance();
 
@@ -1953,10 +2269,157 @@ static Bool executePurchase( const ScenarioAction &action, Player *player )
 	return player->hasScience( science );
 }
 
+void ScenarioDrill_watchLaneMarch( Int slot, const AsciiString &label, AIGroup *group, Real dx )
+{
+	ScenarioLaneMarch march;
+	march.slot = slot;
+	march.selector = label;
+	march.fromFrame = TheGameLogic->getFrame();
+	march.reports = 0;
+
+	Real fastest = 0.0f;
+	const VecObjectID &ids = group->getAllIDs();
+	for (size_t i = 0; i < ids.size(); ++i)
+	{
+		const Object *obj = TheGameLogic->findObjectByID( ids[ i ] );
+		const AIUpdateInterface *ai = obj != NULL ? obj->getAI() : NULL;
+		if (ai == NULL)
+			continue;
+		march.ids.push_back( ids[ i ] );
+		march.laneY.push_back( obj->getPosition()->y );
+		if (ai->getCurLocomotorSpeed() > fastest)
+			fastest = ai->getCurLocomotorSpeed();
+	}
+	theScenarioLaneMarches.push_back( march );
+
+	// out of the log line: getSpeed recomputes a dirty group, which is CRC'd state, and a build
+	// without logging must do the same as one with it
+	const Real speed = group->getSpeed();
+	DEBUG_LOG(("LANEMARCH: frame %u slot %d '%s' x%d by %.0f along x, speed %.2f a frame (fastest member %.2f)\n",
+						 march.fromFrame, slot, label.str(), (Int)march.ids.size(), dx, speed, fastest));
+}
+
+/** lanemarch: the seat's newest wave walks the lane, each unit straight along its own y to dx further
+	  on, fighting what it meets, and none faster than the slowest (AIGroup::groupLaneMarch). */
+static Bool executeLaneMarch( const ScenarioAction &action, Player *player )
+{
+	std::vector<ObjectID> &fresh = theScenarioFreshSpawns[ action.slot ];
+	std::vector<ObjectID> untaken;
+	AIGroup *group = TheAI->createGroup();
+	for (size_t i = 0; i < fresh.size(); ++i)
+	{
+		Object *obj = TheGameLogic->findObjectByID( fresh[ i ] );
+		if (obj == NULL || obj->isEffectivelyDead())
+			continue;
+		if (isOrderableMatch( player, action.selector, obj ))
+			group->add( obj );
+		else
+			untaken.push_back( fresh[ i ] );
+	}
+	fresh.swap( untaken );
+
+	if (group->isEmpty())
+	{
+		TheAI->destroyGroup( group );
+		DEBUG_LOG(("SCENARIO: frame %d lanemarch: slot %d spawned nothing matching '%s' since its last lanemarch\n",
+							 action.frame, action.slot, action.selector.str()));
+		return FALSE;
+	}
+
+	group->groupLaneMarch( action.at.x, SCENARIO_ATTACK_SHOTS, CMD_FROM_SCRIPT );
+	ScenarioDrill_watchLaneMarch( action.slot, action.selector, group, action.at.x );
+	return TRUE;
+}
+
+/** Every SCENARIO_LANEMARCH_REPORT_FRAMES, where each lanemarch wave is: how many stand, the x of its
+	  rearmost and its foremost, and how far the worst of them has strayed off the y it was sent along.
+	  A depth that holds says nobody outran the slowest; a small drift says each kept its own line. */
+static void updateLaneMarches( UnsignedInt now )
+{
+	for (size_t m = 0; m < theScenarioLaneMarches.size(); ++m)
+	{
+		ScenarioLaneMarch &march = theScenarioLaneMarches[ m ];
+		if (march.reports >= SCENARIO_LANEMARCH_MAX_REPORTS || now <= march.fromFrame
+				|| (now - march.fromFrame) % SCENARIO_LANEMARCH_REPORT_FRAMES != 0)
+			continue;
+
+		Int alive = 0;
+		Real minX = 0.0f, maxX = 0.0f, drift = 0.0f;
+		for (size_t i = 0; i < march.ids.size(); ++i)
+		{
+			const Object *obj = TheGameLogic->findObjectByID( march.ids[ i ] );
+			if (obj == NULL || obj->isEffectivelyDead())
+				continue;
+			const Coord3D *pos = obj->getPosition();
+			if (alive == 0 || pos->x < minX)
+				minX = pos->x;
+			if (alive == 0 || pos->x > maxX)
+				maxX = pos->x;
+			const Real off = (Real)fabs( pos->y - march.laneY[ i ] );
+			if (off > drift)
+				drift = off;
+			++alive;
+		}
+		if (alive == 0)
+		{
+			march.reports = SCENARIO_LANEMARCH_MAX_REPORTS;
+			continue;
+		}
+
+		++march.reports;
+		DEBUG_LOG(("HEADLESS LANEMARCH: frame %u (+%u) slot %d '%s' from %u: %d of %d alive, x %.0f..%.0f depth %.0f, worst y drift %.0f\n",
+							 now, now - march.fromFrame, march.slot, march.selector.str(), march.fromFrame,
+							 alive, (Int)march.ids.size(), minX, maxX, maxX - minX, drift));
+	}
+}
+
+/** health's work on one object: the rank first, since a rank's health bonus moves the maximum the
+	  share is taken of, then the share. */
+static void setScenarioHealth( const ScenarioAction &action, Object *obj )
+{
+	BodyModuleInterface *body = obj->getBodyModule();
+	if (body == NULL)
+		return;
+	if (action.targetSlot >= 0 && obj->getExperienceTracker())
+		obj->getExperienceTracker()->setVeterancyLevel( (VeterancyLevel)action.targetSlot, FALSE );
+	body->internalChangeHealth( body->getMaxHealth() * action.count / 100.0f - body->getHealth() );
+	DEBUG_LOG(("SCENARIO: frame %d health slot %d '%s' %d rank %d: %.0f of %.0f\n", action.frame, action.slot,
+						 obj->getTemplate()->getName().str(), obj->getID(), (Int)obj->getVeterancyLevel(), body->getHealth(), body->getMaxHealth()));
+}
+
+/** health on what takes no order (a Command Center, a wall: no AI, so no group can hold it), set here
+	  before the group is gathered.  TRUE when nothing that does take orders matches, so no group is
+	  made: a match with orderable units makes the same group it always did. */
+static Bool setHealthOfStructures( const ScenarioAction &action, Player *player, Int *set )
+{
+	Bool orderable = FALSE;
+	*set = 0;
+	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+	{
+		if (obj->getControllingPlayer() != player || obj->isEffectivelyDead() || !selectorMatches( action.selector, obj ))
+			continue;
+		if (obj->getAIUpdateInterface() != NULL)
+		{
+			orderable = TRUE;
+			continue;
+		}
+		setScenarioHealth( action, obj );
+		++*set;
+	}
+	return !orderable;
+}
+
 static Bool executeOrder( const ScenarioAction &action, Player *player, const Coord3D &dest )
 {
 	if (action.action == SCENARIO_ACTION_SHIFTUPGRADE)
 		return executeShiftUpgrade( action, player );
+	Int structures = 0;
+	if (action.action == SCENARIO_ACTION_HEALTH && setHealthOfStructures( action, player, &structures ))
+	{
+		if (structures == 0)
+			DEBUG_LOG(("SCENARIO: frame %d: slot %d owns nothing matching '%s'\n", action.frame, action.slot, action.selector.str()));
+		return structures > 0;
+	}
 
 	AIGroup *group = TheAI->createGroup();
 	const Int taken = gatherIntoGroup( player, action.selector, group );
@@ -2059,6 +2522,7 @@ static Bool executeOrder( const ScenarioAction &action, Player *player, const Co
 		case SCENARIO_ACTION_CLICKENTER:
 			return executeClickEnter( action, player, group, taken );		// the dispatcher again
 
+
 		case SCENARIO_ACTION_WEAPONAT:
 			return executeWeaponAt( action, player, dest, group, taken );		// the dispatcher again
 
@@ -2125,19 +2589,12 @@ static Bool executeOrder( const ScenarioAction &action, Player *player, const Co
 
 		case SCENARIO_ACTION_HEALTH:
 		{
-			// the rank first: a rank's health bonus moves the maximum the share is taken of
 			const VecObjectID &ids = group->getAllIDs();
 			for (VecObjectID::const_iterator it = ids.begin(); it != ids.end(); ++it)
 			{
 				Object *obj = TheGameLogic->findObjectByID( *it );
-				BodyModuleInterface *body = obj ? obj->getBodyModule() : NULL;
-				if (body == NULL)
-					continue;
-				if (action.targetSlot >= 0 && obj->getExperienceTracker())
-					obj->getExperienceTracker()->setVeterancyLevel( (VeterancyLevel)action.targetSlot, FALSE );
-				body->internalChangeHealth( body->getMaxHealth() * action.count / 100.0f - body->getHealth() );
-				DEBUG_LOG(("SCENARIO: frame %d health slot %d '%s' %d rank %d: %.0f of %.0f\n", action.frame, action.slot,
-									 obj->getTemplate()->getName().str(), obj->getID(), (Int)obj->getVeterancyLevel(), body->getHealth(), body->getMaxHealth()));
+				if (obj)
+					setScenarioHealth( action, obj );
 			}
 			break;
 		}
@@ -2147,7 +2604,9 @@ static Bool executeOrder( const ScenarioAction &action, Player *player, const Co
 		case SCENARIO_ACTION_PARTICLES:
 		case SCENARIO_ACTION_POWER:
 		case SCENARIO_ACTION_PRODUCE:
+		case SCENARIO_ACTION_CLICKRALLY:
 		case SCENARIO_ACTION_REPEAT:
+		case SCENARIO_ACTION_GROUPQUEUE:
 		case SCENARIO_ACTION_GIVEMONEY:
 		case SCENARIO_ACTION_TALLY:
 		case SCENARIO_ACTION_RESPOND:
@@ -2155,6 +2614,18 @@ static Bool executeOrder( const ScenarioAction &action, Player *player, const Co
 		case SCENARIO_ACTION_TOPUP:
 		case SCENARIO_ACTION_HANDOVER:
 		case SCENARIO_ACTION_AIRLIFT:
+		case SCENARIO_ACTION_LANEMARCH:
+		case SCENARIO_ACTION_LANEPLACE:
+		case SCENARIO_ACTION_LANETIER:
+		case SCENARIO_ACTION_LANESELL:
+		case SCENARIO_ACTION_LANEMOVE:
+		case SCENARIO_ACTION_LANEUPGRADE:
+		case SCENARIO_ACTION_LANEABILITY:
+		case SCENARIO_ACTION_LANEVET:
+		case SCENARIO_ACTION_LANEGARRISON:
+		case SCENARIO_ACTION_LANEUNITUPGRADE:
+		case SCENARIO_ACTION_LANECASH:
+		case SCENARIO_ACTION_LANEREVEAL:
 			ordered = FALSE;		// handled before the group is built
 			break;
 	}
@@ -2252,6 +2723,48 @@ static Bool executeRepeat( const ScenarioAction &action, Player *player )
 
 	DEBUG_LOG(("SCENARIO: frame %d repeat slot %d '%s' %d '%s' %s\n", action.frame, action.slot,
 						 action.selector.str(), building->getID(), action.targetSelector.str(), action.name.str()));
+	return TRUE;
+}
+
+/** A command bar unit tab's click, count times: MSG_QUEUE_UNIT_FOR_GROUP with squad -1 onto the message
+	  stream, as ControlBarCommand sends it, so the dispatcher picks the factory with the shortest queue,
+	  the replay records it and a network match sends it on.  Only the local player can click. */
+static Bool executeGroupQueue( const ScenarioAction &action, Player *player )
+{
+	const ThingTemplate *made = TheThingFactory->findTemplate( action.selector );
+	if (player != ThePlayerList->getLocalPlayer() || made == NULL)
+	{
+		DEBUG_LOG(("SCENARIO: frame %d groupqueue: slot %d is not the local player, or '%s' is no template\n",
+							 action.frame, action.slot, action.selector.str()));
+		return FALSE;
+	}
+
+	for (Int i = 0; i < action.count; ++i)
+	{
+		GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_QUEUE_UNIT_FOR_GROUP );
+		msg->appendIntegerArgument( made->getTemplateID() );
+		msg->appendIntegerArgument( -1 );
+	}
+
+	DEBUG_LOG(("SCENARIO: frame %d groupqueue slot %d '%s' x%d squad -1\n", action.frame, action.slot,
+						 action.selector.str(), action.count));
+	return TRUE;
+}
+
+/** An Alt+Z/X/C ally signal: MSG_PLACE_SIGNAL handed to the dispatcher as that seat's, the kind in
+	  InGameUI.h's SignalKind order.  The dispatcher's one a second per seat still holds. */
+static Bool executeSignal( const ScenarioAction &action, Player *player, const Coord3D &point )
+{
+	const Int kind = action.selector == "attack" ? 0 : action.selector == "defend" ? 1 : 2;
+	GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_PLACE_SIGNAL );
+	msg->friend_setPlayerIndex( player->getPlayerIndex() );
+	msg->appendLocationArgument( point );
+	msg->appendIntegerArgument( kind );
+	TheGameLogic->logicMessageDispatcher( msg, NULL );
+	msg->deleteInstance();
+
+	DEBUG_LOG(("SCENARIO: frame %d signal slot %d %s at (%.0f, %.0f)\n", action.frame, action.slot,
+						 action.selector.str(), point.x, point.y));
 	return TRUE;
 }
 
@@ -2386,6 +2899,14 @@ static Bool executeHandover( const ScenarioAction &action, Player *player, const
 
 Bool ScenarioDrill_execute( const ScenarioAction &action )
 {
+	// before the seat test: nobody is seated yet on frame 0, where the files put this line
+	if (action.action == SCENARIO_ACTION_STATUES)
+	{
+		theStatuesWanted = TRUE;
+		DEBUG_LOG(("SCENARIO: frame %d statues: counting units that stand in reach without a shot\n", action.frame));
+		return TRUE;
+	}
+
 	Player *player = findPlayerForSlot( action.slot );
 	if (player == NULL)
 	{
@@ -2407,12 +2928,120 @@ Bool ScenarioDrill_execute( const ScenarioAction &action )
 		return TRUE;
 	}
 
+	if (action.action == SCENARIO_ACTION_LANEMARCH)
+		return executeLaneMarch( action, player );
+
+	if (action.action == SCENARIO_ACTION_LANEPLACE)
+		return TheDirectStrikeDirector->placeUnit( player, TheThingFactory->findTemplate( action.selector, FALSE ),
+																					(Int)action.at.x, (Int)action.at.y );
+
+	if (action.action == SCENARIO_ACTION_LANEABILITY)
+	{
+		const ThingTemplate *tmpl = TheThingFactory->findTemplate( action.selector, FALSE );
+		const Int args[ 3 ] = { tmpl ? (Int)tmpl->getTemplateID() : -1, (Int)action.at.x, (Int)action.at.y };
+		TheDirectStrikeDirector->onOrder( player, DIRECTSTRIKE_ORDER_ABILITY, args, 3 );
+		return TRUE;
+	}
+
+	if (action.action == SCENARIO_ACTION_LANECASH)
+	{
+		player->getMoney()->deposit( (UnsignedInt)action.count, FALSE );
+		DEBUG_LOG(("SCENARIO: frame %d lanecash slot %d %d, %u now\n", action.frame, action.slot, action.count, player->getMoney()->countMoney()));
+		return TRUE;
+	}
+
+	if (action.action == SCENARIO_ACTION_LANEREVEAL)
+	{
+		Int args[ 2 ] = { -1, -1 };
+		sscanf( action.name.str(), "%d %d", &args[ 0 ], &args[ 1 ] );
+		if (args[ 0 ] == 0 && args[ 1 ] == 0)
+		{
+			// 0 0: the lane's middle, which the map knows and the file does not
+			args[ 0 ] = REAL_TO_INT( TheDirectStrikeDirector->getMiddle()->x );
+			args[ 1 ] = REAL_TO_INT( TheDirectStrikeDirector->getMiddle()->y );
+		}
+		TheDirectStrikeDirector->onOrder( player, DIRECTSTRIKE_ORDER_REVEAL, args, 2 );
+		return TRUE;
+	}
+
+	// a garrison names its man and an object upgrade its upgrade, found on the plot unit's command set
+	if (action.action == SCENARIO_ACTION_LANEGARRISON || action.action == SCENARIO_ACTION_LANEUNITUPGRADE)
+	{
+		Int args[ 4 ] = { -1, -1, -1, -1 };
+		sscanf( action.name.str(), "%d %d %d", &args[ 0 ], &args[ 1 ], &args[ 2 ] );
+		if (action.action == SCENARIO_ACTION_LANEGARRISON)
+		{
+			const ThingTemplate *tmpl = TheThingFactory->findTemplate( action.selector, FALSE );
+			args[ 3 ] = tmpl ? (Int)tmpl->getTemplateID() : -1;
+			TheDirectStrikeDirector->onOrder( player, DIRECTSTRIKE_ORDER_GARRISON, args, 4 );
+			return TRUE;
+		}
+		const Int index = TheDirectStrikeDirector->plotUnitAt( player, args[ 0 ], args[ 1 ], args[ 2 ] );
+		DirectStrikeDirector::UnitUpgrade list[ MAX_COMMANDS_PER_SET ];
+		const Int listed = index >= 0 ? TheDirectStrikeDirector->getUnitUpgrades( index, list, MAX_COMMANDS_PER_SET ) : 0;
+		for (Int i = 0; i < listed; ++i)
+			if (list[ i ].upgrade->getUpgradeName() == action.selector)
+				args[ 3 ] = list[ i ].slot;
+		if (args[ 3 ] < 0)
+			DEBUG_LOG(("SCENARIO: frame %d laneunitupgrade: no '%s' on the command set of slot %d's plot unit there\n", action.frame,
+								 action.selector.str(), action.slot));
+		TheDirectStrikeDirector->onOrder( player, DIRECTSTRIKE_ORDER_UNIT_UPGRADE, args, 4 );
+		return TRUE;
+	}
+
+	// the other Direct Strike orders go in as MSG_DIRECTSTRIKE_ORDER's integers do
+	if (action.action == SCENARIO_ACTION_LANETIER || action.action == SCENARIO_ACTION_LANESELL
+			|| action.action == SCENARIO_ACTION_LANEMOVE || action.action == SCENARIO_ACTION_LANEUPGRADE
+			|| action.action == SCENARIO_ACTION_LANEVET)
+	{
+		Int args[ 6 ];
+		Int argCount = 0;
+		Int kind = DIRECTSTRIKE_ORDER_TIER;
+		if (action.action == SCENARIO_ACTION_LANEUPGRADE)
+		{
+			kind = DIRECTSTRIKE_ORDER_UPGRADE;
+			const UpgradeTemplate *list[ DIRECTSTRIKE_ROSTER_MAX ];
+			const Int listed = DirectStrike_upgrades( player, list, DIRECTSTRIKE_ROSTER_MAX );
+			args[ argCount++ ] = -1;
+			for (Int i = 0; i < listed; ++i)
+				if (list[ i ]->getUpgradeName() == action.selector)
+					args[ 0 ] = i;
+		}
+		else
+		{
+			kind = action.action == SCENARIO_ACTION_LANESELL ? DIRECTSTRIKE_ORDER_SELL
+					 : action.action == SCENARIO_ACTION_LANEMOVE ? DIRECTSTRIKE_ORDER_MOVE
+					 : action.action == SCENARIO_ACTION_LANEVET ? DIRECTSTRIKE_ORDER_VETERANCY : DIRECTSTRIKE_ORDER_TIER;
+			const char *at = action.name.str();
+			Int value = 0, used = 0;
+			while (argCount < 6 && sscanf( at, "%d%n", &value, &used ) == 1)
+			{
+				args[ argCount++ ] = value;
+				at += used;
+			}
+		}
+		TheDirectStrikeDirector->onOrder( player, kind, args, argCount );
+		// a scenario's tech tier opens at once, a test's shortcut past DIRECTSTRIKE_TECH_RESEARCH_SECONDS
+		if (kind == DIRECTSTRIKE_ORDER_TIER && argCount >= 1 && args[ 0 ] == DIRECTSTRIKE_TRACK_TECH)
+			TheDirectStrikeDirector->openTechNow( player );
+		return TRUE;
+	}
+
+	if (action.action == SCENARIO_ACTION_SELL || action.action == SCENARIO_ACTION_SCIENCE)
+	{
+		AsciiString members;
+		return ScenarioDrill_controlOrder( action, &members );
+	}
+
 	Coord3D position;
 	if (!resolveScenarioPosition( action, &position ))
 		return FALSE;
 
 	if (action.action == SCENARIO_ACTION_SPAWN)
 		return executeSpawn( action, player, position );
+
+	if (action.action == SCENARIO_ACTION_SIGNAL)
+		return executeSignal( action, player, position );
 
 	if (action.action == SCENARIO_ACTION_PARTICLES)
 		return executeParticles( action, position );
@@ -2429,8 +3058,14 @@ Bool ScenarioDrill_execute( const ScenarioAction &action )
 	if (action.action == SCENARIO_ACTION_PRODUCE)
 		return executeProduce( action, player );
 
+	if (action.action == SCENARIO_ACTION_CLICKRALLY)
+		return executeClickRally( action, player );
+
 	if (action.action == SCENARIO_ACTION_REPEAT)
 		return executeRepeat( action, player );
+
+	if (action.action == SCENARIO_ACTION_GROUPQUEUE)
+		return executeGroupQueue( action, player );
 
 	if (action.action == SCENARIO_ACTION_GIVEMONEY)
 		return executeGiveMoney( action, player );
@@ -2477,6 +3112,7 @@ void ScenarioDrill_tick( void )
 	// before the file test, because an arrive typed down the control socket has no file behind it
 	updateArrivals( now );
 	updateResponses( now );
+	updateLaneMarches( now );
 
 	if (TheGlobalData->m_scenarioFile.isEmpty())
 		return;
@@ -2484,8 +3120,10 @@ void ScenarioDrill_tick( void )
 	if (!theScenarioLoaded)
 		loadScenario();
 
-	// the gate's crowd is there to measure the frame, and the statue count's walk of every unit would be in it
-	if (theScenarioTopups.empty())
+	/* Only a file that asks for it (statues).  The count walks every unit every frame through a map and
+		 sends a range query a game second for each one standing still: 3.25 ms of gxcompare's 25 ms tick,
+		 7656 units, all of it a measurement of the harness rather than the game. */
+	if (theStatuesWanted)
 		updateStatues( now );
 	runTopups( now );
 
@@ -2507,4 +3145,686 @@ const char *ScenarioDrill_report( void )
 					 (Int)theScenarioActions.size(), theScenarioActionsRun,
 					 theScenarioActionsFailed, theScenarioUnitsSpawned );
 	return theScenarioReport;
+}
+
+// ------------------------------------------------------------------------------------------------
+// the control socket's own produce, construct, objects and buildspot
+// ------------------------------------------------------------------------------------------------
+//
+// A script learning a build order needs to know why an order did not take, and the file's verbs only
+// log it.  These are the socket's versions: the same checks the dispatcher and the factory make, each
+// refusal named in the reply.  The file's verbs above are left exactly as they were.
+//
+
+/** A builder that can take an order now: alive, finished, with a dozer's AI.  NULL for anything else. */
+static DozerAIInterface *controlDozerOf( Object *obj )
+{
+	if (obj == NULL || obj->isEffectivelyDead() || obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION )
+			|| obj->testStatus( OBJECT_STATUS_SOLD ))
+		return NULL;
+	AIUpdateInterface *ai = obj->getAI();
+	return ai ? ai->getDozerAIInterface() : NULL;
+}
+
+/** GameLogicDispatch's considerBuilder calls a builder idle when no dozer task is pending and it is
+	  not hauling supplies; the same test here, so the builder named is one the order takes. */
+static Bool controlBuilderIsIdle( Object *obj, DozerAIInterface *dozer )
+{
+	const SupplyTruckAIInterface *supply = obj->getAI()->getSupplyTruckAIInterface();
+	return !dozer->isAnyTaskPending() && !(supply && supply->isCurrentlyFerryingSupplies());
+}
+
+static const char *controlBuilderTask( Object *obj, DozerAIInterface *dozer )
+{
+	static const char *const TASK_NAMES[ DOZER_NUM_TASKS ] = { "build", "repair", "fortify" };
+	const DozerTask current = dozer->getCurrentTask();
+	if (current >= DOZER_TASK_FIRST && current < DOZER_NUM_TASKS)
+		return TASK_NAMES[ current ];
+	for (Int task = DOZER_TASK_FIRST; task < DOZER_NUM_TASKS; ++task)
+	{
+		if (dozer->getTaskTarget( (DozerTask)task ) != INVALID_ID)
+			return TASK_NAMES[ task ];
+	}
+	const SupplyTruckAIInterface *supply = obj->getAI()->getSupplyTruckAIInterface();
+	if (supply && supply->isCurrentlyFerryingSupplies())
+		return "supplies";
+	return obj->getAI()->isIdle() ? "idle" : "busy";
+}
+
+/** The legality construct asks of the ground: the dispatcher's (terrain and overlap, terrain dropped
+	  for the build anywhere cheat), and for a human's builder what DozerAIUpdate::construct adds, a
+	  clear path and revealed shroud. */
+static UnsignedInt controlBuildFlags( Player *player )
+{
+	UnsignedInt flags = BuildAssistant::NO_OBJECT_OVERLAP;
+	if (!player->hasCheat( CHEAT_BUILD_ANYWHERE ))
+		flags |= BuildAssistant::TERRAIN_RESTRICTIONS;
+	if (player->getPlayerType() == PLAYER_HUMAN)
+		flags |= BuildAssistant::CLEAR_PATH | BuildAssistant::SHROUD_REVEALED;
+	return flags;
+}
+
+static const char *controlLegalName( LegalBuildCode code )
+{
+	switch (code)
+	{
+		case LBC_OK:												return "ok";
+		case LBC_RESTRICTED_TERRAIN:				return "restricted terrain or off the map";
+		case LBC_NOT_FLAT_ENOUGH:						return "ground not flat enough";
+		case LBC_OBJECTS_IN_THE_WAY:				return "objects in the way";
+		case LBC_NO_CLEAR_PATH:							return "no path for the builder";
+		case LBC_SHROUD:										return "under the shroud";
+		case LBC_TOO_CLOSE_TO_SUPPLIES:			return "too close to supplies";
+		case LBC_TOO_CLOSE_TO_ENEMY:				return "too close to an enemy structure";
+		case LBC_TOO_MANY_DERRICK_DEFENSES:	return "too many defences at this derrick";
+		default:														return "generic failure";
+	}
+}
+
+/** Why the maker (a factory or a builder) cannot make it, in words, for a CanMakeType that is not OK. */
+static AsciiString controlRefusal( Object *maker, const ThingTemplate *made, CanMakeType code )
+{
+	Player *player = maker->getControllingPlayer();
+	const ThingTemplate *button = TheBuildAssistant->findBuildButtonTemplate( maker, made );
+	const ThingTemplate *priced = button ? button : made;
+	const char *makerName = maker->getTemplate()->getName().str();
+	AsciiString why;
+	switch (code)
+	{
+		case CANMAKE_NO_PREREQ:
+		{
+			if (button == NULL)
+			{
+				why.format( "%s is not on %s's build list", made->getName().str(), makerName );
+				break;
+			}
+			AsciiString missing;
+			for (Int i = 0; i < button->getPrereqCount(); ++i)
+			{
+				const AsciiString names = button->getNthPrereq( i )->getMissingNames( player );
+				if (names.isEmpty())
+					continue;
+				if (missing.isNotEmpty())
+					missing.concat( " " );
+				missing.concat( names );
+			}
+			// the rest of Player::canBuild and offersPlayerBuildButton, each named
+			const char *buttonName = button->getName().str();
+			if (missing.isNotEmpty())
+				why.format( "missing prerequisites: %s", missing.str() );
+			else if (!player->allowedToBuild( button ))
+				why.format( "the player may not build %s now (a script holds it)", buttonName );
+			else if (button->getBuildable() == BSTATUS_NO
+							 || (button->getBuildable() == BSTATUS_ONLY_BY_AI && player->getPlayerType() != PLAYER_COMPUTER))
+				why.format( "%s is not buildable by this player", buttonName );
+			else if (!player->canBuildMoreOfType( button ))
+				why.format( "the player already has as many %s as it may", buttonName );
+			else if (!TheBuildAssistant->offersPlayerBuildButton( maker, made ))
+				why.format( "%s's button for %s is locked: script only, or it waits for an upgrade", makerName, buttonName );
+			else
+				why.format( "%s refused %s", makerName, buttonName );
+			break;
+		}
+		case CANMAKE_NO_MONEY:
+			why.format( "not enough money: %s costs %d, the player has %u", priced->getName().str(),
+									priced->calcCostToBuild( player ), player->getMoney()->countMoney() );
+			break;
+		case CANMAKE_FACTORY_IS_DISABLED:
+			why.format( "%s %d is %s", makerName, maker->getID(),
+									maker->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) ? "still under construction"
+									: (maker->testStatus( OBJECT_STATUS_SOLD ) ? "being sold" : "disabled") );
+			break;
+		case CANMAKE_QUEUE_FULL:
+			why.format( "%s %d has a full production queue", makerName, maker->getID() );
+			break;
+		case CANMAKE_PARKING_PLACES_FULL:
+			why.format( "%s %d has no free parking place", makerName, maker->getID() );
+			break;
+		case CANMAKE_MAXED_OUT_FOR_PLAYER:
+			why.format( "the player already has as many %s as it may", priced->getName().str() );
+			break;
+		default:
+			why.format( "refused (%d)", (Int)code );
+			break;
+	}
+	return why;
+}
+
+/** Of the player's builders, the one that could put this up from its own bar (considerBuilder's
+	  test), nearest the point: the idle one when idleOnly, else any.  Counts every builder and every
+	  capable one, and lists what the busy capable ones are doing as "id:task". */
+static Object *controlPickBuilder( Player *player, const ThingTemplate *build, const Coord3D &at, Bool idleOnly,
+																	 Int *builders, Int *capable, AsciiString *busy, Object **anyBuilder )
+{
+	Object *best = NULL;
+	Real bestDistSqr = 0.0f;
+	*builders = *capable = 0;
+	*anyBuilder = NULL;
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->getControllingPlayer() != player)
+			continue;
+		DozerAIInterface *dozer = controlDozerOf( obj );
+		if (dozer == NULL)
+			continue;
+		++*builders;
+		if (*anyBuilder == NULL)
+			*anyBuilder = obj;
+		if (!TheBuildAssistant->isPossibleToMakeUnit( obj, build ) || !TheBuildAssistant->offersPlayerBuildButton( obj, build ))
+			continue;
+		++*capable;
+		const Bool idle = controlBuilderIsIdle( obj, dozer );
+		if (!idle && busy)
+		{
+			AsciiString piece;
+			piece.format( "%s%d:%s", busy->isEmpty() ? "" : " ", obj->getID(), controlBuilderTask( obj, dozer ) );
+			busy->concat( piece );
+		}
+		if (idleOnly && !idle)
+			continue;
+		const Real dx = obj->getPosition()->x - at.x;
+		const Real dy = obj->getPosition()->y - at.y;
+		const Real distSqr = dx * dx + dy * dy;
+		if (best == NULL || distSqr < bestDistSqr)
+		{
+			best = obj;
+			bestDistSqr = distSqr;
+		}
+	}
+	return best;
+}
+
+static void controlError( AsciiString *members, const AsciiString &why )
+{
+	// concatenated, not formatted: format throws past its buffer, and a list of busy builders has no bound
+	members->set( "\"error\":\"" );
+	members->concat( why );
+	members->concat( "\"" );
+}
+
+/** produce: the building is a template name, the one of them with the shortest queue that takes the
+	  unit getting each, or an object id from objects. */
+static Bool controlProduce( const ScenarioAction &action, Player *player, AsciiString *members )
+{
+	AsciiString why;
+	const ThingTemplate *made = TheThingFactory->findTemplate( action.targetSelector, FALSE );
+	if (made == NULL)
+	{
+		why.format( "no template named %s", action.targetSelector.str() );
+		controlError( members, why );
+		return FALSE;
+	}
+
+	const char *selector = action.selector.str();
+	const Bool byId = *selector && strspn( selector, "0123456789" ) == strlen( selector );
+	const ObjectID wantedId = byId ? (ObjectID)atoi( selector ) : INVALID_ID;
+	std::vector<Object *> factories;
+	Bool sawMatch = FALSE;
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->getControllingPlayer() != player || obj->isEffectivelyDead())
+			continue;
+		if (byId ? obj->getID() != wantedId : !selectorMatches( action.selector, obj ))
+			continue;
+		sawMatch = TRUE;
+		if (obj->getProductionUpdateInterface() != NULL)
+			factories.push_back( obj );
+	}
+	if (factories.empty())
+	{
+		if (sawMatch)
+			why.format( "%s produces nothing", selector );
+		else
+			why.format( "slot %d has no %s", action.slot, selector );
+		controlError( members, why );
+		return FALSE;
+	}
+
+	Int queued = 0;
+	Object *lastFactory = NULL;
+	for (Int each = 0; each < action.count; ++each)
+	{
+		Object *best = NULL;
+		UnsignedInt bestCount = 0;
+		Object *refuser = NULL;
+		CanMakeType refusal = CANMAKE_OK;
+		for (size_t i = 0; i < factories.size(); ++i)
+		{
+			const CanMakeType code = TheBuildAssistant->canMakeUnit( factories[ i ], made );
+			if (code != CANMAKE_OK)
+			{
+				// an unfinished factory says less than a finished one that refused
+				if (refuser == NULL || refusal == CANMAKE_FACTORY_IS_DISABLED)
+				{
+					refuser = factories[ i ];
+					refusal = code;
+				}
+				continue;
+			}
+			const UnsignedInt inQueue = factories[ i ]->getProductionUpdateInterface()->getProductionCount();
+			if (best == NULL || inQueue < bestCount)
+			{
+				best = factories[ i ];
+				bestCount = inQueue;
+			}
+		}
+		if (best == NULL)
+		{
+			why = controlRefusal( refuser, made, refusal );
+			break;
+		}
+		ProductionUpdateInterface *queue = best->getProductionUpdateInterface();
+		if (!queue->queueCreateUnit( made, queue->requestUniqueUnitID() ))
+		{
+			why.format( "%s %d has no free exit door", best->getTemplate()->getName().str(), best->getID() );
+			break;
+		}
+		++queued;
+		lastFactory = best;
+	}
+
+	DEBUG_LOG(("CONTROL: frame %d produce slot %d '%s' queued %d of %d '%s'%s%s\n", TheGameLogic->getFrame(), action.slot,
+						 selector, queued, action.count, action.targetSelector.str(), why.isEmpty() ? "" : ": ", why.str()));
+	if (queued == 0)
+	{
+		controlError( members, why );
+		return FALSE;
+	}
+	members->format( "\"queued\":%d,\"producer\":%d", queued, lastFactory->getID() );
+	if (why.isNotEmpty())
+	{
+		AsciiString refused;
+		refused.format( ",\"refused\":\"%s\"", why.str() );
+		members->concat( refused );
+	}
+	return TRUE;
+}
+
+/** construct: an idle builder only, named to the dispatcher by the ObjectID it takes after the fixed
+	  arguments, and the message handed straight to it inside this frame for the player in that slot,
+	  so the outcome is known when the call returns.  Like every other socket world command it is not
+	  in the recorded command stream. */
+static Bool controlConstruct( const ScenarioAction &action, Player *player, const Coord3D &site, AsciiString *members )
+{
+	AsciiString why;
+	const ThingTemplate *build = TheThingFactory->findTemplate( action.selector, FALSE );
+	if (build == NULL)
+	{
+		why.format( "no template named %s", action.selector.str() );
+		controlError( members, why );
+		return FALSE;
+	}
+
+	Int builders = 0, capable = 0;
+	AsciiString busy;
+	Object *anyBuilder = NULL;
+	Object *idle = controlPickBuilder( player, build, site, TRUE, &builders, &capable, &busy, &anyBuilder );
+	if (builders == 0)
+	{
+		why.format( "slot %d has no builder", action.slot );
+		controlError( members, why );
+		return FALSE;
+	}
+	if (capable == 0)
+	{
+		why = controlRefusal( anyBuilder, build, CANMAKE_NO_PREREQ );
+		controlError( members, why );
+		return FALSE;
+	}
+
+	Object *checker = idle;
+	if (checker == NULL)
+		checker = controlPickBuilder( player, build, site, FALSE, &builders, &capable, NULL, &anyBuilder );
+	const CanMakeType canMake = TheBuildAssistant->canMakeUnit( checker, build );
+	if (canMake != CANMAKE_OK)
+	{
+		controlError( members, controlRefusal( checker, build, canMake ) );
+		return FALSE;
+	}
+
+	const LegalBuildCode legal = TheBuildAssistant->isLocationLegalToBuild( &site, build, 0.0f, controlBuildFlags( player ), checker, NULL );
+	TheTerrainVisual->removeAllBibs();	// the check's red feedback, client only
+	if (legal != LBC_OK)
+	{
+		why.format( "illegal location (%.0f,%.0f): %s", site.x, site.y, controlLegalName( legal ) );
+		controlError( members, why );
+		return FALSE;
+	}
+
+	if (idle == NULL)
+	{
+		why.set( "every builder is busy: " );
+		why.concat( busy );
+		controlError( members, why );
+		return FALSE;
+	}
+
+	const UnsignedInt moneyBefore = player->getMoney()->countMoney();
+	GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_DOZER_CONSTRUCT );
+	msg->friend_setPlayerIndex( player->getPlayerIndex() );
+	msg->appendIntegerArgument( build->getTemplateID() );
+	msg->appendLocationArgument( site );
+	msg->appendRealArgument( 0.0f );
+	msg->appendObjectIDArgument( idle->getID() );
+	TheGameLogic->logicMessageDispatcher( msg, NULL );
+	msg->deleteInstance();
+	const UnsignedInt moneyAfter = player->getMoney()->countMoney();
+
+	DozerAIInterface *dozer = controlDozerOf( idle );
+	const ObjectID siteId = dozer ? dozer->getTaskTarget( DOZER_TASK_BUILD ) : INVALID_ID;
+	Object *placed = TheGameLogic->findObjectByID( siteId );
+	DEBUG_LOG(("CONTROL: frame %d construct slot %d '%s' at (%.0f,%.0f) by %d: %s %d\n", TheGameLogic->getFrame(), action.slot,
+						 action.selector.str(), site.x, site.y, idle->getID(), placed ? "site" : "dropped", siteId));
+	if (placed == NULL && moneyAfter == moneyBefore)
+	{
+		controlError( members, AsciiString( "the dispatcher dropped the order (units in the way would not move)" ) );
+		return FALSE;
+	}
+	members->format( "\"id\":%d,\"builder\":%d,\"template\":\"%s\",\"cost\":%u", placed ? placed->getID() : INVALID_ID,
+									 idle->getID(), placed ? placed->getTemplate()->getName().str() : build->getName().str(), moneyBefore - moneyAfter );
+	return TRUE;
+}
+
+/** sell: the sell button on one structure, as MSG_SELL with its id handed to the dispatcher for that
+	  seat inside this frame, the checks the dispatcher makes in silence answered out loud first.  The
+	  money comes when the sale finishes, as it does for the player. */
+static Bool controlSell( const ScenarioAction &action, Player *player, AsciiString *members )
+{
+	AsciiString why;
+	const char *text = action.selector.str();
+	if (*text == SCENARIO_COMMENT_CHAR)
+		++text;
+	Int id = 0;
+	const Bool fits = strlen( text ) <= 9;	// parseWholeNumber has no overflow check
+	Object *obj = fits && parseWholeNumber( AsciiString( text ), &id ) ? TheGameLogic->findObjectByID( (ObjectID)id ) : NULL;
+	if (obj == NULL || obj->isEffectivelyDead())
+		why.format( "no living object %s", action.selector.str() );
+	else if (obj->getControllingPlayer() != player)
+		why.format( "%s %d is not slot %d's", obj->getTemplate()->getName().str(), id, action.slot );
+	else if (!obj->isKindOf( KINDOF_STRUCTURE ))
+		why.format( "%s %d is not a structure", obj->getTemplate()->getName().str(), id );
+	else if (obj->testStatus( OBJECT_STATUS_SOLD ))
+		why.format( "%s %d is already being sold", obj->getTemplate()->getName().str(), id );
+	else if (!AIGroup::mayPlayerSell( obj ))
+		why.format( "%s %d cannot be sold (no sell button, unfinished or held)", obj->getTemplate()->getName().str(), id );
+	if (why.isNotEmpty())
+	{
+		DEBUG_LOG(("CONTROL: frame %d sell slot %d %s refused: %s\n", TheGameLogic->getFrame(), action.slot, action.selector.str(), why.str()));
+		controlError( members, why );
+		return FALSE;
+	}
+
+	GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_SELL );
+	msg->friend_setPlayerIndex( player->getPlayerIndex() );
+	msg->appendObjectIDArgument( obj->getID() );
+	TheGameLogic->logicMessageDispatcher( msg, NULL );
+	msg->deleteInstance();
+
+	const Bool selling = obj->testStatus( OBJECT_STATUS_SOLD );
+	DEBUG_LOG(("CONTROL: frame %d sell slot %d '%s' %d: %s\n", TheGameLogic->getFrame(), action.slot,
+						 obj->getTemplate()->getName().str(), id, selling ? "selling" : "dropped"));
+	if (!selling)
+	{
+		controlError( members, AsciiString( "the dispatcher dropped the order" ) );
+		return FALSE;
+	}
+	members->format( "\"id\":%d,\"template\":\"%s\"", id, obj->getTemplate()->getName().str() );
+	return TRUE;
+}
+
+/** science: the general's powers window's purchase on the seat's own rank and points, as
+	  MSG_PURCHASE_SCIENCE handed to the dispatcher inside this frame; every refusal the window would
+	  grey the button for is named first.  The file's purchase grants rank and points; this does not. */
+static Bool controlScience( const ScenarioAction &action, Player *player, AsciiString *members )
+{
+	AsciiString why;
+	// a name the INI never defined still comes back as a key, so ask the store whether it holds it
+	ScienceType science = TheScienceStore->getScienceFromInternalName( action.selector );
+	if (!TheScienceStore->isValidScience( science ))
+		science = SCIENCE_INVALID;
+	const Int cost = (science != SCIENCE_INVALID && !player->isTalent( science )) ? TheScienceStore->getSciencePurchaseCost( science ) : 0;
+	if (science == SCIENCE_INVALID)
+		why.format( "no science named %s", action.selector.str() );
+	else if (player->hasScience( science ))
+		why.format( "%s is already owned", action.selector.str() );
+	else if (player->isScienceDisabled( science ) || player->isScienceHidden( science ))
+		why.format( "%s is not open to this seat", action.selector.str() );
+	else if (!player->hasPrereqsForScience( science ))
+		why.format( "%s: prerequisites missing (rank %d)", action.selector.str(), player->getRankLevel() );
+	else if (!player->isTalent( science ) && cost == 0)
+		why.format( "%s cannot be purchased", action.selector.str() );
+	else if (cost > player->getSciencePurchasePoints())
+		why.format( "%s costs %d points, slot %d has %d", action.selector.str(), cost, action.slot, player->getSciencePurchasePoints() );
+	else if (!player->isCapableOfPurchasingScience( science ))
+		why.format( "%s cannot be purchased now", action.selector.str() );
+	if (why.isEmpty())
+	{
+		GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_PURCHASE_SCIENCE );
+		msg->friend_setPlayerIndex( player->getPlayerIndex() );
+		msg->appendIntegerArgument( TheScienceStore->getScienceMessageID( science ) );
+		TheGameLogic->logicMessageDispatcher( msg, NULL );
+		msg->deleteInstance();
+		if (!player->hasScience( science ))
+			why.set( "the dispatcher dropped the purchase" );
+	}
+
+	DEBUG_LOG(("CONTROL: frame %d science slot %d '%s': %s\n", TheGameLogic->getFrame(), action.slot, action.selector.str(),
+						 why.isEmpty() ? "bought" : why.str()));
+	if (why.isNotEmpty())
+	{
+		controlError( members, why );
+		return FALSE;
+	}
+	members->format( "\"science\":\"%s\",\"cost\":%d,\"pointsLeft\":%d", action.selector.str(), cost, player->getSciencePurchasePoints() );
+	return TRUE;
+}
+
+Bool ScenarioDrill_controlOrder( const ScenarioAction &action, AsciiString *members )
+{
+	Player *player = findPlayerForSlot( action.slot );
+	if (player == NULL)
+	{
+		AsciiString why;
+		why.format( "nobody is sitting in slot %d", action.slot );
+		controlError( members, why );
+		return FALSE;
+	}
+	if (action.action == SCENARIO_ACTION_PRODUCE)
+		return controlProduce( action, player, members );
+	if (action.action == SCENARIO_ACTION_SELL)
+		return controlSell( action, player, members );
+	if (action.action == SCENARIO_ACTION_SCIENCE)
+		return controlScience( action, player, members );
+
+	Coord3D site;
+	if (!resolveScenarioPosition( action, &site ))
+	{
+		controlError( members, AsciiString( "this map has no such start position" ) );
+		return FALSE;
+	}
+	return controlConstruct( action, player, site, members );
+}
+
+Bool ScenarioDrill_describeObjects( Int slot, Int maxObjects, std::string *members )
+{
+	Player *player = findPlayerForSlot( slot );
+	if (player == NULL && slot != SCENARIO_CIVILIAN_SLOT)
+		return FALSE;
+
+	std::string out;
+	char piece[ 512 ];
+	if (player != NULL && slot != SCENARIO_CIVILIAN_SLOT)
+	{
+		snprintf( piece, sizeof( piece ), "\"money\":%u,\"power\":{\"produced\":%d,\"consumed\":%d},\"defeated\":%s,\"objects\":[",
+							player->getMoney()->countMoney(), player->getEnergy()->getProduction(), player->getEnergy()->getConsumption(),
+							TheVictoryConditions->hasSinglePlayerBeenDefeated( player ) ? "true" : "false" );
+	}
+	else
+		snprintf( piece, sizeof( piece ), "\"money\":0,\"power\":{\"produced\":0,\"consumed\":0},\"defeated\":false,\"objects\":[" );
+	out += piece;
+
+	Int count = 0;
+	Bool truncated = FALSE;
+	const NameKeyType warehouseKey = NAMEKEY( "SupplyWarehouseDockUpdate" );
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->isEffectivelyDead() || obj->getTemplate() == NULL)
+			continue;
+		const Player *owner = obj->getControllingPlayer();
+		if (slot == SCENARIO_CIVILIAN_SLOT)
+		{
+			// the map's own: the civilians' and the neutral player's structures (supply docks, oil, tech)
+			if (owner == NULL || !obj->isKindOf( KINDOF_STRUCTURE ) || ThePlayerList->getSlotIndex( owner->getPlayerIndex() ) >= 0)
+				continue;
+		}
+		else if (owner != player)
+			continue;
+		// what a player fields, not the shots, poison fields and wreck fires a seat also owns
+		else if (!(obj->isKindOf( KINDOF_STRUCTURE ) || obj->isKindOf( KINDOF_INFANTRY ) || obj->isKindOf( KINDOF_VEHICLE )
+							 || obj->isKindOf( KINDOF_AIRCRAFT ))
+						 || obj->isKindOf( KINDOF_PROJECTILE ) || obj->isKindOf( KINDOF_INERT ))
+			continue;
+
+		if (count >= maxObjects)
+		{
+			truncated = TRUE;
+			continue;
+		}
+
+		const Bool structure = obj->isKindOf( KINDOF_STRUCTURE );
+		AIUpdateInterface *ai = obj->getAI();
+		DozerAIInterface *dozer = (!structure && ai) ? ai->getDozerAIInterface() : NULL;
+		const Bool building = obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION );
+		const Real built = building ? obj->getConstructionPercent() : 100.0f;
+		const BodyModuleInterface *body = obj->getBodyModule();
+		const Real maxHealth = body ? body->getMaxHealth() : 0.0f;
+		Int health = maxHealth > 0.0f ? (Int)(100.0f * body->getHealth() / maxHealth + 0.5f) : 100;
+		health = health < 0 ? 0 : (health > 100 ? 100 : health);
+		snprintf( piece, sizeof( piece ), "%s{\"template\":\"%s\",\"id\":%d,\"x\":%.0f,\"y\":%.0f,\"kind\":\"%s\",\"health\":%d,\"underConstruction\":%s,\"built\":%.0f,\"queue\":[",
+							count ? "," : "", obj->getTemplate()->getName().str(), obj->getID(), obj->getPosition()->x, obj->getPosition()->y,
+							structure ? "structure" : (dozer ? "builder" : "unit"), health, building ? "true" : "false", built < 0.0f ? 100.0f : built );
+		out += piece;
+
+		Real headPercent = 0.0f;
+		const ProductionUpdateInterface *queue = obj->getProductionUpdateInterface();
+		Int entries = 0;
+		for (const ProductionEntry *entry = queue ? queue->firstProduction() : NULL; entry; entry = queue->nextProduction( entry ))
+		{
+			const char *name = entry->getProductionObject() ? entry->getProductionObject()->getName().str()
+											 : (entry->getProductionUpgrade() ? entry->getProductionUpgrade()->getUpgradeName().str() : "");
+			if (entries == 0)
+				headPercent = entry->getPercentComplete();
+			snprintf( piece, sizeof( piece ), "%s\"%s\"", entries ? "," : "", name );
+			out += piece;
+			++entries;
+		}
+		snprintf( piece, sizeof( piece ), "],\"headPercent\":%.0f", headPercent );
+		out += piece;
+		if (dozer)
+		{
+			snprintf( piece, sizeof( piece ), ",\"idle\":%s,\"task\":\"%s\"",
+								controlDozerOf( obj ) && controlBuilderIsIdle( obj, dozer ) ? "true" : "false", controlBuilderTask( obj, dozer ) );
+			out += piece;
+		}
+		// a supply pile or dock: what is left in it, so a spent one shows while the object stays
+		const SupplyWarehouseDockUpdate *pile = (const SupplyWarehouseDockUpdate *)obj->findUpdateModule( warehouseKey );
+		if (pile)
+		{
+			snprintf( piece, sizeof( piece ), ",\"boxes\":%d", pile->getBoxesStored() );
+			out += piece;
+		}
+		out += "}";
+		++count;
+	}
+
+	snprintf( piece, sizeof( piece ), "],\"count\":%d,\"truncated\":%s", count, truncated ? "true" : "false" );
+	out += piece;
+	members->swap( out );
+	return TRUE;
+}
+
+Bool ScenarioDrill_findBuildSpot( Int slot, const AsciiString &templateName, Real x, Real y, Real radius,
+																	Coord3D *found, AsciiString *why )
+{
+	Player *player = findPlayerForSlot( slot );
+	if (player == NULL || slot == SCENARIO_CIVILIAN_SLOT)
+	{
+		why->format( "nobody who builds is sitting in slot %d", slot );
+		return FALSE;
+	}
+	const ThingTemplate *build = TheThingFactory->findTemplate( templateName, FALSE );
+	if (build == NULL)
+	{
+		why->format( "no template named %s", templateName.str() );
+		return FALSE;
+	}
+
+	// the builder construct would send, so the overlap and path tests answer for the same one; a human's
+	// shroud test needs one, so without a builder there is nothing to ask
+	Coord3D centre;
+	centre.x = x;
+	centre.y = y;
+	centre.z = TheTerrainLogic->getGroundHeight( x, y );
+	Int builders = 0, capable = 0;
+	Object *anyBuilder = NULL;
+	Object *builder = controlPickBuilder( player, build, centre, TRUE, &builders, &capable, NULL, &anyBuilder );
+	if (builder == NULL)
+		builder = controlPickBuilder( player, build, centre, FALSE, &builders, &capable, NULL, &anyBuilder );
+	if (builder == NULL)
+	{
+		if (builders == 0)
+			why->format( "slot %d has no builder", slot );
+		else
+			*why = controlRefusal( anyBuilder, build, CANMAKE_NO_PREREQ );
+		return FALSE;
+	}
+
+	/* Every point of a grid over the circle, nearest first.  A pathfind cell apart, coarser on a wide
+		 circle so a search stays near 12000 checks; ties broken on y then x so the answer is the same
+		 every time it is asked. */
+	// ponytail: a flat sorted grid; a ring walk that stops at the first legal ring if this ever shows up in a profile
+	const Real step = radius > 600.0f ? radius / 60.0f : PATHFIND_CELL_SIZE_F;
+	const Int reach = (Int)(radius / step);
+	struct Candidate { Real distSqr; Int dy; Int dx; };
+	std::vector<Candidate> candidates;
+	for (Int dy = -reach; dy <= reach; ++dy)
+	{
+		for (Int dx = -reach; dx <= reach; ++dx)
+		{
+			const Real distSqr = (dx * step) * (dx * step) + (dy * step) * (dy * step);
+			if (distSqr > radius * radius)
+				continue;
+			Candidate c = { distSqr, dy, dx };
+			candidates.push_back( c );
+		}
+	}
+	struct CandidateIsNearer
+	{
+		bool operator()( const Candidate &a, const Candidate &b ) const
+		{
+			if (a.distSqr != b.distSqr)
+				return a.distSqr < b.distSqr;
+			return a.dy != b.dy ? a.dy < b.dy : a.dx < b.dx;
+		}
+	};
+	std::sort( candidates.begin(), candidates.end(), CandidateIsNearer() );
+
+	const UnsignedInt flags = controlBuildFlags( player );
+	Bool ok = FALSE;
+	for (size_t i = 0; i < candidates.size() && !ok; ++i)
+	{
+		Coord3D pos;
+		pos.x = x + candidates[ i ].dx * step;
+		pos.y = y + candidates[ i ].dy * step;
+		pos.z = TheTerrainLogic->getGroundHeight( pos.x, pos.y );
+		if (TheBuildAssistant->isLocationLegalToBuild( &pos, build, 0.0f, flags, builder, NULL ) == LBC_OK)
+		{
+			*found = pos;
+			ok = TRUE;
+		}
+	}
+	TheTerrainVisual->removeAllBibs();	// the checks' red feedback, client only
+	if (!ok)
+		why->format( "no legal spot for %s within %.0f of (%.0f,%.0f)", build->getName().str(), radius, x, y );
+	return ok;
 }

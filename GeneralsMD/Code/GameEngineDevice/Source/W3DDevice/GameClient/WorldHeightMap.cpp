@@ -54,6 +54,7 @@
 #include "W3DDevice/GameClient/TileData.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/TerrainTex.h"
+#include "W3DDevice/GameClient/TerrainSkirt.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 
 #include "Common/file.h"
@@ -382,60 +383,6 @@ Real WorldHeightMap::getBilinearSampleSeismicZVelocity( Int x, Int y)
 *	Input: DataChunkInput 
 *		
 */
-/* The Warm Light option's sun (MapLight): late afternoon light.  A sun higher than PROTO_SUN_SINE (the sine of its
-	height over the horizon, about 26 degrees, where a shadow runs twice as long as its caster is
-	tall) is brought down to it on the same bearing, a straight-down sun takes a bearing of its own,
-	and the sun is brightened by what the flatter angle took off level ground, at most
-	PROTO_SUN_MOST.  Then the sun goes gold and the ambient a little toward blue, by how much
-	daylight there is and with the brightness of each kept, so a moonlit map keeps its cast.  The
-	sun alone: the two fill lights stay.  Client only, the logic never reads these tables. */
-static const Real PROTO_SUN_SINE = 0.44f;
-static const Real PROTO_SUN_MOST = 1.3f;
-
-static void protoTint( RGBColor &c, Real r, Real g, Real b )
-{
-	const Real before = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue;
-	c.red *= r;
-	c.green *= g;
-	c.blue *= b;
-	const Real after = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue;
-	if (after > 0.0001f) {
-		c.red *= before / after;
-		c.green *= before / after;
-		c.blue *= before / after;
-	}
-}
-
-static void mapLightSun( GlobalData::TerrainLighting &sun )
-{
-	const Real daylight = (0.299f * sun.diffuse.red + 0.587f * sun.diffuse.green + 0.114f * sun.diffuse.blue - 0.25f) / 0.5f;
-	const Real warmth = (daylight < 0.0f) ? 0.0f : (daylight > 1.0f) ? 1.0f : daylight;
-
-	Coord3D &ray = sun.lightPos;
-	const Real length = (Real)sqrt(ray.x * ray.x + ray.y * ray.y + ray.z * ray.z);
-	const Real sine = -ray.z / length;
-	if (sine > PROTO_SUN_SINE) {
-		Real flat = (Real)sqrt(ray.x * ray.x + ray.y * ray.y);
-		if (flat < 0.0001f) {
-			ray.x = 0.7071f;
-			ray.y = -0.7071f;
-			flat = 1.0f;
-		}
-		const Real cosine = (Real)sqrt(1.0f - PROTO_SUN_SINE * PROTO_SUN_SINE);
-		ray.x = ray.x / flat * cosine * length;
-		ray.y = ray.y / flat * cosine * length;
-		ray.z = -PROTO_SUN_SINE * length;
-		Real gain = sine / PROTO_SUN_SINE;
-		if (gain > PROTO_SUN_MOST)
-			gain = PROTO_SUN_MOST;
-		sun.diffuse.red *= gain;
-		sun.diffuse.green *= gain;
-		sun.diffuse.blue *= gain;
-	}
-
-	protoTint(sun.diffuse, 1.0f + 0.16f * warmth, 1.0f + 0.02f * warmth, 1.0f - 0.26f * warmth);
-	protoTint(sun.ambient, 1.0f - 0.05f * warmth, 1.0f, 1.0f + 0.10f * warmth);
-}
 
 Bool WorldHeightMap::ParseLightingDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
 {
@@ -510,6 +457,10 @@ Bool WorldHeightMap::ParseLightingDataChunk(DataChunkInput &file, DataChunkInfo 
 
 		// The tables were filled from the file just now, so this is always the map's own numbers it
 		// rebalances, however many maps came before.
+		// WorldBuilder reads its maps through this function and writes these same tables back into the
+		// .map, and the CMake port does not build it.  If it is ever built again it must skip this block
+		// (force LIGHTING_STYLE_CLASSIC in its GlobalData): otherwise it saves the rebalanced lights into
+		// the map, and the game rebalances them a second time on every load.
 		if (TheGlobalData->m_lightingStyle == LIGHTING_STYLE_REFORGED) {
 			const Int tod = TheGlobalData->m_timeOfDay;
 			const GlobalData::TerrainLighting before = TheGlobalData->m_terrainObjectsLighting[tod][0];
@@ -517,23 +468,27 @@ Bool WorldHeightMap::ParseLightingDataChunk(DataChunkInput &file, DataChunkInfo 
 				reforgeLighting(TheWritableGlobalData->m_terrainLighting[i]);
 				reforgeLighting(TheWritableGlobalData->m_terrainObjectsLighting[i]);
 			}
+			reforgeMoonlight(TheWritableGlobalData->m_terrainLighting[TIME_OF_DAY_NIGHT]);
+			reforgeMoonlight(TheWritableGlobalData->m_terrainObjectsLighting[TIME_OF_DAY_NIGHT]);
 			const GlobalData::TerrainLighting &after = TheGlobalData->m_terrainObjectsLighting[tod][0];
-			DEBUG_LOG(("LIGHTING reforged, time of day %d: object ambient %.2f %.2f %.2f -> %.2f %.2f %.2f, sun %.2f %.2f %.2f -> %.2f %.2f %.2f\n",
+			DEBUG_LOG(("LIGHTING reforged, time of day %d: object ambient %.2f %.2f %.2f -> %.2f %.2f %.2f, sun %.2f %.2f %.2f -> %.2f %.2f %.2f, ray %.2f %.2f %.2f -> %.2f %.2f %.2f\n",
 				tod, before.ambient.red, before.ambient.green, before.ambient.blue,
 				after.ambient.red, after.ambient.green, after.ambient.blue,
 				before.diffuse.red, before.diffuse.green, before.diffuse.blue,
-				after.diffuse.red, after.diffuse.green, after.diffuse.blue));
+				after.diffuse.red, after.diffuse.green, after.diffuse.blue,
+				before.lightPos.x, before.lightPos.y, before.lightPos.z,
+				after.lightPos.x, after.lightPos.y, after.lightPos.z));
 		}
 		// a Direct3D 11 look like the haze that goes with it, so -d3d9 keeps the map's own sun
-		if (TheGlobalData->m_mapLight && !TheGlobalData->m_classicGraphics &&
-			(TheGlobalData->m_direct3D11
-#if !defined(_WIN32)
-			|| SceneEffects::SupportsAtmosphere()
-#endif
-			)) {
+		if (TheGlobalData->m_mapLight && TheGlobalData->m_direct3D11) {
+			// the Reforged style keeps the sun's own colour: gold on top of it turned lit snow cream
+			const Bool goldSun = TheGlobalData->m_lightingStyle != LIGHTING_STYLE_REFORGED;
 			for (i=TIME_OF_DAY_FIRST; i<TIME_OF_DAY_COUNT; i++) {
-				mapLightSun(TheWritableGlobalData->m_terrainLighting[i][0]);
-				mapLightSun(TheWritableGlobalData->m_terrainObjectsLighting[i][0]);
+				// the Reforged moon is bright enough to read as late daylight here, and would turn gold
+				if (i == TIME_OF_DAY_NIGHT && TheGlobalData->m_lightingStyle == LIGHTING_STYLE_REFORGED)
+					continue;
+				warmLightSun(TheWritableGlobalData->m_terrainLighting[i][0], goldSun);
+				warmLightSun(TheWritableGlobalData->m_terrainObjectsLighting[i][0], goldSun);
 			}
 		}
 	DEBUG_ASSERTCRASH(file.atEndOfChunk(), ("Unexpected data left over."));
@@ -1229,6 +1184,112 @@ Bool WorldHeightMap::getUVData(Int xIndex, Int yIndex, float U[4], float V[4], B
 #endif
 }
 
+void WorldHeightMap::fillSkirtLayer(Int tileX, Int tileY, Int cellX, Int cellY, unsigned patch, SkirtLayer *layer)
+{
+	layer->key = -1;
+	layer->across = layer->down = 0;
+	layer->sourceTile = -1;
+	const float squareS[4] = { 0.0f, 1.0f, 1.0f, 0.0f }, squareT[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+	memcpy(layer->cornerS, squareS, sizeof(squareS));
+	memcpy(layer->cornerT, squareT, sizeof(squareT));
+	Int baseNdx = m_tileNdxes[cellY*m_width + cellX] >> 2;
+	if (baseNdx < 0 || baseNdx >= NUM_SOURCE_TILES)
+		return;
+	layer->sourceTile = baseNdx;
+	layer->key = -(baseNdx + 1);	// a tile in no class stands alone
+	// WorldBuilder lays a class as firstTile + (x/2 % width) + width*(y/2 % width): carry that on,
+	// the block moved and turned whole by its patch past the edge (TerrainSkirt::scatterTile)
+	for (Int i = 0; i < m_numTextureClasses; i++) {
+		const TXTextureClass &tc = m_textureClasses[i];
+		if (tc.firstTile < 0 || tc.width <= 0 || baseNdx < tc.firstTile || baseNdx >= tc.firstTile + tc.numTiles)
+			continue;
+		Int a, d;
+		float s[4], t[4];
+		TerrainSkirt::scatterTile(tileX, tileY, tc.width, patch, &a, &d, s, t);
+		const Int tile = tc.firstTile + a + tc.width*d;
+		if (tile < tc.firstTile + tc.numTiles && tile < NUM_SOURCE_TILES && tc.width*tc.width <= tc.numTiles) {
+			layer->key = i;
+			layer->across = a;
+			layer->down = d;
+			layer->sourceTile = tile;
+			memcpy(layer->cornerS, s, sizeof(s));
+			memcpy(layer->cornerT, t, sizeof(t));
+		}
+		break;
+	}
+}
+
+Int WorldHeightMap::getSkirtLayers(Int tileX, Int tileY, SkirtLayer *layers, float (*alpha)[4])
+{
+	layers[0].key = -1;
+	layers[0].sourceTile = -1;
+	for (Int k = 0; k < 4; k++)
+		alpha[0][k] = 1.0f;
+	if (m_tileNdxes == NULL || m_width < 2 || m_height < 2)
+		return 1;
+	TerrainSkirt::PatchLayer patches[TerrainSkirt::MOST_LAYERS];
+	const Int count = TerrainSkirt::tileLayers(tileX, tileY, m_width, m_height, patches, alpha);
+	for (Int l = 0; l < count; l++)
+		fillSkirtLayer(tileX, tileY, patches[l].cellX, patches[l].cellY, patches[l].patch, &layers[l]);
+	return count;
+}
+
+Int WorldHeightMap::getSkirtKeyWidth(Int key)
+{
+	if (key >= 0 && key < m_numTextureClasses && m_textureClasses[key].width > 0)
+		return m_textureClasses[key].width;
+	return 1;
+}
+
+void WorldHeightMap::getSkirtLayerUV(const SkirtLayer &layer, float u[4], float v[4])
+{
+	float minU = 0.0f, minV = 0.0f, maxU = 0.0f, maxV = 0.0f;
+	if (layer.sourceTile >= 0)
+		getUVForNdx(layer.sourceTile << 2, &minU, &minV, &maxU, &maxV, TRUE);
+	for (Int k = 0; k < 4; k++) {	// t runs up the world and down the texture
+		u[k] = minU + layer.cornerS[k]*(maxU - minU);
+		v[k] = maxV - layer.cornerT[k]*(maxV - minV);
+	}
+}
+
+TerrainTextureClass *WorldHeightMap::getSkirtFlatTexture(const std::vector<Int> &keys, Int tilePixels, std::vector<ICoord2D> &origins, Int *side)
+{
+	// each key a block of its class's tiles, on shelves, a few pixels apart for the mips
+	const Int PAD = 4;
+	origins.assign(keys.size(), ICoord2D());
+	for (*side = 64; *side <= 2048; *side *= 2) {
+		Int x = 0, y = 0, shelf = 0;
+		Bool fits = TRUE;
+		for (size_t i = 0; i < keys.size() && fits; i++) {
+			const Int block = getSkirtKeyWidth(keys[i])*tilePixels;
+			if (x + block > *side) {
+				x = 0;
+				y += shelf + PAD;
+				shelf = 0;
+			}
+			if (x + block > *side || y + block > *side) {
+				fits = FALSE;
+				break;
+			}
+			origins[i].x = x;
+			origins[i].y = y;
+			x += block + PAD;
+			if (block > shelf)
+				shelf = block;
+		}
+		if (fits)
+			break;
+	}
+	if (*side > 2048)
+		return NULL;
+	TerrainTextureClass *texture = MSGNEW("WorldHeightMap_getSkirtFlatTexture") TerrainTextureClass(*side, *side);
+	if (!texture->updateSkirt(this, keys, origins, tilePixels)) {
+		REF_PTR_RELEASE(texture);
+		return NULL;
+	}
+	return texture;
+}
+
 /** getUVForTileIndex - Gets the texture coordinates to use.  See getTerrainTexture.
 		ndx is the index into the linear height array.
 		tileNdx is the index into the texture tiles array.
@@ -1702,6 +1763,12 @@ void WorldHeightMap::setTextureLOD(Int lod)
 {
 	if (m_terrainTex)
 		m_terrainTex->setLOD(lod);
+}
+
+Bool WorldHeightMap::buildTerrainRelief(std::vector<UnsignedByte> &relief, Int &width, Int &height)
+{
+	getTerrainTexture();
+	return m_terrainTex != NULL && m_terrainTex->buildRelief(this, relief, width, height);
 }
 
 TextureClass *WorldHeightMap::getTerrainTexture(void)

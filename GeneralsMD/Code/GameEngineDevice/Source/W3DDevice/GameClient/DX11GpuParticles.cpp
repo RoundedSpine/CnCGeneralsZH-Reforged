@@ -44,80 +44,7 @@ const float SoftFadeUnits = 12.0f;
 const unsigned Additive = 1;		// ParticleSystemInfo::ADDITIVE
 const unsigned Alpha = 2;				// ParticleSystemInfo::ALPHA
 
-// The records, field for field as ParticleClosedForm.h lays them out.  A StructuredBuffer packs
-// its elements at four bytes, so a float3 followed by a scalar is the C struct's sixteen bytes.
-// Construct shared shader text on first use, after engine memory initialization.
-// The fade length is ParticleClosedForm.h's PARTICLE_CLOSED_FORM_FADE_MAX_FRAMES, eight retail frames in logic
-// frames (W3DParticleSys.cpp asserts the two agree), written into closed_fade's FADE_MAX. At 60 ticks a second
-// the text is the 16u it always was, so the shipped shader cache still matches it.
-static const char *evaluateProgram(){static const std::string text=ParticleShaders::Evaluation(false,8*LOGICFRAMES_PER_RETAIL_FRAME);return text.c_str();}
-static const char *drawVertexProgram(){static const std::string text=ParticleShaders::Vertex();return text.c_str();}
-#define GPU_PARTICLE_PASS_CONSTANTS \
-	"cbuffer DrawPass : register(b0)\n" \
-	"{\n" \
-	"    row_major float4x4 View;\n" \
-	"    row_major float4x4 Projection;\n" \
-	"    float4 SoftParticleDepth;\n" \
-	"    uint Count;\n" \
-	"    uint ShaderType;\n" \
-	"    uint NewestFirst;\n" \
-	"    uint Soft;\n" \
-	"    float Gain;\n" \
-	"    float3 Unused;\n" \
-	"};\n" \
-	"struct Corner\n" \
-	"{\n" \
-	"    float4 Position : SV_Position;\n" \
-	"    float4 Colour : COLOR0;\n" \
-	"    float3 Coord : TEXCOORD0;\n" \
-	"    float HalfWidth : TEXCOORD1;\n" \
-	"};\n" \
-	"\n"
-
-// The sprite modulated by the colour, as the sprite presets' GRADIENT_MODULATE stage does, faded where
-// it meets the world through the backend's own soft particle text, and the additive pass brightened
-// by the Glow option's gain the way Additive_Glow's blend factor brightens the sorted ones.
-static const char DRAW_PIXEL_PROGRAM[] =
-	GPU_PARTICLE_PASS_CONSTANTS
-	"Texture2DArray Sprites : register(t0);\n"
-	"SamplerState Linear : register(s0);\n"
-	SOFT_PARTICLE_SAMPLING
-	"float4 main(Corner corner) : SV_Target\n"
-	"{\n"
-	"    float4 colour = Sprites.Sample(Linear, corner.Coord) * corner.Colour;\n"
-	"    if (Soft != 0)\n"
-	"    {\n"
-	"        float fade = soft_particle_fade(corner.Position, corner.HalfWidth);\n"
-	"        if (ShaderType == 1)\n"
-	"            colour *= fade;\n"
-	"        else\n"
-	"            colour.a *= fade;\n"
-	"    }\n"
-	"    colour.rgb *= Gain;\n"
-	"    return colour;\n"
-	"}\n";
-
-// A particle texture into its slice: one triangle over the 128 square, read at the level nearest that
-// size, so a 256 texture is copied from its own 128 mip.
-static const char BLIT_VERTEX_PROGRAM[] =
-	"float4 main(uint vertex : SV_VertexID) : SV_Position\n"
-	"{\n"
-	"    float2 corner = float2((vertex << 1) & 2, vertex & 2);\n"
-	"    return float4(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);\n"
-	"}\n";
-
-static const char BLIT_PIXEL_PROGRAM[] =
-	"cbuffer Blit : register(b0)\n"
-	"{\n"
-	"    float Level;\n"
-	"    float3 Unused;\n"
-	"};\n"
-	"Texture2D Source : register(t0);\n"
-	"SamplerState Linear : register(s0);\n"
-	"float4 main(float4 position : SV_Position) : SV_Target\n"
-	"{\n"
-	"    return Source.SampleLevel(Linear, position.xy / 128.0, Level);\n"
-	"}\n";
+#include "W3DDevice/GameClient/ParticleGpuShaderSources.h"
 
 struct FrameBlock {
 	unsigned first, count, capacity, now;
@@ -174,6 +101,7 @@ struct State {
 	ID3D11Texture2D *ground = nullptr;
 	ID3D11ShaderResourceView *groundView = nullptr;
 	float groundMap[4] = {};
+	float smokeTint[3] = { 1.0f, 1.0f, 1.0f };	// Set_Smoke_Tint's
 	// What the last Evaluate aged and from what, so a pass drawn again before anything moved (a
 	// paused game, a frame faster than the logic) does not age the ring again.
 	bool inputsChanged = true;
@@ -543,6 +471,13 @@ void Set_Slice_Texture(unsigned slice, IDirect3DBaseTexture9 *texture)
 	}
 }
 
+void Set_Smoke_Tint(const float tint[3])
+{
+	if (std::memcmp(state.smokeTint, tint, sizeof(state.smokeTint)) == 0) return;
+	std::memcpy(state.smokeTint, tint, sizeof(state.smokeTint));
+	state.inputsChanged = true;
+}
+
 void Evaluate(unsigned first, unsigned count, unsigned now, float smooth)
 {
 	ID3D11DeviceContext *context = Direct3D11_Device()->Get_Context();
@@ -561,7 +496,7 @@ void Evaluate(unsigned first, unsigned count, unsigned now, float smooth)
 	state.lastNow = now;
 	state.lastSmooth = smooth;
 
-	FrameBlock block = { first, count, state.capacity, now, smooth, { 0.0f, 0.0f, 0.0f }, {} };
+	FrameBlock block = { first, count, state.capacity, now, smooth, { state.smokeTint[0], state.smokeTint[1], state.smokeTint[2] }, {} };
 	std::memcpy(block.groundMap, state.groundMap, sizeof(block.groundMap));
 	upload(context, state.frameConstants, &block, sizeof(block));
 	ID3D11ShaderResourceView *const views[4] = { state.spawnView, state.systemView, state.fadeView, state.groundView };

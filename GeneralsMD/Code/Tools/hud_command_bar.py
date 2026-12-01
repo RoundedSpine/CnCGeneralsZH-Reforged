@@ -26,10 +26,10 @@ window and button, the surface of the metal and what is fixed to it.  America is
 at 45 degrees with the emblem's chevrons; China is cast armour in square terraces held by rivets; the
 GLA is scrap sheet welded and bolted over a ragged frame; Turkiye is composite armour of triangular
 facets with 30 degree cuts.  The emblem in every side's selection window is the launcher's
-(launcher/ui/emblem.svg beside this checkout, or --emblem).  The observer has a build of its own, the
-desk (round 18's three tiers in plain graphite, grilles, screws, the emblem's feathers and a tally lamp):
-its bar, the watched player's panel, a sheet of pieces (toolbar buttons, the rows' rings, the radar
-frame's nine, every side's and general's emblem) and the spectator's rack (ReforgedHudObsSpec).  Each
+(launcher/ui/emblem.svg beside this checkout, or --emblem).  The observer's HUD is one more side bar
+(round 24, paint_obs_*): America's radar box with five keys (ReforgedHudObsCommandBar), China's centre panel
+for the followed player (ReforgedHudObsPlayerWindow), Turkiye's right box cut in crop slices with its mount
+(ReforgedHudObsSpec) and a sheet of keys, dropdown faces and tray pieces (ReforgedHudObsPieces).  Each
 side and the observer also have a painting for the Tab screen (ReforgedHud<Side>TabPanel).
 
     python Tools/hud_command_bar.py --out DIR [--side all|Observer|Guard|America|China|Gla|Turkiye] [--dds TEXTURES]
@@ -412,6 +412,40 @@ def scratches(rng, shape_, wrap=(0, 0)):
     return np.asarray(im, np.float32) / 255.0
 
 
+def worn(img, p, palette, seed):
+    """A common frame's texture, the GLA's: scratches through the paint (only on the bevels and corners, chipped to
+    bright metal, with edge_wear), rust blooms and a fine grit on the metal; the glass stays clean."""
+    s = SS
+    rng = np.random.default_rng(seed)
+
+    def down(a):
+        return a.reshape(p.h_, s, p.w, s).mean(axis=(1, 3))
+    metal = (p.mat != GLASS) & p.alpha
+    m = down(metal.astype(np.float32))
+    a = np.asarray(img, np.float32) / 255
+    rgb, al = a[..., :3], a[..., 3]
+    shape_ = (p.h_, p.w)
+    sc = down(scratches(rng, p.h.shape) * metal)
+    if palette.get("edge_wear"):                # bevels: where the height field slopes, grown a texel
+        gy, gx = np.gradient(ndimage.gaussian_filter(p.h, 0.5 * s) * s)
+        edge = ndimage.maximum_filter(down((np.hypot(gx, gy) > 0.35).astype(np.float32)), 3)
+        chips = (ndimage.gaussian_filter(rng.standard_normal(shape_), 0.8) > 0.55) * edge
+        sc = np.maximum(sc * edge, chips * 0.8)
+    rgb += sc[..., None] * palette.get("wear", 0) * np.array([1.0, 0.94, 0.84])
+    if palette.get("rust"):
+        n = ndimage.gaussian_filter(rng.standard_normal(shape_), 5)
+        n /= n.std() + 1e-6
+        n += 0.5 * ndimage.gaussian_filter(rng.standard_normal(shape_), 1.2) / 0.3
+        r = np.clip((n - 0.9) * 0.45, 0, 0.75) * m * palette["rust"]
+        lum = rgb.mean(2, keepdims=True)
+        rgb = rgb * (1 - r[..., None]) + np.array(RUST, np.float32) / 255 * (0.45 + 1.6 * lum) * r[..., None]
+    if palette.get("grit"):
+        g = ndimage.gaussian_filter(rng.standard_normal(shape_), 0.6)
+        rgb *= 1 + palette["grit"] * 2.2 * g[..., None] * m[..., None]
+    a[..., :3] = np.clip(rgb, 0, 1) * (al[..., None] > 0)
+    return Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
 def shade(p, side, seams=(), shadow=True, seed=7, falloff=True, tiling=None):
     """falloff darkens the steel and the glass from top to bottom, as down a panel; a piece the game
     tiles (the tray's) goes without, or each copy would step against the next.  tiling (GrownTiling)
@@ -452,6 +486,8 @@ def shade(p, side, seams=(), shadow=True, seed=7, falloff=True, tiling=None):
     elif build == "scavenged":                         # mill scale and wear, no grain direction
         grain = 1.0 + 0.09 * mottle + 0.045 * fine + 0.04 * noise(3 * SS)
         spec_base, rough_base = 0.32, 18.0
+    elif build == "desk" and side.get("brushed"):       # the common frame's brushed steel (Forged Alloy)
+        grain = 1.0 + 0.05 * noise((0.5 * SS, 40 * SS)) + 0.06 * mottle + 0.025 * fine
     elif build == "desk":                              # anodised: even, a faint grain, semi-gloss
         grain = 1.0 + 0.03 * mottle + 0.02 * fine
         spec_base, rough_base = 0.5, 30.0
@@ -486,7 +522,7 @@ def shade(p, side, seams=(), shadow=True, seed=7, falloff=True, tiling=None):
     spec_k = np.full(shape_, spec_base, np.float32)
     rough = np.full(shape_, rough_base, np.float32)
     flat = {ACCENT: side["accent"], ACCENT2: side["accent2"], GOLDM: GOLD, INKM: INK, PAPERM: PAPER,
-            DIM: (78, 86, 100), HILITE: TEXT_BLUE}
+            DIM: (78, 86, 100), HILITE: side.get("hilite", TEXT_BLUE)}
     for mid, c in flat.items():
         sel = m == mid
         albedo[sel] = col(c) * grain[sel][:, None] ** 0.4
@@ -526,7 +562,10 @@ def shade(p, side, seams=(), shadow=True, seed=7, falloff=True, tiling=None):
     for x in seams:                                     # nothing may cross a cut
         alpha[:, max(0, (x - 3) * SS):(x + 3) * SS] = 0
         rgb[:, max(0, (x - 3) * SS):(x + 3) * SS] = 0
-    return downsample(np.dstack([rgb, alpha]), p.w, p.h_)
+    img = downsample(np.dstack([rgb, alpha]), p.w, p.h_)
+    if side.get("worn"):                                # the common frame's scratches, rust and grit (OBS_LOOK)
+        img = worn(img, p, side, seed * 1009 + p.w * 7 + p.h_)
+    return img
 
 
 def downsample(rgba_premul, w, h):
@@ -589,8 +628,15 @@ BAR_LOOKS = {   # the bar's own steel, apart from SIDES, which the sheets, cards
 # welded patches and odd bolts.  The Tab screen and the tooltips stand beside the radar box and take its build
 # (skin); the shading stays the desk's even anodising, so no side's rust or brushing comes with a build.
 BUILDS["desk"] = dict(metric="edt", bevel=2.0, corner="cut")
-BAR_LOOKS["Observer"] = dict(build="desk", skin="machined", steel=(116, 120, 127), glass=(20, 24, 30), glass_lo=(11, 14, 18),
-                             accent=(70, 76, 86), accent2=(0xb8, 0x26, 0x1f), crest=(0.85, 0.9, 1.0), crest_k=0.5)
+#
+# Round 23 (2026-11-23): the watcher wears the common frame, the Forged Alloy palette the owner picked that day for
+# the screens every player shares (hud_direct_strike_theme's PALETTE["ForgedAlloy"], the CommonPro sheet): its grey
+# steel brushed, near-black glass, bronze for the accents, the tally and the lit rims, and its scratches, rust and
+# grit (worn).  No side's colour is left anywhere on the watcher's HUD; the boxes keep round 20's shapes, their
+# fittings rivets as the common frame's are, and the selection box's corner notched.  The steel, glass, accent, crest
+# and wear are the theme's Forged Alloy, merged in at the foot of this module (the theme draws with this module's
+# painter, so it can only be read once both exist); accent2 and hilite are its lit bronze.
+BAR_LOOKS["Observer"] = dict(build="desk", skin="machined", brushed=True, worn=True)
 OBS_LOOK = BAR_LOOKS["Observer"]
 
 
@@ -766,7 +812,9 @@ GROWN_RUNS = {"America": 5, "China": 5, "Gla": 4, "Turkiye": 6}           # the 
 # the outline or a fitting changes along it (the top across, three tiles; the right lip down), the outline is
 # straight along every run (a ragged edge or a jog stays in the corners and the ledge), so a run cut anywhere still
 # meets its corner on the same rim, and the grain is laid periodic along each run and in phase with both its
-# corners (GrownTiling).  Each edge piece is cut from a tile clear of both corners (grown_cuts).
+# corners, its coarse part constant along the run (GrownTiling).  Each edge piece is cut from a tile clear of both
+# corners (grown_cuts).  Nothing crosses a run but what a cut can halve unseen (a rivet, a tick): a line or a raised
+# patch across the lip every period read as the tiles' joins (GLA's welded patches, America's seams, 2026-11-27).
 
 
 def grown_ref(side_name):
@@ -817,9 +865,13 @@ class GrownTiling:
 
     @staticmethod
     def field(rng, shape_, sigma, block, axis):
-        """A unit field of shape_, periodic along axis (0 down, 1 across), its grain sigma, in blocks."""
+        """A unit field of shape_, periodic along axis (0 down, 1 across), its grain sigma, in blocks.  A grain two
+        texels or coarser along the run is laid constant along it: the code cuts a run's tile at any length, and
+        a cut tile's end meets the next tile's start (or a short run's end meets its corner) at an arbitrary phase,
+        where a mottle stepped visibly; a fine grain or a scratch cut there does not show."""
         n = [-(-s // block) for s in shape_]
-        n[axis] = max(1, round(shape_[axis] / block))
+        along = sigma[axis] if isinstance(sigma, tuple) else sigma
+        n[axis] = 1 if along * block >= 2 * SS else max(1, round(shape_[axis] / block))
         mode = ["reflect", "reflect"]
         mode[axis] = "wrap"
         f = ndimage.gaussian_filter(rng.standard_normal(n).astype(np.float32), sigma, mode=mode)
@@ -903,7 +955,9 @@ def grown_frame_ref(side_name, glass=None):
     p.recess([L(plate(0, yT - 5, xR + 5, 1080, tr=corner))], None, 3.0, 2.0)
     p.sink([L(plate(*grow(glass, 2)))], 5, 2)
     if build == "machined":
-        p.inlay([L(plate(Rx - 12, y + 38, Rx, y + 39)) for y in lip] + [L(plate(x, ltop + 3, x + 1, ltop + 25)) for x in (30, 120)], INKM, 0.8)
+        # no seam across the lip: the code cuts a tile at any length, so a line every period went uneven and read
+        # as the tiles' joins
+        p.inlay([L(plate(x, ltop + 3, x + 1, ltop + 25)) for x in (30, 120)], INKM, 0.8)
         p.inlay([L(plate(40, ltop + 9, 200, ltop + 11))], ACCENT, 0.5)
         p.stud(Rx - 7, 1066 - y0, 2.6)
     elif build == "terraced":
@@ -913,11 +967,10 @@ def grown_frame_ref(side_name, glass=None):
                 p.rivet(Rx - 6, y + 13 + k - y0, 2.2)
         p.rivet(Rx - 6, 1068 - y0, 2.2)
     elif build == "scavenged":
-        for i, y in enumerate(lip):
-            sh = sheet(Rx - 16, y + 30, Rx, y + 90, 3)
-            p.bump([L(sh)], 1.4, 0.8, STEEL)
-            for e0, e1 in zip(sh, sh[1:] + sh[:1]):
-                p.weld((e0[0], e0[1] - y0), (e1[0], e1[1] - y0), seed=31 + int(e0[0]) + 7 * (y % P), r=1.2)
+        # the lip welded on down its length, the same bead every period: a patch a period, welded and raised
+        # across the lip, read as the tiles' joins, and the code's cut tile halved it
+        for y in lip:
+            p.weld((Rx - 9, y - y0), (Rx - 9, y + P - y0), seed=31, r=1.1)
         sh = sheet(60, ltop, 120, ltop + 18, -3)
         p.bump([L(sh)], 1.4, 0.8, STEEL)
         for i, (x, y) in enumerate(((Rx - 7, 1066), (10, 1068), (90, ltop + 10))):
@@ -1052,16 +1105,37 @@ def well(p, poly, depth=6, lip=2.5):
     p.sink([T(poly)], depth, lip)
 
 
-def openings(p, kind, c):
-    """Every opening, the same on every side; kind and c are the side's corner (corner_points)."""
+# The Classic layout's bar (socket False) has no idle column either (ControlBar::showIdleButtons hides it), so its
+# centre box ends 22 past the grid's last cell, as the grid's well starts 22 before the first: X1_NO_TABS.  The
+# rail's right end keeps its shape squeezed in from NARROW_FROM, the power bar's well's end, so the power bar
+# stays inside the rail; what each side fixes to that end is placed again by hand in bar_<side>.
+X1_NO_TABS = 1340
+NARROW_FROM = 1306
+
+
+def right_end(socket):
+    return X1 if socket else X1_NO_TABS
+
+
+def narrow(poly, socket):
+    """The outline as drawn, or for the Classic bar with every point right of NARROW_FROM squeezed toward it."""
+    if socket:
+        return poly
+    k = (X1_NO_TABS - NARROW_FROM) / (X1 - NARROW_FROM)
+    return [(NARROW_FROM + (x - NARROW_FROM) * k if x > NARROW_FROM else x, y) for x, y in poly]
+
+
+def openings(p, kind, c, x1=X1):
+    """Every opening, the same on every side; kind and c are the side's corner (corner_points), x1 the centre
+    box's right end."""
     L = layout()
     S = lambda r: (r[0], r[1] + TOP, r[2], r[3] + TOP)  # noqa: E731
     g = RADAR_GLASS_AT
     floor(p, plate(0, g[1] - 5, g[2] + 5, 1080, tr=(kind, c)))
     well(p, plate(*grow(g, 2)), 5, 2)
-    floor(p, plate(X0 + 9, 912, X1 - 9, 1080, tl=(kind, c), tr=(kind, c)))
+    floor(p, plate(X0 + 9, 912, x1 - 9, 1080, tl=(kind, c), tr=(kind, c)))
     floor(p, plate(576, 916, 638, 1080, tl=(kind, c * 0.5), tr=(kind, c * 0.5)))     # the toolbar's own recess
-    well(p, plate(646, 916, 1374, 1077, tl=(kind, c * 0.6), tr=(kind, c * 0.6)), 6, 2.5)
+    well(p, plate(646, 916, x1 - 10, 1077, tl=(kind, c * 0.6), tr=(kind, c * 0.6)), 6, 2.5)
     well(p, plate(*grow(S(L["power"]), 2)), 5, 1.6)
     well(p, plate(*grow(MONEY_WELL, 1), tl=(kind, c), tr=(kind, c), br=(kind, c), bl=(kind, c)), 6, 2)
     floor(p, plate(RIGHT_BOX[0] + 12, RIGHT_BOX[1] + 12, 1916, 1080, tl=(kind, c * 1.5)))
@@ -1069,30 +1143,37 @@ def openings(p, kind, c):
     well(p, plate(*S(L["exp"])), 6, 2)
 
 
-def bar_america(p):
+def bar_america(p, socket=True):
     """Aerospace plate: 45 degree cuts, a rail whose shoulders sweep down like a wing's leading edge, blue
-    chevrons swept toward the money, a ledge ending in an arrow point, panel seams, octagon studs."""
+    chevrons swept toward the money, a ledge ending in an arrow point, panel seams, octagon studs.  socket
+    False draws the rail straight past where the command tabs' plate stands (tab_cover) and the centre box
+    narrow (X1_NO_TABS)."""
+    x1 = right_end(socket)
     stack(p, [(0, 812), (317, 812), (345, 840), (345, 1080), (0, 1080)])
     stack(p, [(0, 795), (226, 795), (262, 809), (226, 823), (0, 823)], 9, 12, 4, 2.0)
-    stack(p, plate(X0, 898, X1, 1080, tl=("cut", 22), tr=("cut", 22)))
+    stack(p, plate(X0, 898, x1, 1080, tl=("cut", 22), tr=("cut", 22)))
     left = [(X0, 922), (X0 + 70, 878), (TAB0 - 28, 878), (TAB0 - 4, 840), (TAB0 + 8, 830)]
     t, d = TAB_PLATE_TOP, TAB_PLATE_DX
     tabs = [(X0 + 70, 878), (642, 878), (650, 870), (650, 852), (664, t),      # 45 degree cuts, as the money tab's
-            (762 + d, t), (776 + d, 852), (776 + d, 870), (784 + d, 878)]
-    stack(p, left[:1] + tabs + left[2:] + mirror(left), 9, 13, 4, 2.2)
+            (762 + d, t), (776 + d, 852), (776 + d, 870), (784 + d, 878)] if socket else left[1:2]
+    stack(p, left[:1] + tabs + left[2:] + narrow(mirror(left), socket), 9, 13, 4, 2.2)
     stack(p, plate(*RIGHT_BOX, tl=("cut", 36)))
     stack(p, plate(*MOUNT, tl=("cut", 20)), 9, 12, 4, 2.2)
-    openings(p, "cut", 6)
-    tab_seats(p, "cut", 3)
-    for x in (657, 769 + d):
-        p.stud(x, 861 - TOP, 2.2)
-    p.inlay([T(plate(654, t + 4, 760 + d, t + 5))], ACCENT, 0.5)                # the plate's blue hairline
+    openings(p, "cut", 6, x1)
+    if socket:
+        tab_seats(p, "cut", 3)
+        for x in (657, 769 + d):
+            p.stud(x, 861 - TOP, 2.2)
+        p.inlay([T(plate(654, t + 4, 760 + d, t + 5))], ACCENT, 0.5)            # the plate's blue hairline
 
     def swept(x, y0, y1, w, t, s):
         ym = (y0 + y1) / 2
         return [(x, y0), (x + s * t, y0), (x + s * (t + w), ym), (x + s * t, y1), (x, y1), (x + s * w, ym)]
+    # the narrow end has room for two, closer, between the power bar's well and the squeezed slope
+    rx = [X1 - 34 - 13 * i for i in range(3)] if socket else [x1 - 21, x1 - 30, None]
     for i in range(3):
-        p.inlay([T(swept(X0 + 34 + 13 * i, 898, 914, 7, 3.2, 1)), T(swept(X1 - 34 - 13 * i, 898, 914, 7, 3.2, -1))], ACCENT, 0.7)
+        p.inlay([T(swept(X0 + 34 + 13 * i, 898, 914, 7, 3.2, 1))] + ([T(swept(rx[i], 898, 914, 7, 3.2, -1))] if rx[i] else []),
+                ACCENT, 0.7)
     seams = [plate(x, 902, x + 1, 914) for x in (TAB0 - 90, TAB0 - 180, TAB2 + 90, TAB2 + 180)]
     seams += [plate(333, y, 345, y + 1) for y in (900, 1000)] + [plate(x, 866, x + 1, 875) for x in (1700, 1780)]
     seams += [plate(30, 798, 31, 820), plate(120, 798, 121, 820)]
@@ -1102,14 +1183,15 @@ def bar_america(p):
         p.stud(x, y - TOP, 2.6)
 
 
-def bar_china(p):
+def bar_china(p, socket=True):
     """A pagoda: the money tab in two eaved steps, the rail's ends flicking up like eaves, stepped corners,
     red lacquer bands, gold studs and rows of rivets on heavy cast steel."""
     stack(p, [(0, 812), (321, 812), (321, 822), (333, 822), (333, 832), (345, 832), (345, 1080), (0, 1080)])
     ledge = [(0, 795), (214, 795)]
     ledge += (curve((214, 795), (238, 795), (262, 781), 8) + curve((256, 787), (244, 815), (226, 815), 8))[1:] + [(0, 815)]
     stack(p, ledge, 9, 12, 4, 2.0)
-    stack(p, plate(X0, 898, X1, 1080, tl=("notch", 12), tr=("notch", 12)))
+    x1 = right_end(socket)
+    stack(p, plate(X0, 898, x1, 1080, tl=("notch", 12), tr=("notch", 12)))
     left = [(X0 + 6, 922), (X0 + 12, 894)] + curve((X0 + 2, 882), (X0 - 4, 872), (X0 - 10, 862), 5)
     left += curve((X0 + 2, 870), (X0 + 30, 878), (X0 + 74, 880), 6)
     tail = [(TAB0 - 40, 880)] + curve((TAB0 - 52, 866), (TAB0 - 58, 858), (TAB0 - 68, 850), 4)
@@ -1122,23 +1204,24 @@ def bar_china(p):
     tabs += curve((652, 840), (662, t), (676, t), 4)
     tabs += curve((754 + d, t), (768 + d, t), (778 + d, 840), 4) + curve((790 + d, 834), (784 + d, 842), (780 + d, 848), 4)[1:]
     tabs += [(780 + d, 868), (788 + d, 868), (788 + d, 880)]
-    stack(p, left + tabs + tail + mirror(left + tail), 9, 13, 4, 2.2)
+    stack(p, left + (tabs if socket else []) + tail + narrow(mirror(left + tail), socket), 9, 13, 4, 2.2)
     stack(p, [(1626, 1080), (1626, 879), (1634, 879), (1634, 871), (1642, 871), (1642, 863), (1920, 863), (1920, 1080)])
     stack(p, [(1816, 878), (1816, 808), (1824, 808), (1824, 794), (1920, 794), (1920, 878)], 9, 12, 4, 2.2)
-    openings(p, "notch", 4)
-    tab_seats(p, "notch", 2.5)
-    p.inlay([T(plate(662, t + 3, 768 + d, t + 6))], ACCENT, 0.3)                # a red lacquer band under the eave
-    for x in (657, 773 + d):
-        for y in (866, 874):
-            p.rivet(x, y - TOP, 1.8)
-    p.bump([regular(x, 853 - TOP, 2.3, 12) for x in (657, 773 + d)], 2.2, 1.4, GOLDM)
+    openings(p, "notch", 4, x1)
+    if socket:
+        tab_seats(p, "notch", 2.5)
+        p.inlay([T(plate(662, t + 3, 768 + d, t + 6))], ACCENT, 0.3)            # a red lacquer band under the eave
+        for x in (657, 773 + d):
+            for y in (866, 874):
+                p.rivet(x, y - TOP, 1.8)
+        p.bump([regular(x, 853 - TOP, 2.3, 12) for x in (657, 773 + d)], 2.2, 1.4, GOLDM)
     L = layout()
     px0, px1 = L["power"][0], L["power"][2]
-    bands = [plate(X0 + 16, 906, px0 - 6, 911), plate(px1 + 6, 906, X1 - 16, 911), plate(X0 + 30, 903, X1 - 30, 905),
-             plate(TAB0 - 36, 874, TAB2 + 36, 878), plate(10, 802, 200, 807), plate(1665, 867, 1900, 871),
-             plate(1840, 798, 1910, 800)]
+    bands = [plate(X0 + 16, 906, px0 - 6, 911), plate(px1 + 6, 906, x1 - 16 if socket else x1 - 12, 911),
+             plate(X0 + 30, 903, x1 - 30, 905), plate(TAB0 - 36, 874, TAB2 + 36, 878), plate(10, 802, 200, 807),
+             plate(1665, 867, 1900, 871), plate(1840, 798, 1910, 800)]
     p.inlay([T(b) for b in bands], ACCENT, 0.3)
-    for x in range(X0 + 26, X1 - 20, 34):
+    for x in range(X0 + 26, x1 - 20, 34):
         if not px0 - 10 < x < px1 + 10:
             p.rivet(x, 894 - TOP, 2.2)
     for x in list(range(TAB0 - 30, TAB0 + 1, 15)) + list(range(TAB2, TAB2 + 31, 15)):
@@ -1147,18 +1230,19 @@ def bar_china(p):
         p.rivet(x, 1076 - TOP, 2.0)
     for y in range(842, 1070, 26):
         p.rivet(339, y - TOP, 2.2)
-    gold = [regular(x, 907 - TOP, 2.6, 12) for x in (X0 + 30, X1 - 30)]
+    gold = [regular(x, 907 - TOP, 2.6, 12) for x in (X0 + 30, x1 - 30 if socket else x1 - 20)]
     gold += [regular(x, 836 - TOP, 2.4, 12) for x in (TAB0 + 6, TAB2 - 6)]
     gold += [regular(x, 869 - TOP, 2.4, 12) for x in range(1670, 1900, 44)]
     p.bump(gold, 2.2, 1.4, GOLDM)
 
 
-def bar_gla(p):
+def bar_gla(p, socket=True):
     """Welded scrap: nothing square or symmetric, a bent rail, a lopsided tab, ragged edges, patch plates
     laid on out of square and welded, odd bolts.  No pipes or hoses."""
     stack(p, jag([(0, 816), (180, 812), (296, 806), (340, 820), (349, 852), (347, 1080), (0, 1080)], 5))
     stack(p, jag([(0, 799), (130, 795), (200, 787), (238, 791), (244, 809), (0, 817)], 7, 1.5), 9, 12, 4, 2.0)
-    stack(p, jag([(X0, 1080), (X0, 910), (X0 + 10, 898), (X1 - 4, 902), (X1, 1080)], 9))
+    x1 = right_end(socket)
+    stack(p, narrow(jag([(X0, 1080), (X0, 910), (X0 + 10, 898), (X1 - 4, 902), (X1, 1080)], 9), socket))
     rail = [(X0 + 2, 920), (X0 + 16, 888), (TAB0 - 46, 884), (TAB0 - 12, 836), (TAB2 + 4, 832), (TAB2 + 50, 876),
             (X1 - 100, 878), (X1 - 34, 874), (X1, 914)]
     # the tabs' plate: a scrap sheet bent up off the rail, out of square, its top crooked, ragged on its own seed
@@ -1170,23 +1254,26 @@ def bar_gla(p):
     edge = jag(rail, 11, 1.6, 18)
     i0, i1 = edge.index((X0 + 16, 888)), edge.index((TAB0 - 46, 884))
     run = edge[i0 + 1:i1]
-    edge = edge[:i0 + 1] + [q for q in run if q[0] < 638] + tabs + [q for q in run if q[0] > 788 + d] + edge[i1:]
-    stack(p, edge, 9, 13, 4, 2.2)
+    if socket:
+        edge = edge[:i0 + 1] + [q for q in run if q[0] < 638] + tabs + [q for q in run if q[0] > 788 + d] + edge[i1:]
+    stack(p, narrow(edge, socket), 9, 13, 4, 2.2)
     stack(p, jag([(1626, 1080), (1628, 885), (1648, 866), (1780, 863), (1920, 867), (1920, 1080)], 13))
     stack(p, jag([(1814, 878), (1818, 808), (1842, 794), (1920, 798), (1920, 878)], 17, 1.5), 9, 12, 4, 2.2)
-    openings(p, "rough", 4)
-    tab_seats(p, "rough", 3)
-    for i, (x, y, r) in enumerate([(656, 858, 2.4), (657, 871, 1.9), (774 + d, 864, 2.2)]):
-        p.bolt(x, y - TOP, r, seed=40 + i)
-    patches = [(574, 894, 616, 914, -7), (1316, 884, 1374, 904, 4), (333, 897, 349, 957, 3), (1660, 866, 1740, 876, -2),
+    openings(p, "rough", 4, x1)
+    if socket:
+        tab_seats(p, "rough", 3)
+        for i, (x, y, r) in enumerate([(656, 858, 2.4), (657, 871, 1.9), (774 + d, 864, 2.2)]):
+            p.bolt(x, y - TOP, r, seed=40 + i)
+    end_patch = (1316, 884, 1374, 904, 4) if socket else (1310, 884, 1334, 904, 4)
+    patches = [(574, 894, 616, 914, -7), end_patch, (333, 897, 349, 957, 3), (1660, 866, 1740, 876, -2),
                (60, 795, 120, 813, -3), (1830, 1062, 1912, 1078, 2)]
     for i, (a, b, c, e, deg) in enumerate(patches):
         sh = sheet(a, b, c, e, deg)
         p.bump([T(sh)], 1.4, 0.8, STEEL)
         for e0, e1 in zip(sh, sh[1:] + sh[:1]):
             p.weld((e0[0], e0[1] - TOP), (e1[0], e1[1] - TOP), seed=31 + i * 7 + int(e0[0]), r=1.2)
-    for i, (x, y) in enumerate(((340, 1066), (10, 1068), (X0 + 5, 1040), (X1 - 5, 1040), (1632, 1068), (1912, 1064),
-                                (1822, 866), (588, 904), (1350, 894), (90, 805))):
+    for i, (x, y) in enumerate(((340, 1066), (10, 1068), (X0 + 5, 1040), (x1 - 5, 1040), (1632, 1068), (1912, 1064),
+                                (1822, 866), (588, 904), (1350 if socket else 1324, 894), (90, 805))):
         p.bolt(x, y - TOP, 2.6 + (i % 3) * 0.4, seed=i)
 
 
@@ -1203,23 +1290,26 @@ def ring(cx, cy, r, w=1.0, n=28):
             for u, v in zip(a, a[1:])]
 
 
-def bar_turkiye(p):
+def bar_turkiye(p, socket=True):
     """The modern Turkish defence industry: clean angular armour with wide chamfers, a flat-topped money tab,
     armour panels laid over the rail with gaps and recessed fasteners, an optic housing on the ledge, range
     ticks and sensor windows, a faint pixel camouflage, and one low-contrast girih etching on the ledge and
     along the rail.  Its LED lines and lamps are bar_lights."""
     stack(p, [(0, 812), (321, 812), (345, 836), (345, 1080), (0, 1080)])
     stack(p, [(0, 795), (224, 795), (248, 819), (0, 821)], 9, 12, 4, 2.0)
-    stack(p, plate(X0, 898, X1, 1080, tl=("cut", 18), tr=("cut", 18)))
+    x1 = right_end(socket)
+    stack(p, plate(X0, 898, x1, 1080, tl=("cut", 18), tr=("cut", 18)))
     left = [(X0, 920), (X0 + 44, 880), (TAB0 - 42, 880), (TAB0 - 12, 850), (TAB0 + 8, 832)]
     t, d = TAB_PLATE_TOP, TAB_PLATE_DX
     tabs = [(636, 880), (650, 866), (650, 856), (668, t),                      # wide chamfers, as the money tab's
-            (758 + d, t), (776 + d, 856), (776 + d, 866), (790 + d, 880)]
-    stack(p, left[:2] + tabs + left[2:] + mirror(left), 9, 13, 4, 2.2)
+            (758 + d, t), (776 + d, 856), (776 + d, 866), (790 + d, 880)] if socket else []
+    stack(p, left[:2] + tabs + left[2:] + narrow(mirror(left), socket), 9, 13, 4, 2.2)
     stack(p, plate(*RIGHT_BOX, tl=("cut", 30)))
     stack(p, plate(*MOUNT, tl=("cut", 16)), 9, 12, 4, 2.2)
+    end_panel = [(X1 - 12, 914), (X1 - 44, 884), (X1 - 76, 884), (X1 - 76, 914)] if socket else \
+        [(x1 - 7, 914), (x1 - 24, 884), (1310, 884), (1310, 914)]
     panels = [[(X0 + 12, 914), (X0 + 44, 884), (X0 + 76, 884), (X0 + 76, 914)],
-              [(X1 - 12, 914), (X1 - 44, 884), (X1 - 76, 884), (X1 - 76, 914)],
+              end_panel,
               [(TAB0 - 30, 878), (TAB0 - 8, 856), (TAB0 + 2, 856), (TAB0 + 2, 878)],
               [(TAB2 + 30, 878), (TAB2 + 8, 856), (TAB2 - 2, 856), (TAB2 - 2, 878)],
               [(1640, 877), (1660, 871), (1740, 871), (1740, 877)]]
@@ -1227,14 +1317,15 @@ def bar_turkiye(p):
     shell(p, plate(186, 785, 218, 805, tl=("cut", 4), tr=("cut", 6)), 9.0)
     p.bump([T(plate(189, 787, 215, 803, tl=("cut", 3), tr=("cut", 5)))], 4.0, 1.4, STEEL)
     well(p, regular(205, 795, 4.2, 16), 3, 1.2)
-    openings(p, "cut", 5)
-    tab_seats(p, "cut", 3)
-    for x, y in ((657, 862), (657, 873), (769 + d, 862), (769 + d, 873)):
+    openings(p, "cut", 5, x1)
+    if socket:
+        tab_seats(p, "cut", 3)
+    for x, y in ((657, 862), (657, 873), (769 + d, 862), (769 + d, 873)) if socket else ():
         p.inlay([T(regular(x, y, 2.6, 12))], DARK, 1.0)              # a recessed fastener
         p.bump([T(regular(x, y, 1.4, 6))], 0.6, 0.6, STEEL)
-    for x in (X0 + 22, X1 - 40):                                     # sensor windows
-        well(p, plate(x, 902, x + 18, 907), 3, 1.0)
-    gaps = [plate(x, 882, x + 1, 914) for x in (X0 + 78, X1 - 79, TAB0 - 70, TAB2 + 69)]
+    for x, w in ((X0 + 22, 18), (X1 - 40, 18)) if socket else ((X0 + 22, 18), (x1 - 28, 12)):     # sensor windows
+        well(p, plate(x, 902, x + w, 907), 3, 1.0)
+    gaps = [plate(x, 882, x + 1, 914) for x in (X0 + 78, X1 - 79 if socket else 1307, TAB0 - 70, TAB2 + 69)]
     gaps += [plate(333, y, 345, y + 1) for y in (900, 980)] + [plate(x, 866, x + 1, 875) for x in (1760, 1840)]
     gaps += [plate(120, 796, 121, 820)]
     p.inlay([T(q) for q in gaps], INKM, 0.9)
@@ -1246,7 +1337,7 @@ def bar_turkiye(p):
     etch += [T(q) for x in range(20, 116, 16) for q in ring(x, 808, 7.2, 0.6, 20)]
     etch += [T(star8(x, 907.5, 3.6)) for x in np.arange(L["power"][0] + 8, L["power"][2] - 4, 14)]
     p.inlay(etch, DARK, 0.25)
-    for x, y in ((X0 + 5, 1000), (X1 - 5, 1000), (339, 1068), (1632, 1068), (X0 + 60, 910), (X1 - 60, 910),
+    for x, y in ((X0 + 5, 1000), (x1 - 5, 1000), (339, 1068), (1632, 1068), (X0 + 60, 910), (X1 - 60, 910) if socket else (1315, 893),
                  (1906, 874), (14, 816), (236, 817), (1822, 866)):
         p.inlay([T(regular(x, y, 2.8, 12))], DARK, 1.0)              # a recessed fastener
         p.bump([T(regular(x, y, 1.5, 6))], 0.6, 0.6, STEEL)
@@ -1261,16 +1352,19 @@ def bar_turkiye(p):
 TURQ, AMBER = (64, 226, 214), (255, 176, 48)
 
 
-def bar_lights(img, p):
+def bar_lights(img, p, socket=True):
     """Turkiye's turquoise LED edge lines and status lamps and its amber indicators, with a little glow kept
     on the plate."""
     lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
-    for (a, b) in (((X0 + 46, 883), (X0 + 74, 883)), ((X1 - 46, 883), (X1 - 74, 883)), ((TAB0 - 38, 877), (TAB0 - 10, 850)),
+    plate_line = (((668, TAB_PLATE_TOP + 3), (756 + TAB_PLATE_DX, TAB_PLATE_TOP + 3)),) if socket else ()
+    x1 = right_end(socket)          # the narrow end's panel top is 1310..x1 - 24, its sensor x1 - 28..x1 - 16
+    end_line = ((X1 - 46, 883), (X1 - 74, 883)) if socket else ((x1 - 23, 883), (1311, 883))
+    for (a, b) in (((X0 + 46, 883), (X0 + 74, 883)), end_line, ((TAB0 - 38, 877), (TAB0 - 10, 850)),
                    ((TAB2 + 38, 877), (TAB2 + 10, 850)), ((1660, 869), (1740, 869)), ((6, 818), (110, 818)),
-                   ((1834, 875), (1908, 875)), ((668, TAB_PLATE_TOP + 3), (756 + TAB_PLATE_DX, TAB_PLATE_TOP + 3))):
+                   ((1834, 875), (1908, 875))) + plate_line:
         d.line([(a[0], a[1] - TOP), (b[0], b[1] - TOP)], fill=TURQ + (245,), width=1)
-    for x, y, c in ((X0 + 31, 904.5, TURQ), (X1 - 31, 904.5, TURQ), (1640, 1066, AMBER), (1650, 1066, TURQ),
+    for x, y, c in ((X0 + 31, 904.5, TURQ), (X1 - 31 if socket else x1 - 22, 904.5, TURQ), (1640, 1066, AMBER), (1650, 1066, TURQ),
                     (1822, 806, TURQ), (1822, 840, AMBER), (205, 795, TURQ)):
         d.ellipse((x - 1.8, y - TOP - 1.8, x + 1.8, y - TOP + 1.8), fill=c + (255,))
     glow = np.asarray(lay.filter(ImageFilter.GaussianBlur(3)), np.float32)
@@ -1341,12 +1435,46 @@ def money_sign(img):
     return out
 
 
-def paint_bar(side_name="America"):
+def paint_bar(side_name="America", socket=True):
     look = BAR_LOOKS[side_name]
     p = Painter(2048, 512)
-    BARS[side_name](p)
+    BARS[side_name](p, socket)
     img = money_sign(bar_finish(shade(p, look, SEAMS), p, look))
-    return BAR_POST[side_name](img, p) if side_name in BAR_POST else img
+    return BAR_POST[side_name](img, p, socket) if side_name in BAR_POST else img
+
+
+# The Classic and Plain layouts have no command tabs, so the tabs' plate must not stand empty on the rail there:
+# ControlBarScheme drawPainting draws <S>ProCommandBarNoTabs in its place, the same bar drawn with the rail running
+# straight past (socket False), so rim, bevel and light run on unbroken.  The two drawings part only round the plate
+# (check_no_tabs), and with the same encoder every other DXT block of the two textures is the same bytes.
+# That layout has no idle column either, so the centre box ends at X1_NO_TABS, and its schemes name the
+# Production blocker of that narrower box as BlockProductionNoTabsUL/LR.
+NO_TABS_SPANS = ((600, 800, 850, 920), (NARROW_FROM - 16, 820, X1 + 24, 1080))     # screen x0, y0, x1, y1 they may differ in
+
+
+def check_no_tabs(bar, plain, side_name):
+    a, b = np.asarray(bar).astype(np.int32), np.asarray(plain).astype(np.int32)
+    ys, xs = np.nonzero(np.abs(a - b).max(-1) > 0)
+    ys = ys + TOP
+    inside = np.zeros(len(xs), bool)
+    for x0, y0, x1, y1 in NO_TABS_SPANS:
+        inside |= (xs >= x0) & (xs < x1) & (ys >= y0) & (ys < y1)
+    assert len(xs) and inside.all(), "the Classic bar differs outside %s: x %d..%d, y %d..%d" % (
+        NO_TABS_SPANS, xs[~inside].min(), xs[~inside].max(), ys[~inside].min(), ys[~inside].max())
+    al = b[..., 3]
+    for x in SEAMS:
+        assert not al[:, x - 2:x + 3].any(), "Classic bar: art across the cut at texel %d" % x
+    L = layout()
+    for r in [L[n] for n in ("radar", "money", "power", "portrait", "exp", "minmax", "general")] + L["cells"] + L["tools"]:
+        assert (al[r[1]:r[3], r[0]:r[2]] == 255).all(), "Classic bar: window %s is not on the plate" % (r,)
+    assert not al[:, X1_NO_TABS + 16:RIGHT_BOX[0] - 8].any(), "Classic bar: steel where the idle column was"
+    have, want = bar_blocks(np.asarray(bar)[..., 3] >= 250), bar_blocks(al >= 250)
+    assert {k: v for k, v in want.items() if k != "Production"} == {k: v for k, v in have.items() if k != "Production"}, \
+        "the Classic bar moves a blocker other than Production: %s against %s" % (want, have)
+    for scheme in side_schemes(side_name):
+        got = scheme_rects(scheme, ["BlockProductionNoTabs"])["BlockProductionNoTabs"]
+        assert got == want["Production"], "%s's BlockProductionNoTabs %s, the Classic art asks for %s" % (
+            scheme, got, want["Production"])
 
 
 def wing_chevrons(p, cx, y0, y1, w, material, gap=9):
@@ -1732,15 +1860,18 @@ def flat(size, shapes, scale=4):
     return im.resize((w, h), Image.BOX)
 
 
-def logo(size, svg_path, pad=26, opacity=0.6, mute=0.45, grey=(96, 104, 120)):
+def logo(size, svg_path, pad=26, opacity=0.6, mute=0.45, grey=(96, 104, 120), mono=False):
     """The emblem the selection window shows when nothing is selected, every side: set well inside the
-    window, its colours pulled toward the glass's grey and half see-through, so it reads as a watermark."""
+    window, its colours pulled toward the glass's grey and half see-through, so it reads as a watermark.
+    mono (the watcher's) takes each colour to its own lightness first, so no colour is left in it."""
     w, h = size
     e = h - 2 * pad
     k = e / 128.0
     dx, dy = (w - e) / 2, pad
     shapes = []
     for c, poly in emblem_polys(svg_path):
+        if mono:
+            c = (int(0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]),) * 3
         c = tuple(int(a * (1 - mute) + g * mute) for a, g in zip(c, grey))
         shapes.append((c + (255,), [(dx + x * k, dy + y * k) for x, y in poly]))
     im = flat(size, shapes)                             # opaque first, so the layers do not show through
@@ -1908,8 +2039,14 @@ def tray_outline(build, inset=0.0, layout="powers"):
     return [(260 - x, y) for x, y in pts] if layout == "production" else pts
 
 
+def sheet_look(side_name):
+    """A side's sheet palette, or for the watcher his HUD's (OBS_LOOK) in the machined build: the pieces his scheme
+    names on ReforgedHudObsPieces (the tray, the rank bar) are drawn with the sides' code."""
+    return dict(OBS_LOOK, build="machined") if side_name == "Observer" else SIDES[side_name]
+
+
 def tray_reference(side_name, layout="powers"):
-    side = SIDES[side_name]
+    side = sheet_look(side_name)
     build = side["build"]
     p = Painter(260, 172)
     if layout == "superweapon":
@@ -1984,7 +2121,7 @@ TRAY_TAB, TRAY_TAB_JOIN = (40, 28), 6
 
 
 def tray_tab(side_name, up=False):
-    side = SIDES[side_name]
+    side = sheet_look(side_name)
     build = side["build"]
     w, h = TRAY_TAB
     p = Painter(w + 8, h + 8)
@@ -2096,7 +2233,7 @@ def ready_glow_pieces(build, variant):
 
 
 def hud_cell_pieces(side_name):
-    side = SIDES[side_name]
+    side = sheet_look(side_name)
     pw, ph = HUD_PLATE
     rim = tuple(int(v * 0.5) for v in side["steel"])
     plate_img = Image.new("RGBA", (pw, ph), rim + (255,))
@@ -2158,7 +2295,9 @@ def mount_button(side_name, kind, state, w, h):
 #   SquadKey    the hotkey as a key: the toolbar buttons' bezel round a dark face, the code writes the digit;
 #               KeyP is the chosen squad's, pressed and its face lit.  The ledge's well wears the same key.
 #   BuildLedge  the tray's head, a 3-slice cut from one ledge drawn whole: the side's point (L), plain lip that
-#               stretches (T), the right end with a well for the squad's key and count (R).
+#               stretches (T), the right end with a well for the squad's key and count (R).  America's point
+#               carries swept chevrons, so it has LFolded too, the ledge drawn again with them pointing out of
+#               the edge for the folded tray (TODO Group panel 3); the other builds' L reads either way.
 #   BuildFold   the point's raised face in the bar's second accent with a chevron, Fold toward the edge and
 #               Unfold back, each lit from the top left (drawn again, never flipped).
 SQUAD_KEY = (20, 18)
@@ -2245,6 +2384,7 @@ def command_tab(side_name, kind, state):
 # the GLA's lopsided wedge, Turkiye's triangle with its inner cut.  The glyph is flat paint, so the left one is
 # the right one's mirror.  The sheets are full, so each piece stands where there was room (PAGE_ARROW_AT).
 PAGE_ARROW = (70, 70)
+CHINA_PAGE_ARROW = "steps"      # --china-arrow; "steps" ships, "hull" and "slope" are todo 560's unapproved smooth ones
 PAGE_ARROW_AT = {"TabPageNext": (605, 69), "TabPageNextH": (679, 309), "TabPageNextP": (667, 382), "TabPageNextI": (707, 455),
                  "TabPagePrev": (545, 547), "TabPagePrevH": (731, 655), "TabPagePrevP": (523, 687), "TabPagePrevI": (614, 687)}
 
@@ -2255,6 +2395,13 @@ def page_arrow_glyph(build, right):
         return [(a, b), (c, b), (c, d), (a, d)]
     if build == "machined":
         raised = [[(x, 4), (x + 3.4, 4), (x + 9.4, 11), (x + 3.4, 18), (x, 18), (x + 6, 11)] for x in (3.6, 10)]
+        ink = []
+    elif build == "terraced" and CHINA_PAGE_ARROW == "hull":     # todo 560, unapproved: the pyramid's hull, grooved
+        raised = [[(4.5, 3.5), (17.8, 11), (4.5, 18.5)]]
+        ink = [box(x, 0, x + 0.75, 22) for x in (8.6, 13.1)]
+    elif build == "terraced" and CHINA_PAGE_ARROW == "slope":    # todo 560, unapproved: sloped tiers, small steps
+        raised = [[(4.5, 3.5), (9, 5.6), (9, 7.0), (13.5, 8.6), (13.5, 9.8), (17.8, 11), (13.5, 12.2), (13.5, 13.4),
+                   (9, 15.0), (9, 16.4), (4.5, 18.5)]]
         ink = []
     elif build == "terraced":
         raised, ink = [box(4.5, 3.5, 9, 18.5), box(9, 6.5, 13.5, 15.5), box(13.5, 9.2, 17.8, 12.8)], []
@@ -2275,13 +2422,14 @@ def page_arrow_pieces(side_name):
             for d in ("Next", "Prev") for state in COMMAND_TAB_STATES}
 
 
-def key_piece(side_name, w, h, state, glyph_polys, corner=1, glyph_scale=1.0):
+def key_piece(side_name, w, h, state, glyph_polys, corner=1, glyph_scale=1.0, build=None, open_colour=None, lit_k=1.0):
     """A key in the tabs' family, w x h: a dark rim, the squad key's bezel in the side's build, a dark glass face
     and a flat glyph (raised and ink polygons in a 22 box round (11, 11)) filling the face's height times
     glyph_scale.  '' up, 'H' under the pointer, 'P' down (lit in the side's open colour, the glyph dark),
-    'I' disabled.  corner scales the corners."""
+    'I' disabled.  corner scales the corners; build, open_colour and lit_k (the lit face's brightness) default
+    to the side's."""
     look = BAR_LOOKS[side_name]
-    build = look["build"]
+    build = build or look["build"]
     edge = MOUNT_GLYPH_BUILD.get(build, build)
     o = 32
     p = Painter(w + 2 * o, h + 2 * o)
@@ -2305,9 +2453,9 @@ def key_piece(side_name, w, h, state, glyph_polys, corner=1, glyph_scale=1.0):
         return m.resize((w, h), Image.BOX)
 
     if down:                                    # open: the face lit, a brighter bar along its foot, scanlines
-        lit = np.asarray(COMMAND_TAB_OPEN[side_name], np.float32)
+        lit = np.asarray(open_colour or COMMAND_TAB_OPEN[side_name], np.float32)
         yy = np.arange(h, dtype=np.float32)[:, None, None]
-        ramp = 0.62 + 0.5 * (yy - i) / (h - 2 * i)
+        ramp = (0.62 + 0.5 * (yy - i) / (h - 2 * i)) * lit_k
         rgb = np.broadcast_to(lit * ramp * np.where(yy % 2 == 0, 0.9, 1.0), (h, w, 3)).copy()
         rgb[int(h - i - 3):int(h - i)] = np.minimum(lit * 1.25 + 60, 255)
         layer = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
@@ -2352,9 +2500,10 @@ FOLD_FACES = {"machined": [(16, 0), (28, 0), (28, 28), (16, 28), (0, 14)],
               "faceted": [(20, 0), (28, 0), (28, 28), (8, 28), (2, 18), (2, 10.4)]}
 
 
-def build_ledge(side_name):
+def build_ledge(side_name, folded=False):
     """The ledge drawn whole, L, T and R side by side, and cut in three, so each joint meets as drawn; T is
-    made even across, since the code stretches it."""
+    made even across, since the code stretches it.  folded draws it again with the chevrons pointing left,
+    lit from the top left like the rest (never flipped), and returns only its L."""
     look = BAR_LOOKS[side_name]
     build = look["build"]
     lw, tw, rw = LEDGE_W
@@ -2367,6 +2516,8 @@ def build_ledge(side_name):
     if build == "machined":                         # the swept chevrons and seams
         def swept(x, ya, yb, w, t):
             ym = (ya + yb) / 2
+            if folded:                              # the same chevron over the same span, pointing left
+                return [(x + t + w, ya), (x + w, ya), (x, ym), (x + w, yb), (x + t + w, yb), (x + t, ym)]
             return [(x, ya), (x + t, ya), (x + t + w, ym), (x + t, yb), (x, yb), (x + w, ym)]
         p.inlay([swept(50 + 13 * i, 12, 28, 7, 3.2) for i in range(3)], ACCENT, 0.7)
         p.inlay([plate(45, 7, 46, 33), plate(rx + 1, 7, rx + 2, 33)], INKM, 0.8)
@@ -2394,6 +2545,8 @@ def build_ledge(side_name):
     img = bar_finish(shade(p, look, shadow=True, falloff=False), p, look, gloss=False)
     if build == "faceted":                          # the LED line along the top lip, a lamp by the well
         img = led(img, [((44, 3), (W, 3))], [(rx + 61, 20, TURQ)])
+    if folded:
+        return {"BuildLedgeLFolded": img.crop((0, 0, lw, LEDGE_H))}
     return {"BuildLedgeL": img.crop((0, 0, lw, LEDGE_H)), "BuildLedgeT": even(img.crop((lw, 0, lw + tw, LEDGE_H)), 1),
             "BuildLedgeR": img.crop((rx, 0, W, LEDGE_H))}
 
@@ -2424,16 +2577,20 @@ def build_fold(side_name, unfold, state):
 def group_pieces(side_name):
     out = {"SquadKey": squad_key(side_name, False), "SquadKeyP": squad_key(side_name, True)}
     out.update(build_ledge(side_name))
+    if BAR_LOOKS[side_name]["build"] == "machined":
+        out.update(build_ledge(side_name, folded=True))
     for unfold, kind in ((False, "Fold"), (True, "Unfold")):
         for state in ("", "H", "P"):
             out["Build" + kind + state] = build_fold(side_name, unfold, state)
     return out
 
 
-def group_sizes():
+def group_sizes(side_name):
     """Each group panel piece's size, by its name without the prefix, as pieces.md gives it to the code."""
     out = {"SquadKey": SQUAD_KEY, "SquadKeyP": SQUAD_KEY}
     out.update({"BuildLedge" + k: (w, LEDGE_H) for k, w in zip("LTR", LEDGE_W)})
+    if BAR_LOOKS[side_name]["build"] == "machined":
+        out["BuildLedgeLFolded"] = (LEDGE_W[0], LEDGE_H)
     out.update({"Build" + k + s: FOLD for k in ("Fold", "Unfold") for s in ("", "H", "P")})
     return out
 
@@ -3171,15 +3328,23 @@ TAB_TABLE = (16, TAB_ROWS[0][0] - 6, 1362, TAB_ROWS[-1][1] + 6)
 # Diplomacy.cpp to TAB_HIDE's top left (as a share of the window) so the corner's cut clears its socket
 TAB_HIDE = (1160, 650, 1160 + tab_u(763) - tab_u(671), 650 + tab_u(397) - tab_u(370))
 TAB_COLUMNS = [tab_u(u) for u in (46, 178, 319, 364, 408, 460, 560)]   # between mute, player, side, ping, fps, team, status, money
+# the Communicator page's wells, in the window at 1080, between the titles' top and the table's foot: Diplomacy.cpp
+# dressForPanel stands ListboxBuddies, ListboxBuddyChat and TextEntryChat in them, 6 in from each side (3 for the entry)
+TAB_COMM_WELLS = dict(Buddies=(16, TAB_TITLES[1], 1362, 318), Chat=(16, 328, 1362, 556), Entry=(16, 566, 1362, TAB_TABLE[3]))
 
 
-def tab_panel(side, solo=False):
+def tab_panel(side, solo=False, comm=False):
     """The Tab screen's painting on its sheet, the buttons beside it; solo is the campaign's (<prefix>TabSolo on
     ReforgedHud<Side>TabSolo), where the briefing list stands: the titles' and the table's wells are one, with
-    no bands or rulings for its lines to fall across, and its sheet holds the painting alone."""
-    look = BAR_LOOKS[side]
+    no bands or rulings for its lines to fall across, and its sheet holds the painting alone.  comm is the online
+    Communicator page's (<prefix>TabComm on ReforgedHud<Side>TabComm): a well for the buddy list, one for the
+    chat and one for the line typed into it (TAB_COMM_WELLS), its sheet the painting alone too."""
+    solo = solo or comm
+    look = obs_look() if side == "Observer" else BAR_LOOKS[side]   # the watcher's glass lifted, as his Tab screen's
     build = look.get("skin", look["build"])
     W, H = TAB_PANEL
+    if side == "Observer" and not solo:
+        return tab_sheet(side, obs_tab_painting(), solo)
     p = Painter(W + 9, H + 6)
     kind = BUILDS[build]["corner"]
     corner = {"machined": ("cut", 40), "terraced": ("notch", 22), "scavenged": ("cut", 34), "faceted": ("slant", 20),
@@ -3196,7 +3361,9 @@ def tab_panel(side, solo=False):
               [(10, 10), (W - 11, 10), (W - 11, H - 44), (W - 22, H - 44), (W - 22, H - 22), (W - 44, H - 22), (W - 44, H - 13),
                (10, H - 13)]], (True, False, True, False))
     c = 6 if kind != "rough" else 5
-    if solo:
+    if comm:
+        p.sink([shape(build, *r, c) for r in TAB_COMM_WELLS.values()], 6, 2.5)
+    elif solo:
         p.sink([shape(build, TAB_TITLES[0], TAB_TITLES[1], TAB_TITLES[2], TAB_TABLE[3], c)], 6, 2.5)
     else:
         p.sink([shape(build, *TAB_TITLES, c)], 6, 2.5)
@@ -3218,6 +3385,31 @@ def tab_panel(side, solo=False):
     if build == "faceted":
         img = led(img, [((30, 22), (330, 22)), ((W - 420, foot[0] + 9), (W - 200, foot[0] + 9))],
                   [(344, 22, TURQ), (W - 186, foot[0] + 9, AMBER)])
+    return tab_sheet(side, img, solo)
+
+
+# The watcher's Tab screen (round 24, spirit/b-bar): one machined casting square on the screen's top and left edges,
+# cut at the corner toward the field, the team titles, the table (a column a team, drawn by InGameUI) and the
+# match's facts each in a scanline well, the Main Menu key in a socket of its own at TAB_HIDE
+OBS_TAB_TITLES = (16, 14, 1362, 58)
+OBS_TAB_TABLE = (16, 66, 1362, 640)
+OBS_TAB_FACTS = (16, 650, 1130, 702)
+
+
+def obs_tab_painting():
+    W, H = TAB_PANEL
+    b = ObsBox(0, 0, W + 30, H + 30)
+    b.tiers(plate(0, 0, W, H, br=("cut", 30)))
+    for r in (OBS_TAB_TITLES, OBS_TAB_TABLE, OBS_TAB_FACTS):
+        b.well(plate(*r), 6, 2.5)
+    b.well(obs_cut4(grow(TAB_HIDE, 4), 6), 4, 2)
+    for x, y in ((1368, 20), (1368, 640), (1140, 676)):
+        b.stud(x, y, 2.4)
+    return b.finish()
+
+
+def tab_sheet(side, img, solo):
+    W, H = TAB_PANEL
     sheet_img = Image.new("RGBA", TAB_SHEET, (0, 0, 0, 0))
     sheet_img.paste(img.crop((0, 0, W, H)), (0, 0))
     if solo:
@@ -3228,6 +3420,9 @@ def tab_panel(side, solo=False):
             put(sheet_img, tab_button(side, kind, state), boxes["Tab" + kind + state])
     for name, piece in tab_track(side).items():
         put(sheet_img, piece, boxes["Tab" + name])
+    for state in TAB_STATES:
+        for name, piece in tab_radio(side, state).items():
+            put(sheet_img, piece, boxes["Tab" + name + state])
     if side in SIDES:                           # the smoke signals' plate and keys share the side's sheet
         boxes = signal_boxes(side)
         for name, piece in signal_pieces(side).items():
@@ -3336,6 +3531,11 @@ def tab_button_boxes():
     for name, (w, h) in TAB_TRACK.items():
         boxes["Tab" + name] = (TAB_TRACK_X, y, TAB_TRACK_X + w, y + h)
         y += h + 4
+    for i, state in enumerate(TAB_STATES):          # the online tabs' pieces, a state a row
+        x, y = TAB_RADIO_X, 4 + (TAB_RADIO_H + 5) * i
+        for name, w in (("RadioL", TAB_RADIO_END), ("RadioC", TAB_RADIO_MID), ("RadioR", TAB_RADIO_END)):
+            boxes["Tab" + name + state] = (x, y, x + w, y + TAB_RADIO_H)
+            x += w + 4
     return boxes
 
 
@@ -3390,20 +3590,54 @@ def tab_track(side):
             "TrackSmall": Image.fromarray(np.repeat(middle, 2, axis=0), "RGBA")}
 
 
-def check_tab(sheet_img, side_name, prefix, solo_img=None):
+# The two tabs over the online Tab screen (Diplomacy.wnd RadioButtonInGame and RadioButtonBuddies, shown when the
+# player is signed in): the command tabs' family (key_piece) at a tab's size, in the panel's build, the code's text
+# on the face.  The radio button draws three pieces, the ends at their own width and the middle repeated between,
+# so each state is one tab drawn wide and cut: L and R its ends, C its middle made even across.  Up (''), under
+# the pointer (H), the open tab (P, lit in the side's colour, dimmed so the code's white text reads) and D.
+TAB_RADIO_H = tab_u(34) - tab_u(10)             # 43 at 1080
+TAB_RADIO_END, TAB_RADIO_MID = 16, 8
+TAB_RADIO_X = 1932                              # the pieces' column on the TabPanel sheet
+TAB_RADIO_OPEN_K = 0.55
+# TAB_RADIO_OBS_OPEN, the observer's open tab, is the common frame's lit bronze, no side's colour (set at the foot)
+
+
+def tab_radio(side, state):
+    look = BAR_LOOKS[side]
+    w, h, e, m = 96, TAB_RADIO_H, TAB_RADIO_END, TAB_RADIO_MID
+    img = key_piece(side, w, h, "I" if state == "D" else state, ([], []), build=look.get("skin", look["build"]),
+                    open_colour=COMMAND_TAB_OPEN.get(side, TAB_RADIO_OBS_OPEN), lit_k=TAB_RADIO_OPEN_K)
+    return {"RadioL": img.crop((0, 0, e, h)), "RadioC": even(img.crop(((w - m) // 2, 0, (w + m) // 2, h)), 1),
+            "RadioR": img.crop((w - e, 0, w, h))}
+
+
+def check_tab(sheet_img, side_name, prefix, solo_img=None, comm_img=None):
     """The paintings and the buttons are mapped where the generator put them, each painting opaque along the
-    screen's two edges it stands on, and the rows, the titles and the Main Menu button stand on it."""
+    screen's two edges it stands on, and the rows, the titles and the Main Menu button stand on it; the
+    Communicator's wells are glass, darker than the steel between them."""
     M = read_mapped(side_name, "TabPanel")
     want = {prefix + "TabPanel": (0, 0) + TAB_PANEL}
     if solo_img is not None:
         want[prefix + "TabSolo"] = (0, 0) + TAB_PANEL
+    if comm_img is not None:
+        want[prefix + "TabComm"] = (0, 0) + TAB_PANEL
+        lum = np.asarray(comm_img.convert("L"), np.float32)
+        def middle(img, r):                         # a well's glass: 12 rows across its middle, clear of the lips
+            x0, y0, x1, y1 = r
+            return img[(y0 + y1) // 2 - 6:(y0 + y1) // 2 + 6, x0 + 12:x1 - 12].mean()
+        # against the campaign's one well (or the In Game page's wells) at the same place: the glass darkens down
+        # the page, so a well is held to the glass that stands where it does
+        ref = np.asarray((solo_img or sheet_img).convert("L"), np.float32)
+        for name, r in TAB_COMM_WELLS.items():
+            glass, there = middle(lum, r), middle(ref, r)
+            assert abs(glass - there) < 10, "the Communicator's %s well is %.0f, the glass there %.0f" % (name, glass, there)
     want.update({prefix + name: box for name, box in tab_button_boxes().items()})
     if side_name in SIDES:
         want.update({prefix + name: box for name, box in signal_boxes(side_name).items()})
         want.update({prefix + name: box for name, box in grown_boxes(side_name).items()})
     assert M == want, "ReforgedHud%sTabPanel.ini maps %s, the generator draws %s" % (side_name, sorted(set(M) ^ set(want)) or M, want)
     W, H = TAB_PANEL
-    for img in [sheet_img] + ([solo_img] if solo_img is not None else []):
+    for img in [sheet_img] + [i for i in (solo_img, comm_img) if i is not None]:
         a = np.asarray(img)[..., 3]
         assert (a[0, :W - 60] == 255).all() and (a[:H - 60, 0] == 255).all(), "the Tab screen leaves the screen's edge"
         for x0, y0, x1, y1 in [TAB_TITLES, TAB_TABLE, TAB_HIDE]:
@@ -3415,39 +3649,10 @@ def check_tab(sheet_img, side_name, prefix, solo_img=None):
 
 # ---------------------------------------------------------------------------------------------- the observer
 
-# The watcher's bar, its layout approved by the owner on 2026-11-03 with the rows' colour lamps (round 9's
-# A), the radar framed to the map's shape and the rack; since round 19 (2026-11-05) drawn as round 18 draws
-# the sides' bars, three tiers in the desk build (OBS_LOOK): every box flush with the screen's edges and
-# square there, its corners toward the field cut, a near-black shell, a bevelled lip, a recessed floor and
-# scanline wells.  Since round 20 (2026-11-06) each box is one side's build in that steel (BAR_LOOKS'
-# Observer note).  Every window it frames is ControlBar.wnd's and the Observer8x6 scheme's, in screen pixels
-# at 1920x1080; the scheme names BlockRadar for the radar box's ledge and BlockObserverInfo for the followed
-# player's panel, which runs to the screen's foot; the rest stands inside the .wnd's own blockers (the column's,
-# the selection's and, round the mount, the general's button's).  Its pieces are on two sheets of their own,
-# ReforgedHudObsPieces (the toolbar's buttons, the rows' hover and watched rings, the radar's nine) and
-# ReforgedHudObsSpec (the rack), each laid out by its MappedImages/HandCreated INI.
-OBS_LIST = [(334, 755 + 32 * i, 379, 785 + 32 * i) for i in range(8)]  # ButtonPlayer0..7, each a side's picture
-OBS_OPTIONS, OBS_CHAT = (334, 1011, 379, 1041), (334, 1043, 379, 1073)  # OptionsUL/LR, ChatUL/LR; ButtonCancel on chat
-OBS_SELECTION, OBS_EXP = (1642, 887, 1871, 1071), (1875, 887, 1911, 1071)   # RightHUD and the rank bar's place
-# the column's, the selection's and the general's button's (round the mount); the radar's follows its frame
-OBS_BLOCKS = [(332, 740, 394, 1080), (1625, 870, 1920, 1080), (1821, 794, 1920, 870)]
-OBS_MOUNT = (1840, 836, 1920, 878)              # the selection box's mount, the tally on it
-# ObserverPlayerInfoWindow: its picture (WinGeneralPortrait, ObserverProPlayerWindow) is 512x256 at 327,824
-OBS_PANEL_AT = (327, 824)
-OBS_POWER = (332, 895, 822, 905)                # PowerBarUL/LR
-OBS_NAME, OBS_MONEY = (334, 912, 698, 946), (700, 912, 820, 946)        # StaticTextPlayerName, MoneyUL/LR
-OBS_LABELS = [(334 + 122 * i, 948, 454 + 122 * i, 998) for i in range(4)]   # Buildings, Units, Units Lost, Units Killed
-OBS_NUMBERS = [(334, 1000, 454, 1034), (454, 1000, 574, 1034), (578, 1000, 698, 1034), (700, 1000, 820, 1034)]
-OBS_PANEL_BLOCKS = [(394, 879, 833, 1080), (332, 740, 394, 1080)]   # Observer8x6's BlockObserverInfo, the column's
-OBS_PIECES_SIZE, OBS_SPEC_SIZE = (512, 512), (1024, 512)
-
+# The watcher's fittings, shared by his paintings below (round 24, the watcher's bar) and the Tab screen.
 
 def to_bar(r):
     return (r[0], r[1] - TOP, r[2], r[3] - TOP)
-
-
-def to_panel(r):
-    return (r[0] - OBS_PANEL_AT[0], r[1] - OBS_PANEL_AT[1], r[2] - OBS_PANEL_AT[0], r[3] - OBS_PANEL_AT[1])
 
 
 def screw(p, cx, cy, r=2.6):
@@ -3484,118 +3689,10 @@ def tally(p, cx, cy, r):
     p.bump([regular(cx - r * 0.35, cy - r * 0.35, r * 0.3, 8)], 0.4, 0.3, PAPERM)
 
 
-# each row's colour lamp beside its button, empty glass until the code lights it in the player's colour
-OBS_LAMPS = [(383, r[1] + 4, 389.5, r[3] - 4) for r in OBS_LIST]
-
-
 def fastener(p, cx, cy):
     """Turkiye's recessed fastener: a dark cup with a hex head low in it."""
     p.inlay([regular(cx, cy, 2.8, 12)], DARK, 1.0)
     p.bump([regular(cx, cy, 1.5, 6)], 0.6, 0.6, STEEL)
-
-
-def paint_observer_bar():
-    """The bar: the players' column on the left, a lamp beside each row, the selection window under its mount
-    on the right and nothing in the middle.  The column is the right end of the radar's box (America's): the
-    radar's nine piece frame (observer_radar_frame) stands round the map left of it, its ledge running over
-    the radar to an arrow point on the column's top, and the column takes the box's 45 degree cut toward the
-    field.  The selection box is Turkiye's."""
-    b = "machined"
-    p = Painter(2048, 512)
-    # the column, open on its left where the frame's right edge meets it: drawn from further left and that
-    # part cut away, so its lip runs on into the frame's
-    stack(p, plate(300, 740, 394, 1080, tr=("cut", 30)))
-    floor(p, plate(300, 751, 389, 1080, tr=("cut", 22)))
-    for row, lamp in zip(OBS_LIST, OBS_LAMPS):
-        well(p, shape(b, *grow(row, 2), 3), 4, 2)
-        p.bump([T(shape(b, *grow(lamp, 1.4), 2))], 1.0, 0.7, DARK)
-        well(p, shape(b, *lamp, 2), 1.5, 0.8)
-    for r in (OBS_OPTIONS, OBS_CHAT):
-        well(p, shape(b, *grow(r, 1), 4), 3.5, 2)
-    p.inlay([T(plate(389, 1006, 394, 1007))], INKM, 0.8)
-    for x, y in ((342, 746), (388, 1076)):
-        p.stud(x, y - TOP, 2.2)
-    p.cut([T(plate(290, 730, 330, 1080))])
-
-    # the selection's box: Turkiye's wide chamfer, an armour panel with a gap, range ticks and recessed
-    # fasteners, and a mount above as on every side's bar, holding a grille and the tally
-    stack(p, plate(1625, 870, 1920, 1080, tl=("slant", 26)))
-    stack(p, plate(*OBS_MOUNT, tl=("slant", 12)), 9, 12, 4, 2.2)
-    floor(p, plate(1850, 846, 1920, 872))
-    grille(p, 1856, 850 - TOP, 1892, 868 - TOP, 3.2)
-    tally(p, 1906, 859 - TOP, 3.0)
-    floor(p, plate(1638, 883, 1916, 1080, tl=("slant", 14)))
-    well(p, plate(*grow(OBS_SELECTION, 2)), 6, 2.5)
-    well(p, plate(*grow(OBS_EXP, 1)), 6, 2)
-    p.bump([T([(1690, 877), (1704, 872), (1790, 872), (1790, 877)])], 2.2, 1.0, STEEL)
-    p.inlay([T(plate(1792, 871, 1793, 880))], INKM, 0.9)
-    p.inlay([T(plate(x, 873, x + 1, 876 if i % 5 else 879)) for i, x in enumerate(range(1798, 1834, 6))], INKM, 0.6)
-    for x, y in ((1632, 1070), (1912, 1070), (1680, 876)):
-        fastener(p, x, y - TOP)
-    return bar_finish(shade(p, OBS_LOOK, SEAMS), p, OBS_LOOK)
-
-
-def paint_observer_panel():
-    """The watched player's panel (ObserverProPlayerWindow), China's: a rail over it carrying the power
-    channel, stepped at its end like the pagoda's eaves, with a row of rivets and a dark lacquer band, the
-    name and money wells, the four counts' labels and numbers, and the options and back buttons where it
-    covers the column.  Square on the screen's foot, open on the left where it meets the radar's frame."""
-    b = "terraced"
-    p = Painter(512, 256)
-    p.tiers([plate(-12, 78, 506, 256)], (False, True, True, False))
-    p.tiers([plate(-12, 55, 506, 86, tr=("step2", 14))], (False, False, True, False), 9.0, 13.0, 4.0, 2.2)
-    p.recess([plate(-12, 90, 496, 256)], (False, True, True, False))
-    p.sink([plate(*grow(to_panel(OBS_POWER), 2))], 5, 1.6)
-    p.sink([shape(b, *grow(to_panel(OBS_NAME), 1), 4)], 6, 2.5)
-    p.sink([shape(b, *grow(to_panel(OBS_MONEY), 1), 4)], 6, 2.5)
-    for lab in OBS_LABELS:
-        x0, y0, x1, y1 = to_panel(lab)
-        p.sink([shape(b, x0 + 3, y0 + 4, x1 - 3, y1 - 4, 3)], 3, 1.4)
-    for num in OBS_NUMBERS:
-        x0, y0, x1, y1 = to_panel(num)
-        x0 = max(x0, 56) + 2                    # the first count stands right of the options button
-        p.sink([shape(b, x0, y0, x1 - 2, y1, 3)], 6, 2.5)
-    p.sink([shape(b, *grow(to_panel(OBS_OPTIONS), 1), 4)], 3.5, 2)
-    p.sink([shape(b, *grow(to_panel(OBS_CHAT), 1), 4)], 3.5, 2)
-    p.inlay([plate(30, 64.5, 470, 66.5)], DARK, 0.3)
-    for x in range(20, 480, 30):
-        p.rivet(x, 61.5, 1.7)
-    for y in range(104, 250, 26):
-        p.rivet(500.5, y, 1.8)
-    p.cut([plate(-20, 0, 2, 256)])
-    return bar_finish(shade(p, OBS_LOOK), p, OBS_LOOK, gloss=False)
-
-
-def paint_observer_pieces():
-    """ReforgedHudObsPieces, 512x512: the toolbar's three buttons in four states, the hovered (RowH) and
-    the watched (RowS) row's rings that stand 4 px round a 45x30 player button and the radar's nine.  The
-    sides' emblems that stood at y 150-248 are retail's SSObserver pictures again, and that band is free."""
-    b = "machined"                              # the column's, America's like the radar box it belongs to
-    M = read_mapped("Obs", "Pieces")
-    p = Painter(*OBS_PIECES_SIZE)
-    for name, r in M.items():
-        kind = name[len("ObserverPro"):]
-        if not name.startswith("ObserverPro") or kind.startswith("Radar"):
-            continue
-        st = kind[-1] if kind[-1] in "HPIS" else ""
-        base = kind[:-1] if st else kind
-        if base in ("Options", "Chat", "Back"):
-            button(p, r, base, st, b)
-        else:                                   # a ring round the button, its middle open: shell and lip
-            x0, y0, x1, y1 = r
-            sl, m, d = p.tiers([shape(b, x0, y0, x1, y1, 5)], (False,) * 4, 3.0, 5.0, 1.4, 1.0, 1.4)
-            if st == "H":
-                p.mat[sl][m & (d > 1.4)] = BRIGHT
-                p.inlay([plate(x0 + 9, y1 - 2.6, x1 - 9, y1 - 1.4)], HILITE, 0.2)
-            else:                               # the watched one: on air, red bars top and bottom
-                p.inlay([plate(x0 + 9, y0 + 1.4, x1 - 9, y0 + 2.6), plate(x0 + 9, y1 - 2.6, x1 - 9, y1 - 1.4)], ACCENT2, 0.2)
-            p.cut([shape(b, x0 + 4, y0 + 4, x1 - 4, y1 - 4, 2)])
-    p.limit[:] = True
-    sheet_img = bar_finish(shade(p, OBS_LOOK, shadow=False), p, OBS_LOOK, scan=False, gloss=False)
-    for name, img in radar_pieces(observer_radar_frame(), OBS_RADAR_EDGE).items():
-        put(sheet_img, img, M["ObserverProRadar" + name])
-    check_mapped(M, OBS_PIECES_SIZE)
-    return sheet_img
 
 
 def stroke(path, w):
@@ -3617,70 +3714,308 @@ def check_mapped(M, size):
             assert p[2] <= q[0] or q[2] <= p[0] or p[3] <= q[1] or q[3] <= p[1], "%s and %s overlap" % (n, m)
 
 
-def check_observer(bar, panel):
-    """The cuts stay clear, every window the bar and the panel frame stands on plate, nothing is opaque more
-    than 3 px past its blockers (the column's, the selection's and the mount's; the radar's follows its frame
-    at runtime), and Observer8x6 names the radar frame's and the panel's."""
+# ---------------------------------------------------------------------------------------------- the watcher's bar, round 24
+#
+# The owner's pick of 2026-11-24 (the wrapper's experiments/proofs/2026-11-24/spirit/b-bar/README-spec.md, spec.py):
+# the watcher's HUD as one more side bar, every box round 18's three tiers in OBS_LOOK's steel with its glass lifted
+# so retail's scanline reads, round 20's mix of builds kept.  The radar box is America's, its glass the map's square
+# and five keys in a recess right of it (the bar's painting, ReforgedHudObsCommandBar); the followed player's panel
+# is China's centre panel (ReforgedHudObsPlayerWindow); the roster or the standings stand in Turkiye's box where the
+# selection box stands, grown to the list (ReforgedHudObsSpec: the box in four crop slices and its mount).  Every
+# rect is GameClient/ObserverHudLayout.h's at 1920x1080; InGameUI.cpp draws the rows, words and pictures.
+OBS_RADAR_GLASS = (5, 828, 249, 1072)           # Observer8x6's RadarUL/LR, a 244 square
+OBS_RADAR_OUTLINE = [(0, 812), (317, 812), (345, 840), (345, 1080), (0, 1080)]
+OBS_LEDGE = [(0, 795), (226, 795), (262, 809), (226, 823), (0, 823)]
+OBS_RADAR_BLOCK = (0, 795, 345, 1080)           # Observer8x6's BlockRadar
+OBS_KEYS = ("Standings", "Vision", "Chat", "Options", "Back")
+OBS_KEY_W, OBS_KEY_H = 58, 36
+OBS_STATES = ("", "H", "P", "I")
+OBS_DROP_W, OBS_DROP_H = 160, 32
+OBS_PANEL_AT = (540, 800)                       # the followed player's painting's top left on the screen
+OBS_PANEL_SIZE = (870, 280)
+OBS_PANEL_POWER = (646, 888, 1304, 898)
+OBS_PANEL_PORTRAIT = (584, 924, 708, 1048)
+OBS_PANEL_ID_X = (718, 928)
+OBS_PANEL_ID_ROWS = [(922, 952), (958, 986), (992, 1020), (1026, 1054)]
+OBS_PANEL_CELLS = (940, 918, 1374, 1074)
+OBS_BOX_REF = (860, 880)                        # the right box drawn once this size, the widest and tallest it gets
+OBS_BOX_CUT = 24                                # the right and bottom strips it is cut into
+OBS_MOUNT = (230, 74)
+OBS_PIECES_SIZE, OBS_SPEC_SIZE = (512, 512), (1024, 1024)
+
+
+def obs_key_rect(i):
+    return (270, 858 + 44 * i, 270 + OBS_KEY_W, 858 + 44 * i + OBS_KEY_H)
+
+
+def obs_look():
+    """OBS_LOOK with its glass lifted to 24,28,32 over 15,18,21, as the design drew it (spec.py)."""
+    return dict(OBS_LOOK, glass=(24, 28, 32), glass_lo=(15, 18, 21))
+
+
+class ObsBox:
+    """A painter over one box, its origin at (ox, oy) in the box's own coordinates, the canvas w x h; a side on
+    the canvas's border is open (the screen's edge)."""
+
+    def __init__(self, ox, oy, w, h):
+        self.ox, self.oy = ox, oy
+        self.p = Painter(w, h)
+
+    def P(self, poly):
+        return [(x - self.ox, y - self.oy) for x, y in poly]
+
+    def R(self, r):
+        return (r[0] - self.ox, r[1] - self.oy, r[2] - self.ox, r[3] - self.oy)
+
+    def tiers(self, poly, *a):
+        self.p.tiers([self.P(poly)], None, *a)
+
+    def floor(self, poly, depth=3.0, edge=2.0):
+        self.p.recess([self.P(poly)], None, depth, edge)
+
+    def well(self, poly, depth=6, lip=2.5):
+        self.p.sink([self.P(poly)], depth, lip)
+
+    def inlay(self, polys, mat, depth=0.6):
+        self.p.inlay([self.P(q) for q in polys], mat, depth)
+
+    def bump(self, polys, h, bevel, mat=None):
+        self.p.bump([self.P(q) for q in polys], h, bevel, mat)
+
+    def rivet(self, x, y, r=2.2):
+        self.p.rivet(x - self.ox, y - self.oy, r)
+
+    def stud(self, x, y, r=2.6):
+        self.p.stud(x - self.ox, y - self.oy, r)
+
+    def fastener(self, x, y):
+        fastener(self.p, x - self.ox, y - self.oy)
+
+    def finish(self, falloff=True, scan=True):
+        look = obs_look()
+        return bar_finish(shade(self.p, look, falloff=falloff), self.p, look, scan=scan, gloss=False)
+
+
+def obs_cut4(r, c):
+    return plate(*r, tl=("cut", c), tr=("cut", c), br=("cut", c), bl=("cut", c))
+
+
+def obs_notch4(r, c):
+    return plate(*r, tl=("notch", c), tr=("notch", c), br=("notch", c), bl=("notch", c))
+
+
+def paint_obs_radar_box():
+    """ReforgedHudObsCommandBar: America's radar box under its arrow-point ledge, outline for outline as on
+    America's bar, the square glass on the left and the five keys' recess on the right, each key in a socket of
+    its own (the code draws the keys), octagon studs, the ledge's hairline and seams.  Nothing else on the bar."""
+    look = obs_look()
+    p = Painter(2048, 512)
+    stack(p, OBS_RADAR_OUTLINE)
+    stack(p, OBS_LEDGE, 9, 12, 4, 2.0)
+    g = OBS_RADAR_GLASS
+    floor(p, plate(0, g[1] - 5, g[2] + 5, 1080, tr=("cut", 6)))
+    well(p, plate(*grow(g, 2)), 5, 2)
+    floor(p, plate(260, 850, 338, 1080, tl=("cut", 6)))
+    for i in range(len(OBS_KEYS)):
+        well(p, shape("machined", *grow(obs_key_rect(i), 1), 4), 3.5, 2)
+    p.inlay([T(plate(40, 804, 200, 806))], ACCENT, 0.5)
+    p.inlay([T(q) for q in (plate(30, 798, 31, 820), plate(120, 798, 121, 820), plate(333, 900, 345, 901),
+                            plate(333, 1000, 345, 1001))], INKM, 0.8)
+    for x, y in ((338, 1066), (338, 852), (254, 1074)):
+        p.stud(x, y - TOP, 2.4)
+    return bar_finish(shade(p, look, SEAMS), p, look)
+
+
+def paint_obs_player_panel():
+    """ReforgedHudObsPlayerWindow: China's centre panel where the command grid stands, shown while a seat is
+    followed.  The rail stepped at its ends like the pagoda's eaves, the money tab in two eaved steps, rows of
+    rivets, dark lacquer bands, bright studs; the money, power, picture, four facts and the cells' well sunk in."""
+    ax, ay = OBS_PANEL_AT
+    W, H = OBS_PANEL_SIZE
+    b = ObsBox(ax, ay - 40, W, H + 40)
+    b.tiers(plate(X0, 898, X1, 1080, tl=("notch", 12), tr=("notch", 12)))
+    left = [(X0 + 6, 922), (X0 + 12, 894)] + curve((X0 + 2, 882), (X0 - 4, 872), (X0 - 10, 862), 5)
+    left += curve((X0 + 2, 870), (X0 + 30, 878), (X0 + 74, 880), 6)
+    tail = [(TAB0 - 40, 880)] + curve((TAB0 - 52, 866), (TAB0 - 58, 858), (TAB0 - 68, 850), 4)
+    tail += curve((TAB0 - 52, 856), (TAB0 - 36, 860), (TAB0 - 6, 860), 4)
+    tail += [(TAB0 - 6, 844)] + curve((TAB0 - 14, 834), (TAB0 - 20, 828), (TAB0 - 28, 820), 4)
+    tail += curve((TAB0 - 12, 826), (TAB0, 831), (TAB0 + 12, 832), 4)
+    b.tiers(left + tail + mirror(left + tail), 9, 13, 4, 2.2)
+    b.floor(plate(X0 + 9, 912, X1 - 9, 1080, tl=("notch", 4), tr=("notch", 4)))
+    pw = OBS_PANEL_POWER
+    b.well(plate(*grow(pw, 2)), 5, 1.6)
+    b.well(obs_notch4(grow(MONEY_WELL, 1), 4), 6, 2)
+    b.well(plate(*grow(OBS_PANEL_PORTRAIT, 2)), 6, 2.5)
+    for y0, y1 in OBS_PANEL_ID_ROWS:
+        b.well(obs_notch4((OBS_PANEL_ID_X[0], y0, OBS_PANEL_ID_X[1], y1), 3), 6, 2.5)
+    b.well(plate(*OBS_PANEL_CELLS, tl=("notch", 3), tr=("notch", 3)), 6, 2.5)
+    bands = [plate(X0 + 16, 906, pw[0] - 6, 911), plate(pw[2] + 6, 906, X1 - 16, 911), plate(TAB0 - 36, 874, TAB2 + 36, 878)]
+    b.inlay(bands, DARK, 0.3)
+    for x in range(X0 + 26, X1 - 20, 34):
+        if not pw[0] - 10 < x < pw[2] + 10:
+            b.rivet(x, 894)
+    for x in list(range(TAB0 - 30, TAB0 + 1, 15)) + list(range(TAB2, TAB2 + 31, 15)):
+        b.rivet(x, 870, 2.0)
+    for y in range(930, 1070, 26):
+        b.rivet(934, y, 1.8)
+    b.bump([regular(x, 907, 2.6, 12) for x in (X0 + 30, X1 - 30)] + [regular(x, 836, 2.4, 12) for x in (TAB0 + 6, TAB2 - 6)],
+           2.2, 1.4, BRIGHT)
+    img = b.finish().crop((0, 40, W, 40 + H))
+    sheet_img = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    sheet_img.paste(img, (0, 0))
+    return sheet_img
+
+
+def obs_box_reference():
+    """Turkiye's box where the player's selection box stands, drawn once at OBS_BOX_REF with its top left at the
+    origin: a wide chamfer at the corner facing the field, an armour panel with a gap on its top lip, range ticks,
+    recessed fasteners, the crown's channel for the teams' shares and the list's one scanline well.  Open on the
+    right and the foot (the screen's edges), lit without falloff so the slices cut from it meet."""
+    W, H = OBS_BOX_REF
+    b = ObsBox(-16, -16, W + 16, H + 16)
+    b.tiers(plate(0, 0, W, H, tl=("cut", 30)))
+    b.floor(plate(12, 12, W - 4, H, tl=("cut", 22)))
+    b.well(plate(*grow((30, 20, W - 22, 30), 2)), 5, 1.6)
+    b.well(plate(20, 78, W - 14, H - 12, tl=("cut", 8)), 6, 2.5)
+    b.bump([[(64, 9), (78, 4), (200, 4), (200, 9)]], 2.2, 1.0, STEEL)
+    b.inlay([plate(202, 3, 203, 12)], INKM, 0.9)
+    b.inlay([plate(x, 4, x + 1, 7 if i % 5 else 10) for i, x in enumerate(range(210, 330, 6))], INKM, 0.6)
+    for x, y in ((6, H - 12), (W - 8, H - 12), (40, 8)):
+        b.fastener(x, y)
+    return b.finish(falloff=False).crop((16, 16, W + 16, H + 16))
+
+
+def obs_box_slices():
+    """The box's four crop slices: Big, its top left W-24 x H-24 (drawn at the box's top left and cut to its
+    size), Right the strip down its right edge, Bottom the strip along its foot, Corner the two's corner."""
+    W, H = OBS_BOX_REF
+    c = OBS_BOX_CUT
+    ref = obs_box_reference()
+    return {"BoxBig": ref.crop((0, 0, W - c, H - c)), "BoxRight": ref.crop((W - c, 0, W, H - c)),
+            "BoxBottom": ref.crop((0, H - c, W - c, H)), "BoxCorner": ref.crop((W - c, H - c, W, H))}
+
+
+def obs_mount():
+    """The mount over the box's top right, as on every side's bar: the clock's well, a grille, the tally."""
+    w, h = OBS_MOUNT
+    b = ObsBox(-16, -16, w + 16, h + 32)
+    b.tiers(plate(0, 0, w, h, tl=("cut", 16)), 9, 12, 4, 2.2)
+    b.well(obs_cut4(grow((22, 12, 166, 48), 1), 4), 6, 2)
+    grille(b.p, 178 + 16, 14 + 16, 216 + 16, 32 + 16, 3.2)
+    tally(b.p, 197 + 16, 42 + 16, 3.0)
+    b.fastener(10, 52)
+    return b.finish(falloff=False).crop((16, 16, w + 16, h + 16))
+
+
+def obs_key_glyph(kind, cx, cy):
+    """Standings: three bars, longest on top, a ranked list.  Vision: an eye."""
+    if kind == "Standings":
+        return [plate(cx - 8, cy - 7, cx + 8, cy - 4), plate(cx - 8, cy - 1.5, cx + 4, cy + 1.5), plate(cx - 8, cy + 4, cx, cy + 7)]
+    top = [(cx + 10 * np.cos(a), cy - 6 * np.sin(a)) for a in np.linspace(np.pi, 0, 14)]
+    low = [(cx + 10 * np.cos(a), cy + 6 * np.sin(a)) for a in np.linspace(0, np.pi, 14)]
+    return stroke(top, 1.8) + stroke(low, 1.8) + [regular(cx, cy, 3.0, 12)]
+
+
+def obs_unhover(p, r):
+    """The watcher's keys under the pointer take paper white for the glyph and the rule, where the shipped
+    button's H state turns them gold and bronze: gold is the followed seat's alone."""
+    x0, y0, x1, y1 = (int(round(v * SS)) for v in r)
+    m = p.mat[y0:y1, x0:x1]
+    m[(m == GOLDM) | (m == HILITE)] = PAPERM
+
+
+def paint_obs_pieces(svg_path=EMBLEM_SVG):
+    """ReforgedHudObsPieces, 512x512: the radar box's five keys in four states (the toolbar's machined bezel,
+    paper under the pointer), the crown's two dropdown faces (Turkiye's faceted bezel) in three, and what the
+    watcher's scheme names besides: the emblem (ObserverProLogo), the rank bar and the superweapon tray's pieces,
+    all in the common frame's Forged Alloy."""
+    M = read_mapped("Obs", "Pieces")
+    p = Painter(*OBS_PIECES_SIZE)
+    for kind in OBS_KEYS:
+        for st in OBS_STATES:
+            r = M["ObserverPro%s%s" % (kind, st)]
+            if kind in ("Options", "Chat", "Back"):
+                button(p, r, kind, st, "machined")
+            else:
+                button(p, r, None, st, "machined")
+                off = 1 if st == "P" else 0
+                p.bump(obs_key_glyph(kind, (r[0] + r[2]) / 2 + off, (r[1] + r[3]) / 2 + off), 1.1, 0.6,
+                       {"": PAPERM, "H": PAPERM, "P": HILITE, "I": DIM}[st])
+            if st == "H":
+                obs_unhover(p, r)
+    for st in ("", "H", "P"):
+        r = M["ObserverProDrop" + st]
+        button(p, r, None, st, "faceted")
+        if st == "H":
+            obs_unhover(p, r)
+    exp_bar(p, *M["ObserverProExpBar"][:2], "machined")
+    p.limit[:] = True
+    look = obs_look()
+    sheet_img = bar_finish(shade(p, look, shadow=False), p, look, scan=False, gloss=False)
+    x0, y0, x1, y1 = M["ObserverProLogo"]
+    if os.path.exists(svg_path):                # the launcher is not beside this checkout
+        sheet_img.paste(logo((x1 - x0, y1 - y0), svg_path, mute=0.3, grey=OBS_LOOK["steel"], mono=True), (x0, y0))
+    pieces = {"Tray" + k: v for k, v in tray_pieces("Observer").items()}
+    pieces.update({"HudCell" + k: v for k, v in hud_cell_pieces("Observer").items()})
+    pieces.update({"TrayTabDown": tray_tab("Observer"), "TrayTabUp": tray_tab("Observer", up=True)})
+    pieces.update(ready_glow_pieces("machined", "B"))
+    for name, img in pieces.items():
+        put(sheet_img, img, M["ObserverPro" + name])
+    want = {"ObserverPro%s%s" % (k, s) for k in OBS_KEYS for s in OBS_STATES} | {"ObserverProDrop" + s for s in ("", "H", "P")}
+    want |= {"ObserverProLogo", "ObserverProExpBar"} | {"ObserverPro" + n for n in pieces}
+    assert set(M) == want, "ReforgedHudObsPieces.ini and its pieces differ: %s" % sorted(set(M) ^ want)
+    for k in OBS_KEYS:
+        x0, y0, x1, y1 = M["ObserverPro" + k]
+        assert (x1 - x0, y1 - y0) == (OBS_KEY_W, OBS_KEY_H), "ObserverPro%s is not %dx%d" % (k, OBS_KEY_W, OBS_KEY_H)
+    check_mapped(M, OBS_PIECES_SIZE)
+    return sheet_img
+
+
+def paint_obs_spec():
+    """ReforgedHudObsSpec, 2048x1024: the right box's four crop slices and its mount, where the INI maps them."""
+    M = read_mapped("Obs", "Spec")
+    pieces = obs_box_slices()
+    pieces["Mount"] = obs_mount()
+    assert set(M) == {"ObserverPro" + n for n in pieces}, "ReforgedHudObsSpec.ini and its pieces differ: %s" % sorted(set(M))
+    sheet_img = Image.new("RGBA", OBS_SPEC_SIZE, (0, 0, 0, 0))
+    for name, img in pieces.items():
+        put(sheet_img, img, M["ObserverPro" + name])
+    check_mapped(M, OBS_SPEC_SIZE)
+    return sheet_img
+
+
+def check_obs(bar, panel_sheet, spec_sheet):
+    """The cuts stay clear, the glass and every key socket stand on plate, nothing is opaque past BlockRadar,
+    the right box's slices are opaque where the code stands them, and Observer8x6 names the radar's glass and
+    blocker and the followed player's panel's blocker."""
     a = np.asarray(bar)[..., 3]
     for x in SEAMS:
         assert not a[:, x - 2:x + 3].any(), "observer art across the cut at texel %d" % x
-    for r in [OBS_OPTIONS, OBS_CHAT, OBS_SELECTION, OBS_EXP] + OBS_LIST:
+    for r in [OBS_RADAR_GLASS] + [obs_key_rect(i) for i in range(len(OBS_KEYS))]:
         x0, y0, x1, y1 = to_bar(r)
         assert (a[y0:y1, x0:x1] == 255).all(), "observer window %s is not on the plate" % (r,)
-    for img, blocks, at in ((a[:, :1920], OBS_BLOCKS, (0, TOP)), (np.asarray(panel)[..., 3], OBS_PANEL_BLOCKS, OBS_PANEL_AT)):
-        ok = np.zeros(img.shape, bool)
-        for x0, y0, x1, y1 in blocks:
-            ok[max(y0 - at[1] - 3, 0):max(y1 - at[1] + 3, 0), max(x0 - at[0] - 3, 0):max(x1 - at[0] + 3, 0)] = True
-        assert not ((img >= 250) & ~ok).any(), "observer plate past its blockers at %s" % (np.argwhere((img >= 250) & ~ok)[0],)
-    pa = np.asarray(panel)[..., 3]
-    for r in [OBS_POWER, OBS_NAME, OBS_MONEY, OBS_OPTIONS, OBS_CHAT] + OBS_LABELS + OBS_NUMBERS:
-        x0, y0, x1, y1 = to_panel(r)
-        assert (pa[y0:y1, x0:x1] == 255).all(), "panel window %s is not on the plate" % (r,)
-    # Observer8x6 names the radar's frame at the square map (fitRadarToMap stands the radar on its top) and
-    # the panel's blocker, which runs to the screen's foot with the art
+    x0, y0, x1, y1 = OBS_RADAR_BLOCK
+    ok = np.zeros(a.shape, bool)
+    ok[max(y0 - TOP - 3, 0):, :x1 + 3] = True
+    assert not ((a >= 250) & ~ok).any(), "observer plate past BlockRadar at %s" % (np.argwhere((a >= 250) & ~ok)[0],)
+    pa = np.asarray(panel_sheet)[..., 3]
+    ax, ay = OBS_PANEL_AT
+    for r in [OBS_PANEL_POWER, OBS_PANEL_PORTRAIT, OBS_PANEL_CELLS, MONEY_WELL]:
+        assert (pa[r[1] - ay:r[3] - ay, r[0] - ax:r[2] - ax] == 255).all(), "panel window %s is not on the plate" % (r,)
+    M = read_mapped("Obs", "Spec")
+    sa = np.asarray(spec_sheet)[..., 3]
+    for name in ("BoxRight", "BoxBottom", "BoxCorner"):
+        x0, y0, x1, y1 = M["ObserverPro" + name]
+        assert (sa[y0:y1, x0:x1] == 255).all(), "ObserverPro%s has a hole" % name
     text = open(SCHEME_INI, encoding="latin-1").read()
     body = re.search(r"ControlBarScheme Observer8x6\b(.*?)(?=\nControlBarScheme |\Z)", text, re.S).group(1)
-    named = {k + c: (int(x), int(y)) for k, c, x, y in re.findall(r"Block(\w+?)(UL|LR) X:(\d+) Y:(\d+)", body)}
-    l, t, r, b = OBS_RADAR_EDGE
-    want = {"Radar": (0, RADAR_GLASS_SQUARE[1] - t, RADAR_GLASS_SQUARE[2] + r, 1080), "ObserverInfo": OBS_PANEL_BLOCKS[0]}
+    named = {k + c: (int(x), int(y)) for k, c, x, y in re.findall(r"\n\s*(\w+?)(UL|LR) X:(\d+) Y:(\d+)", body)}
+    want = {"BlockRadar": OBS_RADAR_BLOCK, "Radar": OBS_RADAR_GLASS,
+            "BlockObserverInfo": (OBS_PANEL_AT[0] + 16, 820, OBS_PANEL_AT[0] + OBS_PANEL_SIZE[0] - 16, 1080)}
     for k, v in want.items():
         assert named.get(k + "UL", ()) + named.get(k + "LR", ()) == v, \
-            "Observer8x6 wants Block%sUL X:%d Y:%d and Block%sLR X:%d Y:%d" % (k, v[0], v[1], k, v[2], v[3])
-
-
-# The observer's radar sized to the map like the sides' (RadarFrameImage ObserverProRadar on
-# Observer8x6): the left part of America's radar box, round 20.  5 down the left and the foot, which are the
-# screen's; 39 over the top, where the ledge runs over the box (714..742, the box itself from 731); 33 on the
-# right, where the ledge ends in its arrow point over the players' column.  Below the ledge the right edge is
-# the box's lip five texels wide and the rest of it is empty: the column (the bar's left piece) stands there,
-# open on its side, so the two read as one box.  At the square map the frame is 0..360 x 714..1080, which is
-# Observer8x6's BlockRadar (fitRadarToMap stands the radar on it, so the square keeps its place).  The ledge
-# runs the frame's whole width, so T stretches it evenly; its fittings (two swept chevrons) are in TR.  Drawn
-# on the bar's 512 rows (screen y 568..1080) with the bar's top to bottom falloff, so the ledge's lip and the
-# column's meet at the same shade.
-OBS_RADAR_EDGE = (5, 39, 33, 5)
-RADAR_GLASS_SQUARE = (5, 753, 327, 1075)       # Observer8x6's RadarUL/LR, LeftHUD's square
-
-
-def observer_radar_frame():
-    l, t, r, b = OBS_RADAR_EDGE
-    W, H = l + RADAR_INSIDE + r, t + RADAR_INSIDE + b
-    top, right = 1080 - H, l + RADAR_INSIDE
-    p = Painter(W + 40, 512)                    # the right side runs off the canvas, so it takes no rim
-    stack(p, plate(0, top + 17, W + 40, 1080))
-    tip = right + r - 2
-    stack(p, [(0, top), (right, top), (tip, top + 14), (right, top + 28), (0, top + 28)], 9, 12, 4, 2.0)
-    floor(p, plate(0, top + 34, W + 40, 1080))
-    well(p, plate(*grow((l, top + t, right, 1080 - b), 2)), 5, 2)
-    p.inlay([T([(right + 1, top + 8), (right + 4, top + 8), (right + 10, top + 14), (right + 4, top + 20), (right + 1, top + 20),
-                (right + 7, top + 14)])], DARK, 0.7)      # a swept chevron in the point, America's
-    edge = right + l                            # the box's lip ends here; the column stands right of it
-    rise = 14 * (edge - right) / (tip - right)  # how far the arrow's edges have closed in at the lip's end
-    p.cut([T(plate(edge, top + 28, W + 40, 1080)),
-           T([(edge, top - 2), (W + 40, top - 2), (W + 40, top + 14), (tip, top + 14), (edge, top + rise)]),
-           T([(edge, top + 28 - rise), (tip, top + 14), (W + 40, top + 14), (W + 40, top + 28), (edge, top + 28)])])
-    img = bar_finish(shade(p, OBS_LOOK, shadow=False), p, OBS_LOOK, scan=False, gloss=False)
-    return img.crop((0, top - TOP, W, 512))
+            "Observer8x6 wants %sUL X:%d Y:%d and %sLR X:%d Y:%d" % (k, v[0], v[1], k, v[2], v[3])
+    assert "RadarFrameImage" not in body, "Observer8x6 still names a radar frame; the radar box is one painting"
 
 
 # ---------------------------------------------------------------------------------------------- the spectator's rack
@@ -3751,8 +4086,9 @@ RACK_STAT_KEYS = "QWERTYA"
 RACK_STAT_W, RACK_STAT_PITCH = 36, 39
 RACK_STAT_AT = [(23 + RACK_STAT_PITCH * i, 3, 23 + RACK_STAT_PITCH * i + RACK_STAT_W, 29) for i in range(len(RACK_STAT_KEYS))]
 RACK_HEAD_AT = dict(heading=(22, 32, 294, 48), columns=(22, 51, 294, 65), rule=(22, 65, 294, 66))
-# the code's text colours (InGameUI drawSpectatorRack), which the keys' glyphs and rims match
-RACK_GREY, RACK_WHITE, RACK_LIT, RACK_GOLD = (138, 148, 159), (240, 244, 246), (128, 149, 234), (242, 194, 48)
+# the code's text colours (InGameUI drawSpectatorRack), which the keys' glyphs and rims match; the lit rim is
+# Forged Alloy's lit bronze since round 23 (it was America's blue, 128, 149, 234)
+RACK_GREY, RACK_WHITE, RACK_GOLD = (138, 148, 159), (240, 244, 246), (242, 194, 48)     # RACK_LIT is OBS_LOOK's hilite
 RACK_LABEL = (24, 9, 180, 23)
 DRAWER_W, DRAWER_TOP = 276, 12
 DRAWER_CAMEOS = [(22 + 39 * i, 3, 58 + 39 * i, 27) for i in range(6)]   # all six clear of the standings' edge
@@ -3944,8 +4280,8 @@ def rack_cap(p):
     p.sink([shape("machined", *RACK_CAP_WELL, 3)], 4, 1.6)
     p.inlay([plate(196, 25, RACK_W + 20, 25.6)], INKM, 0.3)
     vents(p, 200, 262, 9, 20, 6)
-    p.stud(274, 15, 2.6)
-    p.stud(294, 15, 2.6)
+    p.rivet(274, 15, 2.4)
+    p.rivet(294, 15, 2.4)
 
 
 def rack_shell(p, plate_foot, floor_top, floor_foot):
@@ -3969,10 +4305,16 @@ def camera_reference():
     return lit(RACK_W, RACK_CAM_PLATE + 6, draw, shadow=True)
 
 
-def standings_reference(rows=2):
+RACK_COMPACT = 18                               # the closest a standings row comes (InGameUI's RACK_ROW_MIN)
+RACK_COMPACT_POSTS = (43, 70)                   # its steel posts: past the place, past the badge
+
+
+def standings_reference(rows=2, pitch=RACK_PITCH):
     """The standings whole: the cap, the head with the stat keys' wells and the column heads' rule, rows of one
-    well each, and the foot."""
-    H = RACK_TOP + RACK_HEAD + rows * RACK_PITCH + RACK_FOOT
+    well each, and the foot.  pitch RACK_COMPACT draws the compact row a 32 seat match closes up to: one shallow
+    well under the same rims, parted by two steel posts into the place, the badge and the name and value, so
+    the row reads as a table line rather than a full row squeezed."""
+    H = RACK_TOP + RACK_HEAD + rows * pitch + RACK_FOOT
 
     def draw(p):
         rack_shell(p, H - 6, RACK_TOP + 1, H - RACK_FOOT + 1)
@@ -3982,9 +4324,15 @@ def standings_reference(rows=2):
         r = RACK_HEAD_AT["rule"]
         p.inlay([plate(r[0], RACK_TOP + r[1], r[2], RACK_TOP + r[3])], INKM, 0.4)
         for k in range(rows):
-            y0 = RACK_TOP + RACK_HEAD + k * RACK_PITCH
+            y0 = RACK_TOP + RACK_HEAD + k * pitch
             r = RACK_ROW["well"]
-            p.sink([shape("machined", r[0], r[1] + y0, r[2], r[3] + y0, 3)], 4, 1.6)
+            if pitch == RACK_PITCH:
+                p.sink([shape("machined", r[0], r[1] + y0, r[2], r[3] + y0, 3)], 4, 1.6)
+                continue
+            k_ = pitch / RACK_PITCH             # the code's rims at the row's height
+            p.sink([shape("machined", r[0], r[1] * k_ + y0, r[2], r[3] * k_ + y0, 1.5)], 2.4, 1.0)
+            for x in RACK_COMPACT_POSTS:
+                p.bump([plate(x - 0.6, y0 + 2.6, x + 0.6, y0 + pitch - 2.6)], 1.6, 0.4, STEEL)
     return lit(RACK_W, H, draw, shadow=True), H
 
 
@@ -4072,7 +4420,7 @@ def cam_plate():
         p.tiers([shape("machined", 0, 0, w, h, 8)], (False,) * 4, 3.0, 6.0, 3.2, 1.6, 2.0)
         p.sink([shape("machined", 8, 5, 40, 29, 3)], 3.0, 1.2)
         p.sink([shape("machined", 46, 5, 268, 29, 3)], 4.0, 1.6)
-        p.stud(284, 9, 2.0)
+        p.rivet(284, 9, 2.0)
     img = lit(w, h, draw)
     img.alpha_composite(tally_piece(True), (277, 14))
     return img
@@ -4142,6 +4490,7 @@ def rack_pieces():
     drawer, DH = drawer_reference()
     out = {"RackTop": stand.crop((0, 0, RACK_W, RACK_TOP)), "RackHead": stand.crop((0, RACK_TOP, RACK_W, rows_at)),
            "RackRow": stand.crop((0, rows_at, RACK_W, rows_at + RACK_PITCH)), "RackBottom": stand.crop((0, H - RACK_FOOT, RACK_W, H)),
+           "RackRowCompact": standings_reference(pitch=RACK_COMPACT)[0].crop((0, rows_at, RACK_W, rows_at + RACK_COMPACT)),
            "RackCamera": cam.crop((0, RACK_TOP, RACK_W, RACK_CAM_PLATE + 6)),
            "RackBody": old.crop((0, body_at + 4, RACK_W, body_at + 8)),
            "RackTallyOff": tally_piece(False), "RackEye": eye_piece(False), "RackEyeOn": eye_piece(True),
@@ -4172,7 +4521,7 @@ def rack_pieces():
     return out
 
 
-RACK_TILES = ("RackRow", "RackBody", "DrawerRow")
+RACK_TILES = ("RackRow", "RackRowCompact", "RackBody", "DrawerRow")
 
 
 def paint_rack():
@@ -4320,7 +4669,7 @@ def check_sheet(sheet_img, side_name, glow="B"):
     for st in ("", "H", "I"):
         want["GenPowerClose" + st] = (60, 50)
     want.update(tip_sizes())
-    want.update(group_sizes())
+    want.update(group_sizes(side_name))
     want.update({n: (COMMAND_TAB_W, COMMAND_TAB_H) for n in command_tab_boxes()})
     want.update({n: PAGE_ARROW for n in PAGE_ARROW_AT})
     for n, at in PAGE_ARROW_AT.items():
@@ -4456,6 +4805,10 @@ def paint_guard_shields():
     return sheet_img
 
 
+# The observer's console (V1 "Ledger") is drawn in the Direct Strike theme on the common sheet since 2026-11-24:
+# hud_direct_strike.py's observer().
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--side", default="all", choices=["all", "Observer", "Guard"] + sorted(SIDES))
@@ -4465,7 +4818,11 @@ def main():
     ap.add_argument("--ready-glow", choices=("A", "B"), default="B",
                     help="a charged superweapon's light: B, the breath and a rising band (default, ships), or A, the breath alone")
     ap.add_argument("--talents-only", action="store_true", help="write only each side's ReforgedHud<Side>Talents")
+    ap.add_argument("--china-arrow", choices=("steps", "hull", "slope"), default="steps",
+                    help="China's page arrow: steps (the stepped pyramid, ships) or an unapproved smooth trial")
     args = ap.parse_args()
+    global CHINA_PAGE_ARROW
+    CHINA_PAGE_ARROW = args.china_arrow
     os.makedirs(args.out, exist_ok=True)
     for side in (list(SIDES) + ["Observer", "Guard"] if args.side == "all" else [args.side]):
         made = {}
@@ -4476,14 +4833,15 @@ def main():
                 shields.save(os.path.join(args.dds, "ReforgedGuardShield.tga"))
             print("wrote ReforgedGuardShield")
         elif side == "Observer":
-            bar, panel = paint_observer_bar(), paint_observer_panel()
-            check_observer(bar, panel)
+            bar, panel, spec = paint_obs_radar_box(), paint_obs_player_panel(), paint_obs_spec()
+            check_obs(bar, panel, spec)
             made = {"ReforgedHudObsCommandBar": bar, "ReforgedHudObsPlayerWindow": panel,
-                    "ReforgedHudObsPieces": paint_observer_pieces(), "ReforgedHudObsSpec": paint_rack()}
+                    "ReforgedHudObsPieces": paint_obs_pieces(args.emblem), "ReforgedHudObsSpec": spec}
             made["ReforgedHudHelpbox"] = helpbox = paint_helpbox()
             check_helpbox(helpbox)
             made["ReforgedHudObsTabPanel"] = tab = tab_panel("Observer")
-            check_tab(tab, "Obs", "Helpbox")
+            made["ReforgedHudObsTabComm"] = comm = tab_panel("Observer", comm=True)
+            check_tab(tab, "Obs", "Helpbox", comm_img=comm)
         elif args.talents_only:
             made["ReforgedHud%sTalents" % side] = paint_talents(side)
         else:
@@ -4491,11 +4849,14 @@ def main():
             frame = radar_frame(side)
             made["ReforgedHud%sCommandBar" % side] = img = paint_bar(side)
             check(img, side)
+            made["ReforgedHud%sCommandBarNoTabs" % side] = plain = paint_bar(side, socket=False)
+            check_no_tabs(img, plain, side)
             made["ReforgedHud%sPowers" % side] = sheet_img = paint_powers(side, args.emblem, frame, args.ready_glow)
             check_sheet(sheet_img, side, args.ready_glow)
             made["ReforgedHud%sTabPanel" % side] = tab = tab_panel(side)
             made["ReforgedHud%sTabSolo" % side] = solo = tab_panel(side, solo=True)
-            check_tab(tab, side, side + "Pro", solo)
+            made["ReforgedHud%sTabComm" % side] = comm = tab_panel(side, comm=True)
+            check_tab(tab, side, side + "Pro", solo, comm)
         for name, img in made.items():
             img.save(os.path.join(args.out, name + ".png"))
             if args.dds:
@@ -4505,7 +4866,68 @@ def main():
                 with open(os.path.join(args.dds, name + ".dds"), "rb") as f:
                     assert f.read(88)[84:88] == b"DXT5", "%s.dds is not DXT5: Pillow %s cannot write it, use 11.2 or later" % (
                         name, Image.__version__)
+                dxt5_touch_up(os.path.join(args.dds, name + ".dds"), img)
             print("wrote", name)
+
+
+def _565(c):
+    """RGB (n, 3) 0..255 to 565 words and back to the 8 bit colours a decoder expands them to."""
+    q = (np.round(c[..., 0] * 31 / 255).astype(np.int32) << 11) | (np.round(c[..., 1] * 63 / 255).astype(np.int32) << 5) \
+        | np.round(c[..., 2] * 31 / 255).astype(np.int32)
+    r, g, b = q >> 11, (q >> 5) & 63, q & 31
+    return q, np.stack([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)], -1)
+
+
+def dxt5_touch_up(path, img, worst=20):
+    """Pillow's DXT5 encoder picks a block's two colours badly when a block holds a third one: a turquoise
+    glyph on grey steel over a dark keyline came out a pale teal smear (Turkiye's mount and fold buttons,
+    2026-11-20).  Every block whose decoded colour misses the source by more than worst on an opaque texel
+    gets its colour half encoded again by trying every pair of its own texels (and its principal axis's
+    ends) as the endpoints, kept where it is closer.  The alpha half stays Pillow's."""
+    data = bytearray(open(path, "rb").read())
+    src = np.asarray(img.convert("RGBA")).astype(np.int32)
+    got = np.asarray(Image.open(path).convert("RGBA")).astype(np.int32)
+    H, W = src.shape[:2]
+    bw = W // 4
+    weight = src[..., 3] / 255.0
+    miss = (np.abs(src[..., :3] - got[..., :3]).max(-1) * (src[..., 3] > 0)).reshape(H // 4, 4, bw, 4).max(axis=(1, 3))
+    for by, bx in zip(*np.nonzero(miss > worst)):
+        px = src[by * 4:by * 4 + 4, bx * 4:bx * 4 + 4, :3].reshape(16, 3).astype(np.float64)
+        w = weight[by * 4:by * 4 + 4, bx * 4:bx * 4 + 4].reshape(16)
+        old = got[by * 4:by * 4 + 4, bx * 4:bx * 4 + 4, :3].reshape(16, 3)
+        old_err = (((old - px) ** 2).sum(-1) * w).sum()
+        mean = (px * w[:, None]).sum(0) / max(w.sum(), 1e-6)
+        axis = np.linalg.svd((px - mean) * w[:, None])[2][0]
+        t = (px - mean) @ axis
+        cands = np.vstack([px, mean + axis * t.min(), mean + axis * t.max()]).clip(0, 255)
+        words, cols = _565(cands)
+        i, j = np.triu_indices(len(cands), 1)
+        keep = words[i] != words[j]
+        i, j = i[keep], j[keep]
+        hi = np.where(words[i] > words[j], i, j)          # c0 > c1: the four colour mode
+        lo = np.where(words[i] > words[j], j, i)
+        a, b = cols[hi].astype(np.float64), cols[lo].astype(np.float64)
+        pal = np.stack([a, b, (2 * a + b) // 3, (a + 2 * b) // 3], 1)          # (pairs, 4, 3)
+        d = ((px[None, :, None, :] - pal[:, None, :, :]) ** 2).sum(-1)       # (pairs, 16, 4)
+        idx = d.argmin(-1)
+        err = (d.min(-1) * w[None]).sum(-1)
+        if len(err) == 0 or err.min() >= old_err:
+            continue
+        k = err.argmin()
+        bits = 0
+        for n, v in enumerate(idx[k]):
+            bits |= int(v) << (2 * n)
+        o = 128 + (by * bw + bx) * 16 + 8
+        data[o:o + 8] = int(words[hi[k]]).to_bytes(2, "little") + int(words[lo[k]]).to_bytes(2, "little") + bits.to_bytes(4, "little")
+    open(path, "wb").write(data)
+
+
+# The watcher's HUD reads the common frame's numbers from the theme, which is only importable now that every name it
+# takes from this module exists (it keeps its tables above its own imports, so either module may be imported first)
+import hud_direct_strike_theme as _theme        # noqa: E402
+OBS_LOOK.update({k: v for k, v in _theme.PALETTE["ForgedAlloy"].items() if k != "build"})
+OBS_LOOK.update(accent2=OBS_LOOK["lit"], hilite=OBS_LOOK["lit"])
+TAB_RADIO_OBS_OPEN = RACK_LIT = OBS_LOOK["hilite"]
 
 
 if __name__ == "__main__":

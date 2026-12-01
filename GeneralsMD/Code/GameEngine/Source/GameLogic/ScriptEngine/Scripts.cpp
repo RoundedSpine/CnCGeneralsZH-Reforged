@@ -974,13 +974,22 @@ void Script::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version
 	* 2: The next evaluation frame of a delayed script.  Without it every delayed script ran its
-	*    conditions on the first frame after a load instead of waiting out its delay. */
+	*    conditions on the first frame after a load instead of waiting out its delay.
+	* 3: Each condition's cached answer and the frame it was cached on.  The conditions that count
+	*    objects in an area keep an answer until an object is made or destroyed or a team crosses an
+	*    area, so a unit that died but is not yet gone still counts in the uninterrupted game; a load
+	*    that dropped the cache counted afresh and could fire a script the saved game would not.
+	* 4: The frame a SKIRMISH_SPECIAL_POWER_READY condition looks again, which it keeps in its power
+	*    parameter (ScriptConditions::evaluateSkirmishSpecialPowerIsReady): with no usable building
+	*    holding the power it waits ten seconds.  A load read the map's 0 there and looked on its first
+	*    frame, so its ten-second steps fell on other frames: a Rebel Ambush whose Command Center went
+	*    back up fired a frame before the game that was saved fired it. */
 // ------------------------------------------------------------------------------------------------
 void Script::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 2;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -991,6 +1000,49 @@ void Script::xfer( Xfer *xfer )
 
 	if( version >= 2 )
 		xfer->xferUnsignedInt( &m_frameToEvaluateAt );
+
+	if( version >= 3 )
+	{
+		// the conditions come from the map, so a load has the same ones in the same order; a count that
+		// differs reads what the save holds and leaves the rest uncached
+		UnsignedShort conditionCount = 0;
+		for( OrCondition *o = m_condition; o; o = o->getNextOrCondition() )
+			for( Condition *c = o->getFirstAndCondition(); c; c = c->getNext() )
+				++conditionCount;
+		const UnsignedShort ownCount = conditionCount;
+		xfer->xferUnsignedShort( &conditionCount );
+
+		OrCondition *orCond = m_condition;
+		Condition *cond = orCond ? orCond->getFirstAndCondition() : NULL;
+		for( UnsignedShort i = 0; i < conditionCount; ++i )
+		{
+			while( cond == NULL && orCond != NULL )
+			{
+				orCond = orCond->getNextOrCondition();
+				cond = orCond ? orCond->getFirstAndCondition() : NULL;
+			}
+			Int customData = cond ? cond->getCustomData() : 0;
+			Int customFrame = cond ? cond->getCustomFrame() : 0;
+			xfer->xferInt( &customData );
+			xfer->xferInt( &customFrame );
+			if( cond && xfer->getXferMode() == XFER_LOAD && conditionCount == ownCount )
+			{
+				cond->setCustomData( customData );
+				cond->setCustomFrame( customFrame );
+			}
+			if( version >= 4 )
+			{
+				Parameter *power = cond && cond->getConditionType() == Condition::SKIRMISH_SPECIAL_POWER_READY &&
+					cond->getNumParameters() > 1 ? cond->getParameter( 1 ) : NULL;
+				Int nextLook = power ? power->getInt() : 0;
+				xfer->xferInt( &nextLook );
+				if( power && xfer->getXferMode() == XFER_LOAD && conditionCount == ownCount )
+					power->friend_setInt( nextLook );
+			}
+			if( cond )
+				cond = cond->getNext();
+		}
+	}
 
 }  // end xfer
 
@@ -1694,12 +1746,15 @@ void Condition::WriteConditionDataChunk(DataChunkOutput &chunkWriter, Condition	
 */
 Bool Condition::ParseConditionDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
 {
-	Condition	*pCondition = newInstance(Condition);
+	const ConditionType type = (ConditionType)file.readInt();
+	const NameKeyType key = info->version >= K_SCRIPT_CONDITION_VERSION_4 ? file.readNameKey() : NAMEKEY_INVALID;
+	const Int conditionCount = file.readCount(14);
+	if (conditionCount > MAX_PARMS) throw ERROR_CORRUPT_FILE_FORMAT;
+	Condition *pCondition = newInstance(Condition);
 	OrCondition *pOr = (OrCondition *)userData;
-	pCondition->m_conditionType = (enum ConditionType)file.readInt();
+	pCondition->m_conditionType = type;
 	const ConditionTemplate* ct = TheScriptEngine->getConditionTemplate(pCondition->m_conditionType);
 	if (info->version >= K_SCRIPT_CONDITION_VERSION_4) {
-		NameKeyType key = file.readNameKey();
 		Bool match = false;
 		if (ct && ct->m_internalNameKey == key) {
 			match = TRUE; // All good. jba. [3/20/2003]
@@ -1724,16 +1779,24 @@ Bool Condition::ParseConditionDataChunk(DataChunkInput &file, DataChunkInfo *inf
 			pCondition->m_numParms = 0;
 		}
 	}
-	pCondition->m_numParms =file.readInt();
 	Int i;
-	for (i=0; i<pCondition->m_numParms; i++) 
-	{
-		pCondition->m_parms[i] = Parameter::ReadParameter(file);
+	try {
+		for (i = 0; i < conditionCount; ++i) {
+			pCondition->m_parms[i] = Parameter::ReadParameter(file);
+			++pCondition->m_numParms;
+		}
+	} catch (...) {
+		pCondition->deleteInstance();
+		throw;
 	}
 	
 	if (file.getChunkVersion() < K_SCRIPT_CONDITION_VERSION_2) {
 		for (int j = 0; ParameterChangesVer2[j] != -1; ++j) {
-			if ((Int)pCondition->m_conditionType == ParameterChangesVer2[j]) {
+			if (pCondition->m_conditionType == ParameterChangesVer2[j]) {
+				if (pCondition->m_numParms != 2) {
+					pCondition->deleteInstance();
+					throw ERROR_CORRUPT_FILE_FORMAT;
+				}
 				pCondition->m_parms[pCondition->m_numParms] = newInstance(Parameter)(Parameter::SURFACES_ALLOWED, 3);
 				pCondition->m_numParms = 3;
 			}
@@ -2454,13 +2517,15 @@ void ScriptAction::WriteActionDataChunk(DataChunkOutput &chunkWriter, ScriptActi
 */
 ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *info, void *userData)
 {
-	ScriptAction	*pScriptAction = newInstance(ScriptAction);
-
-	pScriptAction->m_actionType = (enum ScriptActionType)file.readInt();
+	const ScriptActionType type = (ScriptActionType)file.readInt();
+	const NameKeyType key = info->version >= K_SCRIPT_ACTION_VERSION_2 ? file.readNameKey() : NAMEKEY_INVALID;
+	const Int actionCount = file.readCount(14);
+	if (actionCount > MAX_PARMS) throw ERROR_CORRUPT_FILE_FORMAT;
+	ScriptAction *pScriptAction = newInstance(ScriptAction);
+	pScriptAction->m_actionType = type;
 
 	const ActionTemplate* at = TheScriptEngine->getActionTemplate(pScriptAction->m_actionType);
 	if (info->version >= K_SCRIPT_ACTION_VERSION_2) {
-		NameKeyType key = file.readNameKey();
 		Bool match = false;
 		if (at && at->m_internalNameKey == key) {
 			match = TRUE; // All good. jba. [3/20/2003]
@@ -2496,11 +2561,15 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 	at2->m_numTimesUsed++;
 	at2->m_firstMapUsed = TheGlobalData->m_mapName;
 #endif
-	pScriptAction->m_numParms =file.readInt();
 	Int i;
-	for (i=0; i<pScriptAction->m_numParms; i++) 
-	{
-		pScriptAction->m_parms[i] = Parameter::ReadParameter(file);
+	try {
+		for (i = 0; i < actionCount; ++i) {
+			pScriptAction->m_parms[i] = Parameter::ReadParameter(file);
+			++pScriptAction->m_numParms;
+		}
+	} catch (...) {
+		pScriptAction->deleteInstance();
+		throw;
 	}
 
 	// heal old files.

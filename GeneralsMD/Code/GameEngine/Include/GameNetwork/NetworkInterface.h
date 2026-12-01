@@ -82,6 +82,10 @@ public:
 	virtual void sendChat(UnicodeString text, SlotMask playerMask) = 0;		///< Send a chat line using the normal system; playerMask is slots (slotBit)
 	virtual void sendDisconnectChat(UnicodeString text) = 0;					///< Send a chat line using the disconnect manager.
 
+	/// The local cursor and camera footprint (NetAllyViewCommandMsg's coordinates) to the players in the
+	/// mask.  Unacked and unresent: a lost one is replaced by the next.
+	virtual void sendAllyView(const Short *coords, SlotMask playerMask) = 0;
+
 	virtual void sendFile(AsciiString path, SlotMask playerMask, UnsignedShort commandID) = 0;
 	virtual UnsignedShort sendFileAnnounce(AsciiString path, SlotMask playerMask) = 0;
 	virtual Int getFileTransferProgress(Int playerID, AsciiString path) = 0;
@@ -125,6 +129,16 @@ public:
 	virtual void notifyOthersOfNewFrame(UnsignedInt frame) = 0;							///< Tells all the other players that we are on a new frame.
 
 	virtual Int  getExecutionFrame() = 0;																			///< Returns the next valid frame for simultaneous command execution.
+
+	/// Come back to a seat the room dropped: ask the room back in, play the match from a replay a seat still
+	/// in it wrote up to the frame the room stops on for us, then join the network there.  logSlot is the seat
+	/// to ask for that replay, written to replayPath when it comes; MAX_SLOTS when replayPath is on this disk
+	/// already.  startMatch, when given, starts the match from the replay's options once it is here (online:
+	/// nothing has started it); without it the match is started already and the replay has to be of it.
+	/// FALSE when a replay on this disk is refused.
+	typedef Bool (*RejoinStartMatch)( const AsciiString &options, Int gameSpeedPercent );
+	virtual Bool startRejoin( AsciiString replayPath, Int logSlot = MAX_SLOTS, RejoinStartMatch startMatch = NULL ) = 0;
+	virtual Bool isRejoining( void ) = 0;																			///< still playing from that replay
 
 #if defined(_DEBUG) || defined(_INTERNAL)
 	virtual void toggleNetworkOn( void ) = 0;													///< toggle whether or not to send network traffic.

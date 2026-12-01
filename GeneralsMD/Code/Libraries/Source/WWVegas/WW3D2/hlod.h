@@ -108,6 +108,9 @@ public:
 	/////////////////////////////////////////////////////////////////////////////
 	virtual void					Set_Max_Screen_Size(int lod_index, float size);
 	virtual float					Get_Max_Screen_Size(int lod_index) const;
+	// A visible part can be absent from a coarse LOD. Bone zero restores the authored LOD choices.
+	void Set_Required_LOD_Bone(int bone);
+	int Get_LOD_With_Required_Bone(int lod) const { WWASSERT(lod >= 0 && lod < LodCount); return lod + Lod[lod].RequiredBoneLodOffset; }
 	
 	virtual int						Get_Lod_Count(void) const;
 	virtual int						Get_Lod_Model_Count (int lod_index) const;
@@ -210,6 +213,21 @@ public:
 		return (s[0] == '_' || s[0] == '-') && (s[1] == 'L' || s[1] == 'l') && s[2] >= '0' && s[2] <= '9' && s[3] == 0;
 	}
 
+	// The coarsest level a model may draw, given each level's triangle surface in the file's order (coarsest
+	// first, the full model last): the level above the finest one left with under half the full model's
+	// surface.  The art kits' level builder once dropped a whole body from a coarse level, so the Propaganda
+	// Center kept only its team-colour roof; a decimated level keeps most of its surface (0.7 to 0.95 of the
+	// full one on the China buildings), a lost body takes most of it.  0, every level usable, when the full
+	// model has no surface to measure (skins only).
+	static int Whole_LOD_Floor(const float * areas, int count)
+	{
+		if (areas == NULL || count < 2 || !(areas[count - 1] > 0.0f)) return 0;
+		for (int lod = count - 2; lod >= 0; --lod) {
+			if (areas[lod] < 0.5f * areas[count - 1]) return lod + 1;
+		}
+		return 0;
+	}
+
 	///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Render Object Interface - Bounding Volumes
 	///////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -261,11 +279,12 @@ protected:
 	{
 	public:
 		ModelArrayClass(void) : MaxScreenSize(NO_MAX_SCREEN_SIZE), NonPixelCost(0.0f),
-			PixelCostPerArea(0.0f), BenefitFactor(0.0f) {}
+			PixelCostPerArea(0.0f), BenefitFactor(0.0f), RequiredBoneLodOffset(0) {}
 		float							MaxScreenSize;		// Maximum screen size for this LOD
 		float							NonPixelCost;		// Cost heuristics of LODS (w/o per-pixel cost)
 		float							PixelCostPerArea;	// PixelCostPerArea * area(normalized) + NonPixelCost = total Cost
 		float							BenefitFactor;		// BenefitFactor * area(normalized) = Benefit
+		int								RequiredBoneLodOffset;
 	};
 	
 	// Lod Render Objects, basically one of the LOD Models will be rendered. Typically

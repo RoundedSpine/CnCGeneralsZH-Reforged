@@ -166,19 +166,19 @@ enum AISkillLevel
 };
 
 //-------------------------------------------------------------------------------------------------
-/** A skirmish AI's strength as one number per seat, its rating, on the scale of a player's online
-	* rating as zerohour.gg's ladder shows it (the OpenSkill ordinal mu - 3 sigma: a new player 0,
-	* sergeant 5, captain 15, general 30 and up), so a ranked match can pick the AI's rating from the
-	* player's.  The three rungs are the anchors, Easy 0, Medium 15 and Hard 30, set here and nowhere
-	* else, and every knob that differs by rung (the ladder's profile, each table of three in
+/** A skirmish AI's strength as one number per seat, its rating, on an Elo scale, the one Play vs AI's
+	* Bot ELO is kept on.  The three rungs are the anchors, Easy 800, Medium 1300 and Hard 1800, set here
+	* and nowhere else, and every knob that differs by rung (the ladder's profile, each table of three in
 	* AIPlayer.cpp) is read at the rating.  A seat at Easy or Hard plays exactly that rung.  The rung
-	* stays, derived as the nearest (aiSkillOfRating, Easy under 7.5, Hard from 22.5), for what is
+	* stays, derived as the nearest (aiSkillOfRating, Easy under 1050, Hard from 1550), for what is
 	* discrete by nature: the map scripts' easy, normal and hard flags, the gatherer counts, the menus
-	* and the logs.
+	* and the logs.  Until 2026-11-21 the scale was 0, 15 and 30 (the online ladder's), and the step is
+	* straight: Elo = 800 + r * 1000 / 30 (aiRatingOfLegacy), what an old save and an old server's
+	* aiRating are read through.
 	*
 	* The rating is one multiplier with no edge of its own: every knob is one smooth curve of it through
-	* Easy's value E at 0 and Hard's value H at 30 (aiKnobAt), and Medium's row is where the curve passes
-	* at 15, no longer a point it has to hit.  With t = r / 30:
+	* Easy's value E at 800 and Hard's value H at 1800 (aiKnobAt), and Medium's row is where the curve
+	* passes at 1300, no longer a point it has to hit.  With t = (r - 800) / 1000:
 	*   a knob that falls (H < E, a period, a delay, a threshold): E / (1 + c t) for t >= 0 and
 	*     E (1 - c t) below, c = E/H - 1, the same value and slope at 0; H = 0 is E (1 - t), and 0 past it;
 	*   a knob that rises (H > E, a power, a count, a reach): E (1 - t) + H t for t >= 0, and
@@ -187,23 +187,38 @@ enum AISkillLevel
 	*     of what is left to 1, so it nears 1 and never passes it, and the same decay as above below 0; one
 	*     that falls: the falling curve for t >= 0, and below 0 what is left to 1 decays towards 0;
 	*   AIKNOB_GATED, a knob whose Easy 0 means "off" (CashHoardThreshold, BeamSteerSeconds): off below
-	*     7.5 like a Bool, from there the curve through Medium at 15 and Hard at 30;
+	*     1050 like a Bool, from there the curve through Medium at 1300 and Hard at 1800;
 	*   E = H: flat.
-	* A Bool reads its nearest rung (on from 7.5 or 22.5, as before), an Int rounds its curve.  Only + - * /.
+	* A Bool reads its nearest rung (on from 1050 or 1550, as before), an Int rounds its curve.  Only + - * /.
 	* The rating itself is held to AI_RATING_LIMIT either way, far past any ladder, so its hundredths stay
 	* an Int; nothing else is clamped. */
 //-------------------------------------------------------------------------------------------------
-#define AI_RATING_EASY		0.0f
-#define AI_RATING_MEDIUM	15.0f
-#define AI_RATING_HARD		30.0f
+#define AI_RATING_EASY		800.0f
+#define AI_RATING_MEDIUM	1300.0f
+#define AI_RATING_HARD		1800.0f
+/** The lobby's four levels above Hard (AILevelAboveHardRating); Brutal is also the Direct Strike bot's fourth anchor. */
+#define AI_RATING_BRUTAL	2200.0f
+#define AI_RATING_VICIOUS	2600.0f
+#define AI_RATING_SAVAGE	3400.0f
+#define AI_RATING_INSANE	4200.0f
 /** Not a cap on the scale: the furthest a rating is carried either way, so its hundredths and every
-	* knob extrapolated from it stay well inside an Int. */
-#define AI_RATING_LIMIT		1000.0f
-/** The game setup carries a rating as whole hundredths, the ladder's two decimals, so a slot string,
-	* a replay header and a dict hold an Int and every machine reads the same Real back from it. */
+	* knob extrapolated from it stay well inside an Int.  32000 keeps t inside the -33 to 33 the old
+	* scale's 1000 allowed. */
+#define AI_RATING_LIMIT		32000.0f
+/** The game setup carries a rating as whole hundredths, so a slot string, a replay header and a dict
+	* hold an Int and every machine reads the same Real back from it. */
 #define AI_RATING_NONE		(-0x7FFFFFFF - 1)		///< no rating in the setup: the seat plays its rung's anchor
 Int aiRatingToHundredths( Real rating );		///< rounded to the nearest hundredth, held to AI_RATING_LIMIT first
 Real aiRatingFromHundredths( Int hundredths );
+/** A rating on the scale before Elo (Easy 0, Medium 15, Hard 30) on this one: 800 + r * 1000 / 30, each
+	* anchor exactly onto its own.  For a save from before, and a server that sends only aiRating. */
+Real aiRatingOfLegacy( Real legacy );
+/** A rating a save wrote on the scale before Elo: one of the old levels above Hard (45, 60, 90, 120)
+	* comes back as that level (Brutal 2200 ... Insane 4200), so the seat keeps its name and a Direct Strike
+	* bot its plan; any other value as aiRatingOfLegacy. */
+Real aiRatingOfLegacySave( Real legacy );
+/** The way back, (r - 800) * 30 / 1000: where an Elo falls on the online ladder's 0 to 30 tiers. */
+Real aiRatingToLegacy( Real rating );
 
 Real aiRatingClamp( Real rating );								///< held to [-AI_RATING_LIMIT, AI_RATING_LIMIT]
 Real aiRatingOfSkill( AISkillLevel level );				///< the rung's anchor; Hard for anything out of range
@@ -296,6 +311,16 @@ enum AIPersonality
 	* ("GUI:AIPersona<Name>"), and the reverse; AIPERSONA_NORMAL for a name it does not know. */
 const char *aiPersonalityName( AIPersonality persona );
 AIPersonality aiPersonalityFromName( const char *name );
+
+/** The personality the lobby list shows for this one.  The list offers Normal, Rusher, Turtle,
+	* Economist, Infantry, Sneaky and Random, the five that play apart from Normal without losing to it
+	* (2026-11-28, 40 games each at 1800 Elo); the others still play as themselves from an old replay,
+	* save or -aipersona, and a lobby shows them as the nearest one it offers. */
+AIPersonality aiPersonalityOffered( AIPersonality persona );
+
+/** What a Random seat plays: one of the five offered personalities for a roll of 0..99, by the lean
+	* of its general (an AIGeneral; out of range is AIGENERAL_NONE, all five alike). */
+AIPersonality aiRandomPersona( Int general, Int roll );
 
 //-------------------------------------------------------------------------------------------------
 /** One rung of the ladder.  Every new AI behaviour adds a field here rather than a
@@ -524,6 +549,10 @@ Real aiTargetKillRate( Real value, Real framesToKill, Real gap, Real speed );
 	* the higher rate, then the nearer, then the lower ObjectID. */
 Bool aiTargetBeats( const AITargetRating &a, const AITargetRating &b );
 
+/// a long gun's first pick, the nearest enemy a laser paints (AI.cpp); NULL for any other shooter
+Object *aiPickPaintedTarget( const Object *me, const Coord3D *center, Real range, PartitionFilter **filters,
+														 PartitionFilter **moreFilters, const AttackPriorityInfo *info );
+
 /** One pairing as 0..1, money for money: 0.5 an even trade, 1 when my side kills sixteen times
 	* faster for its price (or cannot be hurt back), 0 when it cannot hurt the other side. */
 Real aiMatchupScore( Real myFramesToKill, Real theirFramesToKill, Real myCost, Real theirCost );
@@ -744,6 +773,10 @@ Bool aiWantsAnotherTechBuilding( Int standing, Int onTheWay );
 static const Int AI_ARMY_PER_DEFENSE = 3;
 static const Int AI_DEFENSE_PACE_SECONDS = 30;
 Int aiDefenseAllowance( Int army, UnsignedInt frame );
+
+/** The share of a spare superweapon's price a Hard-row computer's bank has to hold before it asks for one:
+	* the whole price at Hard and every rating under it, less past Hard (AIPlayer.cpp, SUPERWEAPON_SPARE_BANK). */
+Real aiSuperweaponSpareShare( Real rating );
 
 /** Which of the base defences a dozer can build goes up next, as an index into the candidates: the
 	* one with the fewest standing, so a side's guns come as a mix rather than a row of whatever button
@@ -1008,8 +1041,11 @@ void aiPostTeamRequest( Player *from, AITeamRequestKind kind, Int enemy, const C
 /** The enemy of this player's who owns what stands nearest pos, -1 for none within reach. */
 Int aiEnemyNear( const Player *of, const Coord3D *pos );
 /** The nearest of this player's own buildings that mends this unit, a repair pad for a vehicle, an
-	* airfield for an aircraft, a heal pad for infantry, or NULL.  A unit at full health has none. */
-Object *aiFindMender( Player *player, Object *unit, CommandSourceType cmdSource );
+	* airfield for an aircraft, a heal pad for infantry, or NULL.  A unit at full health has none.  With
+	* auras, also a building that mends what stands round it (aiMendRadius) and a tunnel it can ride. */
+Object *aiFindMender( Player *player, Object *unit, CommandSourceType cmdSource, Bool auras = FALSE );
+/** How far this finished building mends the units round it, 0 for none. */
+Real aiMendRadius( const Object *building );
 /** The building within radius of center a soldier goes for next, or NULL: the one nearest center that
 	* is not in tried, that a player's order may enter, and that has a seat left after the owner's other
 	* men walking to it.  A building its owner has neither in sight nor remembers is left out, so nothing
@@ -2005,6 +2041,7 @@ public:
 	void groupAttackTeam( const Team *team, Int maxShotsToFire, CommandSourceType cmdSource );							///< attack the given team
 	void groupAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );						///< attack given spot
 	void groupAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );	///< Attack move to the location
+	void groupLaneMarch( Real dx, Int maxShotsToFire, CommandSourceType cmdSource );	///< Direct Strike wave: one formation, each member attack-moving dx along x on its own y
 	void groupHunt( CommandSourceType cmdSource );														///< begin "seek and destroy"
 	void groupRepair( Object *obj, CommandSourceType cmdSource );						///< repair the given object
 	void groupResumeConstruction( Object *obj, CommandSourceType cmdSource );	///< resume construction on the object

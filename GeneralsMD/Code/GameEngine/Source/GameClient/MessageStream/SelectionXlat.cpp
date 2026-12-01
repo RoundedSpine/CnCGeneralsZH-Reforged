@@ -56,6 +56,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GroupPanel.h"
 #include "GameClient/Keyboard.h"
+#include "GameClient/DirectStrikeHud.h"
 #include "GameClient/LookAtXlat.h"
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionPriority.h"
@@ -467,8 +468,9 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 				delta.x = abs(pixel.x - m_selectFeedbackAnchor.x);
 				delta.y = abs(pixel.y - m_selectFeedbackAnchor.y);
 
-				// if mouse has moved while left button is down, begin drag selection
-				if (delta.x > TheMouse->m_dragTolerance || delta.y > TheMouse->m_dragTolerance)
+				// if mouse has moved while left button is down, begin drag selection.  Never in Direct Strike:
+				// the board is played by clicks and the HUD's own drags, so the release stays a plain click
+				if ((delta.x > TheMouse->m_dragTolerance || delta.y > TheMouse->m_dragTolerance) && !DirectStrikeHud_isShowing())
 				{
 					if (m_dragSelecting == false)
 					{
@@ -1279,6 +1281,8 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 					TheInGameUI->setGUICommand( NULL );
 					disp = DESTROY_MESSAGE;
 					TheInGameUI->setScrolling( FALSE );
+					if( TheLookAtTranslator )
+						TheLookAtTranslator->takeRightRelease();		// LookAtXlat never sees the eaten release
 				}
 				else if( TheGlobalData->leftButtonOrders() || TheInGameUI->getPendingPlaceSourceObjectID() != INVALID_ID )
 				{
@@ -1318,6 +1322,14 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 			}
 			// The right button used to deselect here in the classic mouse mode.  It does not any
 			// more: it is the order button, and an order that hits nothing is simply no order.
+			// With the Alternate Mouse Setup off the left button orders, so the right one is the
+			// cancel again and deselects, as Classic's does; an armed key or Ctrl's force fire only
+			// goes down (CommandXlat), keeping the group.
+			else if( TheGlobalData->leftButtonOrders() && !TheInGameUI->isOrderKeyArmed()
+							 && !TheInGameUI->isInForceAttackMode() )
+			{
+				deselectAll();
+			}
 
 			break;
 		}
@@ -1338,6 +1350,7 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 			if ( isValidHotkeySquadIndex( group ) )
 			{
 				DEBUG_LOG(("META: create team %d\n",group));
+				GroupPanel_squadChosen( group );	// the group panel's build tray opens for the squad just made, as a pick by its number does
 				// Assign selected items to a group
 				GameMessage *newmsg = TheMessageStream->appendMessage((GameMessage::Type)(GameMessage::MSG_CREATE_TEAM0 + group));
 				m_pendingSquad[ group ].clear();

@@ -102,7 +102,8 @@ static Bool showsAll( const ComboBoxData *comboData, WinInstanceData *listInstDa
 // pitches, so it ends on the foot of a row below instead of halfway down one, as long as that stays
 // within its room; a list that already fills the room stops at the room's foot.  One that does not
 // fit below opens upwards when it fits above, its top on the top of a row there, and *up says so.
-// A list that scrolls keeps its own height, whole rows only, and opens down.
+// A list that scrolls keeps its own height, whole rows only, and opens down unless only the room
+// above holds it (the skirmish room's lowest seats, whose lists ran off the screen's foot).
 static Int dropDownHeight( const ComboBoxData *comboData, WinInstanceData *listInstData, Int lines, Bool scrolls,
 													 Bool *up = NULL )
 {
@@ -124,6 +125,8 @@ static Int dropDownHeight( const ComboBoxData *comboData, WinInstanceData *listI
 				*up = TRUE;
 		}
 	}
+	else if( pitch > 0 && height > comboData->dropDownRoom && height <= comboData->dropDownRoomAbove && up )
+		*up = TRUE;
 	return height;
 }
 
@@ -225,19 +228,12 @@ WindowMsgHandledType GadgetComboBoxInput( GameWindow *window, UnsignedInt msg,
 		}  // end case char
 
 		// ------------------------------------------------------------------------
+		// A closed box does nothing with the wheel, and EA's code still called it handled, so a wheel over
+		// any box died there: a staging room's seats, which are mostly boxes, would not scroll under the
+		// pointer.  The wheel goes on to the box's parents now; an open list scrolls itself, its own window.
 		case GWM_WHEEL_DOWN:
-		{
-
-			break;
-
-		}  // end wheel down
-
-		// ------------------------------------------------------------------------
 		case GWM_WHEEL_UP:
-		{
-			break;
-
-		}  // end wheel up
+			return MSG_IGNORED;
 
 		// ------------------------------------------------------------------------
 		case GWM_LEFT_UP:
@@ -412,6 +408,14 @@ void HideListBox(GameWindow * window)
 			window->winSetPosition( x, y + comboData->dropUpShift );
 			comboData->dropUpShift = 0;
 		}
+		/* A closed box is no longer the window manager's lone window.  Retail left it lone after a pick
+			 until a press landed elsewhere, and a lone box that has nothing open did harm: asked for the
+			 point before the windows over it, and on the release that opened it again let go with a
+			 GGM_CLOSE that shut the list it had just opened (the UI walker's "snaps shut", which came
+			 back on a screen reached through another one).  The GGM_CLOSE that letting go sends lands
+			 here again with the list already hidden, so this runs once. */
+		if( TheWindowManager && TheWindowManager->winGetLoneWindow() == window )
+			TheWindowManager->winSetLoneWindow( NULL );
 	}
 }
 

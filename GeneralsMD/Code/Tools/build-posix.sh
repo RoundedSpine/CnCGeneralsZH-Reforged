@@ -48,6 +48,15 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 
 fail() { echo "[build] ERROR: $1" >&2; exit 1; }
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+# cmake --build, its output kept in $BUILD/build.log. On failure the first compiler errors are printed
+# again right above "build failed.", where a pasted report's last lines will catch them: issue 298 came
+# in with only ninja's "subcommand failed" and nothing to go on.
+build() {
+  if "$CMAKE" --build "$BUILD" "$@" 2>&1 | tee "$BUILD/build.log"; then return 0; fi
+  echo "[build] first errors (whole log: $BUILD/build.log):" >&2
+  grep -m 25 -E "error:|error [A-Z]+[0-9]+|undefined reference|FAILED:" "$BUILD/build.log" >&2 || true
+  fail "build failed."
+}
 
 case "$PLATFORM" in
   macos) [ "$(uname -s)" = Darwin ] || fail "build-macos.sh builds on macOS; on Linux run build-linux.sh." ;;
@@ -73,6 +82,14 @@ if [ "$(lower "$CONFIG")" = clean ]; then
   ARG2="${3:-}"
 fi
 [ -n "$CONFIG" ] || CONFIG="$DEFAULT_CONFIG"
+
+# Use a bounded automatic worker count unless the caller selects one. ctest stays serial unless the
+# caller asks for more (a number, or auto): it has always run one test at a time.
+. "$SRC/Tools/build-jobs.sh"
+BUILD_JOBS=$(zh_resolve_build_jobs "${ZH_BUILD_JOBS:-${CMAKE_BUILD_PARALLEL_LEVEL:-auto}}") || exit 2
+TEST_JOBS=$(zh_resolve_test_jobs "${ZH_TEST_JOBS:-${CTEST_PARALLEL_LEVEL:-1}}" "$BUILD_JOBS") || exit 2
+export ZH_BUILD_JOBS="$BUILD_JOBS" CMAKE_BUILD_PARALLEL_LEVEL="$BUILD_JOBS"
+export ZH_TEST_JOBS="$TEST_JOBS" CTEST_PARALLEL_LEVEL="$TEST_JOBS"
 
 RUNTESTS=
 TARGET=
@@ -162,16 +179,16 @@ fi
 # --- build ---
 if [ -n "$TARGET" ]; then
   echo "[build] building target $TARGET"
-  "$CMAKE" --build "$BUILD" --target "$TARGET" || fail "build failed."
+  build --target "$TARGET"
   echo "[build] done: $TARGET in $BUILD"
   exit 0
 fi
 # Without test, only what the staging below takes: the game and its overlay. A test binary that does
 # not compile on somebody's toolchain then cannot stop them getting a game; test builds everything.
 if [ -n "$RUNTESTS" ]; then
-  "$CMAKE" --build "$BUILD" || fail "build failed."
+  build
 else
-  "$CMAKE" --build "$BUILD" --target generals zh_overlay || fail "build failed."
+  build --target generals zh_overlay
 fi
 
 # --- tests ---

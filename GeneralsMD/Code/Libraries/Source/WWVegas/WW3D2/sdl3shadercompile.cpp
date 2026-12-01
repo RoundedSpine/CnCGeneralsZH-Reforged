@@ -39,15 +39,15 @@ void start_shadercross()
 	std::call_once(shadercross_ready, []() { shadercross_ok = SDL_ShaderCross_Init(); });
 }
 
-SDL_ShaderCross_SPIRV_Info spirv_info(const std::vector<unsigned char> & spirv, SdlShaderStage stage)
+SDL_ShaderCross_SPIRV_Info spirv_info(const std::vector<unsigned char> & spirv, SDL3_ShaderStage stage)
 {
 	SDL_ShaderCross_SPIRV_Info info;
 	SDL_zero(info);
 	info.bytecode = spirv.empty() ? NULL : &spirv[0];
 	info.bytecode_size = spirv.size();
 	info.entrypoint = "main";
-	info.shader_stage = stage==SdlShaderStage::Vertex ? SDL_SHADERCROSS_SHADERSTAGE_VERTEX
-        : stage==SdlShaderStage::Compute ? SDL_SHADERCROSS_SHADERSTAGE_COMPUTE : SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT;
+	info.shader_stage = stage == SDL3_ShaderStage::Compute ? SDL_SHADERCROSS_SHADERSTAGE_COMPUTE
+		: stage == SDL3_ShaderStage::Vertex ? SDL_SHADERCROSS_SHADERSTAGE_VERTEX : SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT;
 	return info;
 }
 
@@ -193,12 +193,18 @@ bool SDL3_Compile_HLSL_To_SPIRV(const std::string & hlsl, bool vertex_stage, std
 
 bool SDL3_Compile_HLSL(const std::string &hlsl,SdlShaderStage shaderStage,std::vector<unsigned char> &spirv,std::string &log)
 {
+	return SDL3_Compile_HLSL_To_SPIRV(hlsl, vertex_stage ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment, spirv, log);
+}
+
+bool SDL3_Compile_HLSL_To_SPIRV(const std::string & hlsl, SDL3_ShaderStage shader_stage, std::vector<unsigned char> & spirv,
+	std::string & log)
+{
 	std::call_once(glslang_ready, []() { glslang_initialize_process(); });
 	spirv.clear();
 	log.clear();
 
-	const glslang_stage_t stage = shaderStage==SdlShaderStage::Vertex ? GLSLANG_STAGE_VERTEX
-        : shaderStage==SdlShaderStage::Compute ? GLSLANG_STAGE_COMPUTE : GLSLANG_STAGE_FRAGMENT;
+	const glslang_stage_t stage = shader_stage == SDL3_ShaderStage::Compute ? GLSLANG_STAGE_COMPUTE
+		: shader_stage == SDL3_ShaderStage::Vertex ? GLSLANG_STAGE_VERTEX : GLSLANG_STAGE_FRAGMENT;
 	glslang_input_t input;
 	memset(&input, 0, sizeof(input));
 	input.language = GLSLANG_SOURCE_HLSL;
@@ -248,6 +254,12 @@ bool SDL3_Translate_SPIRV_To_MSL(const std::vector<unsigned char> & spirv, bool 
 
 bool SDL3_Translate_MSL(const std::vector<unsigned char> &spirv,SdlShaderStage stage,std::string &msl,std::string &log)
 {
+	return SDL3_Translate_SPIRV_To_MSL(spirv, vertex_stage ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment, msl, log);
+}
+
+bool SDL3_Translate_SPIRV_To_MSL(const std::vector<unsigned char> & spirv, SDL3_ShaderStage shader_stage, std::string & msl,
+	std::string & log)
+{
 	start_shadercross();
 	msl.clear();
 	log.clear();
@@ -255,7 +267,7 @@ bool SDL3_Translate_MSL(const std::vector<unsigned char> &spirv,SdlShaderStage s
 		log = SDL_GetError();
 		return false;
 	}
-	const SDL_ShaderCross_SPIRV_Info info = spirv_info(spirv, stage);
+	const SDL_ShaderCross_SPIRV_Info info = spirv_info(spirv, shader_stage);
 	char * text = static_cast<char *>(SDL_ShaderCross_TranspileMSLFromSPIRV(&info));
 	if (text == NULL) {
 		log = SDL_GetError();
@@ -315,44 +327,7 @@ SDL_GPUShader * SDL3_Create_Shader(SDL_GPUDevice * device, const std::vector<uns
 		log = SDL_GetError();
 		return NULL;
 	}
-	// Counted from the SPIR-V itself.  A program reading textures at slots 0 and 7 needs eight, and SDL
-	// binds slots 0 to n - 1.  shadercross's reflection counts what is used (two), and sorts a texture
-	// read only with .Load into the storage textures, so neither its count nor its split is trusted.
-	SdlShaderResources counted;
-	SDL3_Shader_Resources(spirv, vertex_stage, counted);
-	SDL_ClearError();
-
-	// Metal: shadercross's own creation path does not take the counts it is given (the Metal soft
-	// particle depth texture, at slot 7, was created as a two-slot program and left unbound).  Make the
-	// MSL the same way it does and hand SDL the counts ourselves.  The entry point is main0 (MSL renames main).
-	const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device);
-	if (!(formats & SDL_GPU_SHADERFORMAT_SPIRV) && (formats & SDL_GPU_SHADERFORMAT_MSL)) {
-		std::string msl, translate_log;
-		if (!SDL3_Translate_MSL(spirv, vertex_stage ? SdlShaderStage::Vertex : SdlShaderStage::Fragment, msl, translate_log)) {
-			log = translate_log.empty() ? "SPIR-V to MSL failed without a reason" : translate_log;
-			return NULL;
-		}
-		SDL_GPUShaderCreateInfo create;
-		SDL_zero(create);
-		create.code = reinterpret_cast<const Uint8 *>(msl.c_str());
-		create.code_size = msl.size() + 1;
-		create.entrypoint = "main0";
-		create.format = SDL_GPU_SHADERFORMAT_MSL;
-		create.stage = vertex_stage ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
-		create.num_samplers = counted.samplers;
-		create.num_storage_textures = counted.storage_textures;
-		create.num_storage_buffers = counted.storage_buffers;
-		create.num_uniform_buffers = counted.uniform_buffers;
-		SDL_ClearError();
-		SDL_GPUShader * metal_shader = SDL_CreateGPUShader(device, &create);
-		if (metal_shader == NULL) {
-			log = SDL_GetError();
-			if (log.empty()) log = "Metal refused the program, and SDL did not say why";
-		}
-		return metal_shader;
-	}
-
-	const SDL_ShaderCross_SPIRV_Info info = spirv_info(spirv, vertex_stage?SdlShaderStage::Vertex:SdlShaderStage::Fragment);
+	const SDL_ShaderCross_SPIRV_Info info = spirv_info(spirv, vertex_stage ? SDL3_ShaderStage::Vertex : SDL3_ShaderStage::Fragment);
 	SDL_ShaderCross_GraphicsShaderResourceInfo resources;
 	SDL_zero(resources);
 	resources.num_samplers = counted.samplers;
@@ -362,7 +337,26 @@ SDL_GPUShader * SDL3_Create_Shader(SDL_GPUDevice * device, const std::vector<uns
 	// shadercross leaves an error from its start-up (it looks for libraries it may not need) where a
 	// later failure that sets none would report it.  Cleared, so a refusal says its own reason.
 	SDL_ClearError();
-	SDL_GPUShader * shader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(device, &info, &resources, 0);
+	SDL_GPUShader *shader = NULL;
+	if (SDL_GetGPUShaderFormats(device) & SDL_GPU_SHADERFORMAT_MSL) {
+		// shadercross re-reflects MSL and ignores the supplied binding counts. In
+		// particular, Load-only textures have no sampler variables, so SDL binds
+		// none of their images. Use our actual slot extents for Metal as on Vulkan.
+		std::string msl;
+		if (!SDL3_Translate_SPIRV_To_MSL(spirv, vertex_stage, msl, log)) return NULL;
+		// Match the engine FP contract: physical water must be identical across shader variants.
+		msl = "#pragma clang fp contract(off) reassociate(off)\n"+msl;
+		SDL_GPUShaderCreateInfo create = {};
+		create.code = (const Uint8 *)msl.c_str(); create.code_size = msl.size()+1;
+		// All input entry points here are main, cleansed by SPIRV-Cross to main0.
+		create.entrypoint = "main0"; create.format = SDL_GPU_SHADERFORMAT_MSL;
+		create.stage = vertex_stage ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
+		create.num_samplers = resources.num_samplers;
+		create.num_uniform_buffers = resources.num_uniform_buffers;
+		shader = SDL_CreateGPUShader(device, &create);
+	} else {
+		shader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(device, &info, &resources, 0);
+	}
 	if (shader == NULL) {
 		log = SDL_GetError();
 		if (log.empty()) log = "refused, and neither SDL nor SDL_shadercross said why";

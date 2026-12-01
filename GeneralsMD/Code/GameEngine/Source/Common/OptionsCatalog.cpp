@@ -100,6 +100,9 @@ static void set_m_masterVolume( Int value )
 OPTION_BOOL_ACCESSORS( m_dynamicMusic )
 OPTION_BOOL_ACCESSORS( m_legacySound )
 OPTION_BOOL_ACCESSORS( m_muteInBackground )
+OPTION_BOOL_ACCESSORS( m_incomeSound )
+OPTION_BOOL_ACCESSORS( m_skipIntro )
+OPTION_BOOL_ACCESSORS( m_skipCutscenes )
 // The missions' game speed, in percent of retail; Options.ini and the combo hold the index.  The
 // catalog loads before there is a game.  It is the game time a tick advances, fixed when a mission
 // starts, so the menu's Accept during a mission takes effect from the next one.
@@ -144,13 +147,20 @@ OPTION_BOOL_ACCESSORS( m_hdTextures )
 OPTION_INT_ACCESSORS( m_lightingStyle )
 OPTION_INT_ACCESSORS( m_healthBarMode )
 OPTION_INT_ACCESSORS( m_healthBarColors )
-// The keys follow the layout (hotkeySchemeForHudLayout).  Options.ini's line, the menu's Accept and
-// Defaults all come through here, so the scheme in force is always the one the layout names.
+// The keys follow the layout and the Grid Keys box (hotkeySchemeFor).  Options.ini's lines, the menu's
+// Accept and Defaults all come through these two, in either order, so the scheme in force is always the
+// one the pair names.
 static Int get_m_hudLayout( void ) { return TheGlobalData->m_hudLayout; }
 static void set_m_hudLayout( Int value )
 {
 	TheWritableGlobalData->m_hudLayout = value;
-	TheWritableGlobalData->m_hotkeyScheme = hotkeySchemeForHudLayout( value );
+	TheWritableGlobalData->m_hotkeyScheme = hotkeySchemeFor( value, TheGlobalData->m_gridKeys );
+}
+static Int get_m_gridKeys( void ) { return TheGlobalData->m_gridKeys ? 1 : 0; }
+static void set_m_gridKeys( Int value )
+{
+	TheWritableGlobalData->m_gridKeys = value != 0;
+	TheWritableGlobalData->m_hotkeyScheme = hotkeySchemeFor( TheGlobalData->m_hudLayout, value != 0 );
 }
 OPTION_INT_ACCESSORS( m_hudWidth )
 OPTION_INT_ACCESSORS( m_playerColorScheme )
@@ -159,8 +169,13 @@ OPTION_BOOL_ACCESSORS( m_showOrderLines )
 OPTION_BOOL_ACCESSORS( m_aircraftAltitudeLine )
 OPTION_BOOL_ACCESSORS( m_selectionOutlines )
 OPTION_BOOL_ACCESSORS( m_showNetBox )
+OPTION_INT_ACCESSORS( m_incomeReadout )
 OPTION_INT_ACCESSORS( m_minimapSize )
 OPTION_BOOL_ACCESSORS( m_showEmptyBuildingPips )
+OPTION_BOOL_ACCESSORS( m_showAllyViews )
+OPTION_BOOL_ACCESSORS( m_hitFlash )
+OPTION_BOOL_ACCESSORS( m_damageNumbers )
+OPTION_BOOL_ACCESSORS( m_idleWorkerCamera )
 OPTION_BOOL_ACCESSORS( m_useShadowVolumesForSkins )
 OPTION_BOOL_ACCESSORS( m_shadowsForProjectiles )
 OPTION_BOOL_ACCESSORS( m_shadowsForProps )
@@ -173,11 +188,17 @@ OPTION_BOOL_ACCESSORS( m_explosionDebrisTrails )
 OPTION_BOOL_ACCESSORS( m_mapLight )
 OPTION_BOOL_ACCESSORS( m_teamGlow )
 OPTION_BOOL_ACCESSORS( m_waterFoam )
+OPTION_BOOL_ACCESSORS( m_cleanFftWater )
+OPTION_BOOL_ACCESSORS( m_mapAwareWaveHeading )
+OPTION_BOOL_ACCESSORS( m_underwaterClarity )
 OPTION_BOOL_ACCESSORS( m_groundFoliage )
+OPTION_BOOL_ACCESSORS( m_terrainRelief )
+OPTION_BOOL_ACCESSORS( m_ragdoll )
 OPTION_BOOL_ACCESSORS( m_groundMarks )
 OPTION_BOOL_ACCESSORS( m_firelight )
 OPTION_BOOL_ACCESSORS( m_hemiAmbient )
 OPTION_BOOL_ACCESSORS( m_ambientOcclusion )
+OPTION_INT_ACCESSORS( m_sunShafts )
 OPTION_BOOL_ACCESSORS( m_weatherEffects )
 OPTION_BOOL_ACCESSORS( m_waterSplashes )
 OPTION_BOOL_ACCESSORS( m_atmosphere )
@@ -185,6 +206,7 @@ OPTION_BOOL_ACCESSORS( m_structureCollapse )
 OPTION_BOOL_ACCESSORS( m_smoothMotion )
 OPTION_BOOL_ACCESSORS( m_internalHdr )
 OPTION_BOOL_ACCESSORS( m_heatHaze )
+OPTION_BOOL_ACCESSORS( m_fullDetailAtDistance )
 OPTION_INT_ACCESSORS( m_shadowQuality )
 OPTION_INT_ACCESSORS( m_graphicsQuality )
 
@@ -199,13 +221,57 @@ unsigned msaaSamplesForLevel( Int level )
 }
 
 //-----------------------------------------------------------------------------
-static const Int TheFrameRateLimits[ FRAME_RATE_LIMIT_COUNT ] = { 0, 240, 144, 120, 60 };
+static const Int TheFrameRateLimits[ FRAME_RATE_LIMIT_COUNT ] = { 0, 240, 144, 120, 60, 180, 165 };
+// the combo box's order, entry to level: Off, 240, 180, 165, 144, 120, 60
+static const Int TheFrameRateLimitEntries[ FRAME_RATE_LIMIT_COUNT ] = { 0, 1, 5, 6, 2, 3, 4 };
 
 Int frameRateLimitForLevel( Int level )
 {
 	if( level <= 0 || level >= FRAME_RATE_LIMIT_COUNT )
 		return 0;
 	return TheFrameRateLimits[ level ];
+}
+
+// the Smoke box's order, entry to level: Off, Original, Thick, Very Thick
+static const Int TheSmokeEntries[ SMOKE_LEVEL_COUNT ] = { SMOKE_LEVEL_OFF, 0, 1, 2 };
+
+/// the rows whose box lists their levels in an order of its own, or NULL
+static const Int *optionEntryOrder( const OptionDef& def, Int *count )
+{
+	if( strcmp( def.iniKey, "FrameRateLimit" ) == 0 )
+	{
+		*count = FRAME_RATE_LIMIT_COUNT;
+		return TheFrameRateLimitEntries;
+	}
+	if( strcmp( def.iniKey, "Smoke" ) == 0 )
+	{
+		*count = SMOKE_LEVEL_COUNT;
+		return TheSmokeEntries;
+	}
+	return NULL;
+}
+
+Int optionEntryForValue( const OptionDef& def, Int value )
+{
+	Int count = 0;
+	const Int *order = optionEntryOrder( def, &count );
+	if( order )
+	{
+		for( Int entry = 0; entry < count; ++entry )
+			if( order[ entry ] == value )
+				return entry;
+		return 0;
+	}
+	return value - def.lo;
+}
+
+Int optionValueForEntry( const OptionDef& def, Int entry )
+{
+	Int count = 0;
+	const Int *order = optionEntryOrder( def, &count );
+	if( order )
+		return entry >= 0 && entry < count ? order[ entry ] : 0;
+	return def.lo + entry;
 }
 
 //-----------------------------------------------------------------------------
@@ -218,6 +284,44 @@ Int msaaLevelForSamples( unsigned samples )
 			level = i;
 	}
 	return level;
+}
+
+//-----------------------------------------------------------------------------
+// The options screen's merged lists (OptionsCatalog.h).
+Int textureFilteringEntry( Int filter, Int anisotropy )
+{
+	if( filter < TEXTURE_FILTER_ANISOTROPIC )
+		return max( 0, filter );
+	if( anisotropy > 0 && anisotropy <= 4 )
+		return 2;
+	if( anisotropy > 4 && anisotropy <= 8 )
+		return 3;
+	return 4;
+}
+
+void textureFilteringRows( Int entry, Int *filter, Int *anisotropy )
+{
+	entry = max( 0, min( entry, (Int)TEXTURE_FILTERING_ENTRY_COUNT - 1 ) );
+	if( entry < TEXTURE_FILTER_ANISOTROPIC )
+	{
+		*filter = entry;
+		return;
+	}
+	*filter = TEXTURE_FILTER_ANISOTROPIC;
+	*anisotropy = 4 << ( entry - TEXTURE_FILTER_ANISOTROPIC );
+}
+
+Int waterReflectionsEntry( Int enabled, Int mode )
+{
+	return enabled ? 1 + max( 0, min( mode, (Int)WATER_REFLECTION_COUNT - 1 ) ) : 0;
+}
+
+void waterReflectionsRows( Int entry, Int *enabled, Int *mode )
+{
+	entry = max( 0, min( entry, (Int)WATER_REFLECTIONS_ENTRY_COUNT - 1 ) );
+	*enabled = entry > 0 ? 1 : 0;
+	if( entry > 0 )
+		*mode = entry - 1;
 }
 
 //-----------------------------------------------------------------------------
@@ -255,8 +359,9 @@ static Int nearestLevel( const Int *percents, Int count, Int percent )
 
 // Bare -smoke is 2, and 4 is where the thicker smoke was measured at 0.7 ms a frame over a burning
 // column.  The switch goes to 8; a level for that would be a slider position nobody could see
-// through.
-static const Int TheSmokeThicknesses[ SMOKE_LEVEL_COUNT ] = { 0, 2, 4 };
+// through.  Off is a thickness below zero, which no -smoke asks for: the particle manager takes the
+// decorative smoke away (particleSmokeIsDecorative) and nothing else reads the sign.
+static const Int TheSmokeThicknesses[ SMOKE_LEVEL_COUNT ] = { 0, 2, 4, -1 };
 
 static Int get_smokeLevel( void )
 {
@@ -387,6 +492,21 @@ const OptionDef TheOptionCatalog[] =
 		OPTION_ENUM, APPLY_LIVE, 0, MISSION_GAME_SPEED_COUNT - 1,
 		get_missionGameSpeed, set_missionGameSpeed },
 
+	// Start at the main menu: no EA logo, no sizzle reel (a player's suggestion of 2026-11-29).  Read
+	// once at the end of GameEngine::init, so a change counts from the next launch.  Off by default.
+	// On Options > Interface.
+	{ "SkipIntro",								OPT_WND( "CheckSkipIntro" ), "GUI:SkipIntro",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_skipIntro, set_m_skipIntro },
+
+	// No movie files in the campaign and the challenge: the mission's briefing movie on the load screen
+	// (its voice still plays), the campaign's final victory movie and a script's full-screen movie.
+	// Scripted camera scenes in the world still play.  Client only: no movie ever told the logic it
+	// ended (Display::stopMovie).  Off by default.  On Options > Interface.
+	{ "SkipCutscenes",						OPT_WND( "CheckSkipCutscenes" ), "GUI:SkipCutscenes",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_skipCutscenes, set_m_skipCutscenes },
+
 	// Pixels the pointer may travel with a button held before the press stops being a click and
 	// starts a selection box, a camera drag or a formation line.  Mouse.ini says 25, which is the
 	// default here; a high-DPI mouse wants more and a small screen less.
@@ -427,6 +547,14 @@ const OptionDef TheOptionCatalog[] =
 	{ "MuteInBackground",					OPT_WND( "CheckMuteInBackground" ), "GUI:MuteInBackground",
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_muteInBackground, set_m_muteInBackground },
+
+	// The cash ding each time money comes in: a supply truck's drop, an oil derrick's tick, a hacker's
+	// pay (Money::deposit).  Off skips only the sound; the deposit, and the shared random stream the
+	// sound would have read without advancing, are untouched.  On by default, since off is what the
+	// fork added (a player's suggestion of 2026-11-28).  Read at each deposit.  On Options > Audio.
+	{ "IncomeSound",							OPT_WND( "CheckIncomeSound" ), "GUI:IncomeSound",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_incomeSound, set_m_incomeSound },
 
 	// With the move, attack move or guard key armed, a left drag over the ground spreads the
 	// selection along the line drawn instead of sending everyone to one point.  On Options > Controls.
@@ -556,6 +684,24 @@ const OptionDef TheOptionCatalog[] =
 		OPTION_ENUM, APPLY_LIVE, 0, WATER_REFLECTION_DETAIL_COUNT - 1,
 		get_m_waterReflectionDetail, set_m_waterReflectionDetail },
 
+	// The clean FFT waves: a depth-aware spectrum with filtered light and crest foam (the SDL Modern
+	// water on Linux only, off under Classic graphics).  Options.ini only, no box; off by default.
+	{ "CleanFftWater", "", "", OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_cleanFftWater, set_m_cleanFftWater },
+
+	// Swells that bend toward the shore and drop behind islands (the SDL Modern water only, off under
+	// Classic graphics).  An opt-in of its own, so the quality slider leaves it alone.
+	{ "MapAwareWaveHeading", OPT_WND( "CheckMapAwareWaveHeading" ), "GUI:MapAwareWaveHeading",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_mapAwareWaveHeading, set_m_mapAwareWaveHeading },
+
+	// Shallow shelves and ruins show through the sea where the map's authored opacity hid them;
+	// broad flat basins and deep water keep it (the SDL Modern water only, off under Classic graphics,
+	// never on rivers).  An opt-in of its own like the row above.
+	{ "UnderwaterClarity", OPT_WND( "CheckUnderwaterClarity" ), "GUI:UnderwaterClarity",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_underwaterClarity, set_m_underwaterClarity },
+
 	// Client appearance only; hazard area, lifetime and damage remain unchanged.
 	{ "CloudStyle", OPT_WND( "ComboBoxCloudStyle" ), "GUI:CloudStyle",
 		OPTION_ENUM, APPLY_LIVE, 0, CLOUD_STYLE_COUNT - 1,
@@ -604,14 +750,26 @@ const OptionDef TheOptionCatalog[] =
 		get_m_healthBarColors, set_m_healthBarColors },
 
 	// Where the in-game interface sits: 0 Classic, the bar along the bottom, 1 the Red Alert style
-	// sidebar down the right with a command strip under the world (docs/plans/HUD-SIDEBAR-LAYOUT.md).
+	// sidebar down the right with a command strip under the world (docs/plans/HUD-SIDEBAR-LAYOUT.md),
+	// 2 the same bar with the fork's pieces left off (HUD_LAYOUT_RETAIL, shown as Classic; 0 is shown
+	// as Reforged), 3 the Reforged bar with its commands as a keyboard (HUD_LAYOUT_GRID, Key Grid).
 	// Read as the bar is laid out, so Accept builds the shell and the bar again, in a match too.
 	// Every menu is fitted; MenuLayout, HudScale and the old InterfaceStyle are gone for good.  The
-	// layout brings its keys too, Classic's or Red Alert's (set_m_hudLayout); HotkeyScheme was a row of
-	// its own until 2026-11-16, and a line left from then is a key nothing reads.
+	// layout brings its keys too, Classic's, Red Alert's or Key Grid's (set_m_hudLayout); HotkeyScheme
+	// was a row of its own until 2026-11-16, and a line left from then is a key nothing reads.
 	{ "HudLayout",								OPT_WND( "ComboBoxHudLayout" ), "GUI:HudLayout",
 		OPTION_ENUM, APPLY_SHELL_REBUILD, 0, HUD_LAYOUT_COUNT - 1,
 		get_m_hudLayout, set_m_hudLayout },
+
+	// Grid Keys, Age of Empires IV's grid hotkeys (the owner's, 2026-11-27): every command button
+	// pressed by where it stands.  Under Key Grid that is its place's letter (HOTKEY_SCHEME_GRID); on the
+	// other layouts the bar's window slots, Q W E R T Y U over A S D F G H J (HotKeyManager's
+	// commandBarGridKey, what Hotkeys.ini's CommandBarGrid block turns on too).  Off by default; the menu
+	// ticks it when Key Grid is picked and clears it when another layout is (OptionsMenuHotkeys.cpp).
+	// After HudLayout, so both lines are read before the scheme is used.  Client only.
+	{ "GridKeys",									OPT_WND( "CheckGridKeys" ), "GUI:GridKeys",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_gridKeys, set_m_gridKeys },
 
 	// How wide the interface may spread, for either layout: the whole screen, or a centred 21:9 or
 	// 16:9 area on a screen wider than that, the world still drawn edge to edge (HudAreaForScreen).
@@ -657,6 +815,13 @@ const OptionDef TheOptionCatalog[] =
 	{ "ShowNetBox",								OPT_WND( "CheckNetBox" ), "GUI:NetBox",
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_showNetBox, set_m_showNetBox },
+	// The income beside the money on the command bar, over the last half minute: off, the default,
+	// per second or per minute, the second for a supply line that reads "+2/s" either way at $135 a
+	// minute (GitHub #15).  A new key: the launcher's old IncomeRate row counted 0 as per second,
+	// and a line left from it stays a key nothing reads.  Client only, no quality row.
+	{ "IncomeReadout",						OPT_WND( "ComboBoxIncomeReadout" ), "GUI:IncomeReadout",
+		OPTION_ENUM, APPLY_LIVE, 0, INCOME_READOUT_COUNT - 1,
+		get_m_incomeReadout, set_m_incomeReadout },
 
 	// The radar's size, in percent of what the bar gives it.  It grows up and to the right from the
 	// bar's bottom left corner, the rest of the bar staying as it is, so a map wider than the room
@@ -672,6 +837,35 @@ const OptionDef TheOptionCatalog[] =
 	{ "EmptyBuildingPips",				OPT_WND( "CheckEmptyBuildingPips" ), "GUI:EmptyBuildingPips",
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_showEmptyBuildingPips, set_m_showEmptyBuildingPips },
+
+	// In a network game each ally's camera is a thin box of their colour on the minimap and their mouse
+	// a dot.  Off, neither end happens: nothing is sent and nothing is drawn, so a player who does not
+	// want to be watched turns it off on their own machine.  On by default at the owner's word.
+	{ "AllyViews",								OPT_WND( "CheckAllyViews" ), "GUI:AllyViews",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_showAllyViews, set_m_showAllyViews },
+
+	// A unit or building that takes damage lights up red for a blink, through the selection flash's
+	// envelope (Drawable::updateDrawable watches the body's last damage frame).  Off by default, as
+	// every row the fork adds.  Client only: logic never reads it, so two players in one match can
+	// differ.  Not a graphics look, so Classic Graphics leaves it alone and it has no quality row.
+	{ "HitFlash",									OPT_WND( "CheckHitFlash" ), "GUI:HitFlash",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_hitFlash, set_m_hitFlash },
+
+	// The damage a hit did rises over the struck unit or building as a red figure, on the money text's
+	// floating line (Drawable::updateDrawable gathers the body's health drop).  Off by default.  Client
+	// only, like Hit Flash, and drawn only on ground the screen's player sees clear.
+	{ "DamageNumbers",						OPT_WND( "CheckDamageNumbers" ), "GUI:DamageNumbers",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_damageNumbers, set_m_damageNumbers },
+
+	// The idle worker key and buttons centre the camera on the worker they pick, every press, on every
+	// layout (InGameUI::selectNextIdleWorker reads it).  On by default: that is the original game, and
+	// off is the fork's camera-stays-put, which Classic's bar still overrides.  Client only, no quality row.
+	{ "IdleWorkerCamera",					OPT_WND( "CheckIdleWorkerCamera" ), "GUI:IdleWorkerCamera",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_idleWorkerCamera, set_m_idleWorkerCamera },
 
 	// Which language the words are in.  English is the string table the game shipped with, and every
 	// other entry is a translation laid over it, so a line the translation lacks stays English.  The
@@ -764,6 +958,24 @@ const OptionDef TheOptionCatalog[] =
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_groundFoliage, set_m_groundFoliage },
 
+	// The ground's tiles lit by the map's sun as relief made from their own pixels as the map loads,
+	// and the higher texel winning where two textures blend (TERRAIN_RELIEF_SAMPLING).  Read by the
+	// terrain draw every frame; rides on the ground's sun per pixel, so Direct3D 11 only and off under
+	// Classic graphics, greyed under -d3d9.  On Options > World beside Ground Foliage.
+	{ "TerrainRelief",						OPT_WND( "CheckTerrainRelief" ), "GUI:TerrainRelief",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_terrainRelief, set_m_terrainRelief },
+
+	// A dying soldier goes limp and falls by the last hit instead of playing his death animation.
+	// W3DRagdoll asks at each death, so a switch mid-match reaches the next one and a body already
+	// falling finishes.  Client only: the logic never reads it, and the dead object is the same with
+	// it on or off.  Off under Classic graphics; -ragdoll turns it on for a run over both.  Either
+	// renderer.  On Options > Display beside Ground Foliage.  No quality slider row: it is a taste,
+	// a few microseconds of CPU a body, not a picture's price.
+	{ "Ragdoll",									OPT_WND( "CheckRagdoll" ), "GUI:Ragdoll",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_ragdoll, set_m_ragdoll },
+
 	// Craters and a building's stain on the terrain, fading over minutes, and darker treads.  The
 	// scorch buffer asks every draw.  Off under Classic graphics and -d3d9.  On Options > Effects.
 	{ "GroundMarks",							OPT_WND( "CheckGroundMarks" ), "GUI:GroundMarks",
@@ -788,6 +1000,14 @@ const OptionDef TheOptionCatalog[] =
 	{ "AmbientOcclusion",					OPT_WND( "CheckAmbientOcclusion" ), "GUI:AmbientOcclusion",
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_ambientOcclusion, set_m_ambientOcclusion },
+
+	// Sunlight caught in a low dust layer between buildings and trees, and a glare toward the sun's
+	// bearing, marched against the sun's shadow map.  W3DShaderManager pushes it every frame, and no sim
+	// reads it.  Off under Classic graphics and -d3d9, which draw no sun map.  On Options > Display, under
+	// Picture: every column of Graphics and Effects is full.
+	{ "SunShafts",								OPT_WND( "ComboBoxSunShafts" ), "GUI:SunShafts",
+		OPTION_ENUM, APPLY_LIVE, 0, SUN_SHAFTS_LEVEL_COUNT - 1,
+		get_m_sunShafts, set_m_sunShafts },
 
 	// Rain, blowing sand or snow by the map's ground, and a wind on trees and smoke.  Read every frame, and
 	// no sim reads it, so two players may differ.  Off under Classic graphics and -d3d9.  On Options > Effects.
@@ -845,6 +1065,15 @@ const OptionDef TheOptionCatalog[] =
 	{ "HeatHaze",									OPT_WND( "CheckHeatHaze" ), "GUI:HeatHaze",
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_heatHaze, set_m_heatHaze },
+
+	// The rebuilt models switch to lighter levels of detail as they grow small on the screen
+	// (chooseLODByScreenSize in W3DScene.cpp, every frame); on, every model draws its full level at any
+	// distance.  Retail models have one level and Classic graphics mounts no other, so neither changes.
+	// No sim reads it.  On Options > Display, in the Models group beside Detailed Models: every column of
+	// Graphics and Effects is full.
+	{ "FullDetailAtDistance",			OPT_WND( "CheckFullDetailAtDistance" ), "GUI:FullDetailAtDistance",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_fullDetailAtDistance, set_m_fullDetailAtDistance },
 
 	// The size of the sun's depth map.  The shadow pass asks for it every frame and the backend makes
 	// the map again when the size changes, so a new level shows on the next frame.  On Options >
@@ -942,10 +1171,18 @@ const GraphicsQualityRow TheGraphicsQualityTable[] =
 	// not measured yet: Direct3D 11 does not present on the machine that would sweep it.  Ultra only,
 	// for the faults docs/plans/TODO.md still lists (shader cache, structures a script makes)
 	{ "CheckGroundFoliage",			0.0f,  {    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1 } },
+	// a prototype of 2026-11-27, so above High until the owner has played it.  Scene GPU means, two
+	// pairs at 1920x1080 windowed -noFPSLimit, RTX 2060: Golden Oasis 1.445 off, 1.372 on; Alpine
+	// Assault 0.696 off, 0.722 on, inside the baselines' wander
+	{ "CheckTerrainRelief",			0.0f,  {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
 	{ "ComboBoxTextureFilter",	0.1f,  {    0,    1,    2,    2,    2,    2,    2,    2,    2,    2,    2 } },
 	{ "ComboBoxBloom",					0.1f,  {    0,    1,    2,    2,    2,    2,    2,    2,    2,    2,    2 } },
 	{ "SliderAnisotropy",				0.1f,  {    2,    4,    8,   16,   16,   16,   16,   16,   16,   16,   16 } },
 	{ "CheckParticleShadows",		0.15f, {    0,    0,    0,    0,    0,    0,    0,    1,    1,    1,    1 } },
+	// 1.81 against 1.98 ms GPU in two pairs on the sweep's fight from a far camera (2026-11-21,
+	// experiments/proofs/2026-11-21/lod-bridges/cost.ps1); the lighter levels are what a slow card's far
+	// camera is saved by, so it waits for Ultra
+	{ "CheckFullDetailAtDistance", 0.15f, {   0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1 } },
 	{ "LowResSlider",						0.2f,  {    1,    2,    2,    2,    2,    2,    2,    2,    2,    2,    2 } },
 	{ "CheckPropShadows",				0.2f,  {    0,    0,    0,    0,    0,    0,    1,    1,    1,    1,    1 } },
 	{ "CheckWaterSplashes",			0.2f,  {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
@@ -956,11 +1193,15 @@ const GraphicsQualityRow TheGraphicsQualityTable[] =
 	{ "CheckHeatHaze",					0.25f, {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
 	{ "CheckAmbientOcclusion",	0.3f,  {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
 	{ "CheckMapLight",					0.35f, {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
+	// about 0.4 ms GPU at 1920x1080 in the filmed rounds of 2026-11-22, from the DX11 GPU frame
+	// lines on against off; Low above High, High at Ultra, and nothing without the sun's map from step 5
+	{ "ComboBoxSunShafts",			0.4f,  {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    2 } },
 	{ "CheckFirelight",					0.4f,  {    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1 } },
-	// 0.79 and 0.33 ms in the two pairs on 2026-11-01, the widest spread in the table
-	{ "CheckGroundMarks",				0.55f, {    0,    0,    0,    0,    0,    0,    0,    0,    0,    1,    1 } },
+	// 0.10 ms: four pairs on trailer chaos 2026-11-29, +0.05 to +0.19 (the 0.79 and 0.33 of 2026-11-01 were load)
+	{ "CheckGroundMarks",				0.10f, {    0,    0,    0,    0,    0,    0,    0,    0,    0,    1,    1 } },
 	{ "CheckWeather",						0.65f, {    0,    0,    0,    0,    0,    0,    0,    0,    0,    1,    1 } },
-	{ "ComboBoxSmoke",					0.75f, {    0,    0,    0,    0,    0,    0,    0,    0,    0,    1,    1 } },
+	// entries: Off is the box's first, and no step takes the smoke away; Original to Thick at 9
+	{ "ComboBoxSmoke",					0.75f, {    1,    1,    1,    1,    1,    1,    1,    1,    1,    2,    2 } },
 	// measured 5000 against the slider's floor of 100 (1.6 ms) and against 1000 (0.5 ms)
 	{ "ParticleCapSlider",			1.6f,  {  500, 1000, 1500, 1500, 1500, 2000, 2500, 3000, 3500, 4000, 5000 } },
 	// the shadow map's whole cost: the scene 4.06 to 2.14 ms and the shadow pass 0.6 to 0
@@ -1001,7 +1242,10 @@ Bool isModernWaterOption( const OptionDef& def )
 		|| strcmp( def.iniKey, "WaterReflectionEnabled" ) == 0
 		|| strcmp( def.iniKey, "WaterFftResolution" ) == 0
 		|| strcmp( def.iniKey, "WaterRefractionQuality" ) == 0
-		|| strcmp( def.iniKey, "WaterReflectionDetail" ) == 0;
+		|| strcmp( def.iniKey, "WaterReflectionDetail" ) == 0
+		|| strcmp( def.iniKey, "MapAwareWaveHeading" ) == 0
+		|| strcmp( def.iniKey, "CleanFftWater" ) == 0
+		|| strcmp( def.iniKey, "UnderwaterClarity" ) == 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -1034,7 +1278,12 @@ static Int parseOptionValue( const OptionDef& def, const AsciiString& stored )
 		return on ? 1 : 0;
 	}
 
-	return clampOptionValue( def, atoi( stored.str() ) );
+	// a layout gone from the list (the plain Reforged one was 3 for an afternoon) is the default bar,
+	// not whichever layout happens to be last
+	const Int number = atoi( stored.str() );
+	if( strcmp( def.iniKey, "HudLayout" ) == 0 && ( number < def.lo || number > def.hi ) )
+		return def.lo;
+	return clampOptionValue( def, number );
 }
 
 //-----------------------------------------------------------------------------
@@ -1098,6 +1347,94 @@ static Int graphicsQualityOptionIndex( const GraphicsQualityRow &row )
 Bool graphicsQualityRowIsReforged( const GraphicsQualityRow &row )
 {
 	return graphicsQualityOptionIndex( row ) >= 0 && strcmp( row.control, "CheckCloudShadows" ) != 0;
+}
+
+//-----------------------------------------------------------------------------
+OptionsFlowResult optionsFlow( OptionsFlowItem *items, Int count, const OptionsFlowMetrics &m, Int scroll )
+{
+	OptionsFlowResult out;
+	out.contentHeight = 0;
+	out.maxScroll = 0;
+	out.end = m.top;
+
+	// a head stands only over a row that does
+	for( Int i = 0; i < count; ++i )
+	{
+		if( items[ i ].kind != OPTIONS_FLOW_HEAD )
+			continue;
+		Bool any = FALSE;
+		for( Int j = i + 1; j < count && items[ j ].kind != OPTIONS_FLOW_HEAD; ++j )
+			any = any || items[ j ].shown;
+		items[ i ].shown = any;
+	}
+
+	// what the page holds without its faders, then the faders take the rest, never under faderMin
+	Int fixed = 0;
+	Bool firstHead = TRUE;
+	Bool anyFader = FALSE;
+	for( Int i = 0; i < count; ++i )
+	{
+		if( !items[ i ].shown )
+			continue;
+		if( items[ i ].kind == OPTIONS_FLOW_HEAD )
+		{
+			if( !firstHead )
+				fixed += m.groupGap;
+			firstHead = FALSE;
+		}
+		if( items[ i ].kind == OPTIONS_FLOW_FADER )
+			anyFader = TRUE;
+		else
+			fixed += items[ i ].height;
+	}
+	const Int body = m.bottom - m.top;
+	const Int faderHeight = anyFader ? max( m.faderMin, body - fixed ) : 0;
+	out.contentHeight = fixed + faderHeight;
+	const Bool scrolls = out.contentHeight > body;
+	// scrolled to its foot, the last item stands on the body's foot
+	out.maxScroll = scrolls ? out.contentHeight - body : 0;
+	scroll = max( 0, min( scroll, out.maxScroll ) );
+
+	Int y = m.top - scroll;
+	Int lastFoot = m.top;
+	firstHead = TRUE;
+	Bool faderRowDone = FALSE;
+	Int faderTop = 0;
+	for( Int i = 0; i < count; ++i )
+	{
+		OptionsFlowItem &item = items[ i ];
+		item.top = -1;
+		item.drawnHeight = item.kind == OPTIONS_FLOW_FADER ? faderHeight : item.height;
+		if( !item.shown )
+			continue;
+		if( item.kind == OPTIONS_FLOW_HEAD )
+		{
+			if( !firstHead )
+				y += m.groupGap;
+			firstHead = FALSE;
+		}
+		Int at = y;
+		if( item.kind == OPTIONS_FLOW_FADER )
+		{
+			// the faders stand side by side in one band
+			if( !faderRowDone )
+			{
+				faderTop = y;
+				y += faderHeight;
+				faderRowDone = TRUE;
+			}
+			at = faderTop;
+		}
+		else
+			y += item.height;
+		if( at >= m.top && at + item.drawnHeight <= m.bottom )
+		{
+			item.top = at;
+			lastFoot = max( lastFoot, at + item.drawnHeight );
+		}
+	}
+	out.end = scrolls ? m.bottom : lastFoot;
+	return out;
 }
 
 //-----------------------------------------------------------------------------

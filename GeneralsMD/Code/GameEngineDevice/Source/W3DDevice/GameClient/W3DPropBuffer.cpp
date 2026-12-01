@@ -65,6 +65,8 @@
 #include "W3DDevice/GameClient/Module/W3DPropDraw.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "W3DDevice/GameClient/SunShadowCasterCull.h"
+#include "W3DDevice/GameClient/FireLights.h"
 #include "GameLogic/PartitionManager.h"
 
 #ifdef _INTERNAL
@@ -234,6 +236,101 @@ void W3DPropBuffer::addProp(Int id, Coord3D location, Real angle,Real scale, con
 	m_numProps++;
 }
 
+Real W3DPropBuffer::getPropRadius(const AsciiString &modelName)
+{
+	for (Int i=0; i<m_numPropTypes; i++) {
+		if (m_propTypes[i].m_robjName.compareNoCase(modelName)==0) {
+			return m_propTypes[i].m_bounds.Radius;
+		}
+	}
+	if (m_numPropTypes >= MAX_TYPES) {
+		return 0.0f;	// addPropType would hand back type 0, some other model
+	}
+	const Int type = addPropType(modelName);
+	return type < 0 ? 0.0f : m_propTypes[type].m_bounds.Radius;
+}
+
+/** A lamp made client side (multiplayer, and below High detail every street lamp is one) has no
+drawable and so no NIGHT condition: the night on screen decides, lamp by lamp.  Culled by the scene's
+camera here, since the visible flags are whichever pass drew last (a water mirror's narrow view on a
+map whose water reflects).  The shroud is last frame's draw's: a lamp in fog or shroud gives no light,
+as a lamp made as an object is not drawn there. */
+Int W3DPropBuffer::getNightLamps(const CameraClass &camera, Real nightAmount, RenderObjClass **robjs, Int *kinds, Int max) const
+{
+	if (nightAmount <= 0.0f) {
+		return 0;
+	}
+	Int typeKind[MAX_TYPES];
+	Bool any = FALSE;
+	for (Int t=0; t<m_numPropTypes; t++) {
+		typeKind[t] = NightLights::kindOfModel(m_propTypes[t].m_robjName.str());
+		any = any || typeKind[t] != NightLights::NONE;
+	}
+	if (!any) {
+		return 0;
+	}
+	Int count = 0;
+	for (Int i=0; i<m_numProps && count<max; i++) {
+		const TProp &prop = m_props[i];
+		if (prop.m_robj == NULL || prop.propType < 0 || typeKind[prop.propType] == NightLights::NONE) {
+			continue;
+		}
+		if (prop.ss > OBJECTSHROUD_PARTIAL_CLEAR || prop.ss <= OBJECTSHROUD_INVALID) {
+			continue;
+		}
+		// the bounds and the reach of the light the lamp would throw
+		if (camera.Cull_Sphere(SphereClass(prop.bounds.Center, prop.bounds.Radius + 240.0f))) {
+			continue;
+		}
+		if (!NightLights::propLit(nightAmount, prop.location.x, prop.location.y)) {
+			continue;
+		}
+		robjs[count] = prop.m_robj;
+		kinds[count] = typeKind[prop.propType];
+		++count;
+	}
+	return count;
+}
+
+Bool W3DPropBuffer::addSceneryProp(Coord3D location, Real angle, Real scale, const AsciiString &modelName)
+{
+	const Int before = m_numProps;
+	if (getPropRadius(modelName) <= 0.0f) {
+		return FALSE;	// a model that will not load, or no room for its type
+	}
+	addProp(0, location, angle, scale, modelName);
+	if (m_numProps == before) {
+		return FALSE;
+	}
+	// FOGGED, so drawProps lays the shroud's pass over it: off the map its texture clamps to the
+	// border's texel, which is what darkens the skirt's ground under it
+	m_props[before].ss = OBJECTSHROUD_FOGGED;
+	m_props[before].bounds.Center = m_propTypes[m_props[before].propType].m_bounds.Center*scale + Vector3(location.x, location.y, location.z);
+	m_props[before].bounds.Radius = m_propTypes[m_props[before].propType].m_bounds.Radius*scale;
+	m_doCull = true;
+	return TRUE;
+}
+
+/** Into the sun's map: each prop's own triangles, as drawModelShadowCasters draws the object palms',
+for every one whose shadow the cull says can reach the view.  Never asked of the partition, so for the
+scenery props only; the map's own cast through their objects. */
+Int W3DPropBuffer::drawPropCasters(RenderInfoClass &sunInfo, const SunShadowCasterCull &cull)
+{
+	Int drawn = 0;
+	for (Int i=0; i<m_numProps; i++) {
+		TProp &prop = m_props[i];
+		if (prop.m_robj == NULL || prop.ss >= OBJECTSHROUD_SHROUDED || prop.ss <= OBJECTSHROUD_INVALID) {
+			continue;
+		}
+		if (sunInfo.Camera.Cull_Sphere(prop.bounds) || !cull.Visible(prop.bounds)) {
+			continue;
+		}
+		prop.m_robj->Render(sunInfo);
+		++drawn;
+	}
+	return drawn;
+}
+
 //=============================================================================
 // W3DPropBuffer::updatePropPosition
 //=============================================================================
@@ -319,10 +416,14 @@ void W3DPropBuffer::removePropsForConstruction(const Coord3D* pos, const Geometr
 //=============================================================================
 void W3DPropBuffer::notifyShroudChanged()
 {
+	// a whole-map shroud redraw calls this once a cell, and every prop was already wiped by the first
+	if (m_allShroudInvalid && ThePartitionManager)
+		return;
 	Int i;
 	for (i=0; i<m_numProps; i++) {
 		m_props[i].ss = ThePartitionManager?OBJECTSHROUD_INVALID:OBJECTSHROUD_CLEAR;
 	}
+	m_allShroudInvalid = ThePartitionManager != NULL;
 }
 
 /** LOGIC-THREAD.md phase 3: what the shroud change wiped is read again at the sync point, since a
@@ -334,6 +435,7 @@ void W3DPropBuffer::takeShroudForRender()
 		if (m_props[i].ss == OBJECTSHROUD_INVALID)
 			m_props[i].ss = ThePartitionManager->getPropShroudStatusForPlayer(localPlayerIndex, &m_props[i].location);
 	}
+	m_allShroudInvalid = FALSE;
 }
 
 
@@ -377,6 +479,7 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 	}
 	
 	rinfo.light_environment = &lightEnv;
+	m_allShroudInvalid = FALSE;	// the props drawn below ask again
 	for	(i=0; i<m_numProps; i++) {
 		if (!m_props[i].visible) {
 			continue;

@@ -266,7 +266,7 @@ GUI:CreateGame
 END
 
 GUI:AutoLogin
-"Bundan Sonra Otomatik Giriş Yap"
+"Otomatik Giriş"
 END
 
 GUI:AddBuddy
@@ -726,7 +726,7 @@ GUI:LadderRandomMaps
 END
 
 GUI:AllowObservers
-"Gözlemcilere İzin Ver"
+"Gözlemci İzni"
 END
 
 GUI:USA
@@ -762,7 +762,7 @@ GUI:GLAEnemies
 END
 
 GUI:EndCampaign
-"KAMPANYAYI BİTİR"
+"KAMPANYADAN ÇIK"
 END
 
 GUI:Retry
@@ -774,7 +774,7 @@ GUI:RecentSave
 END
 
 GUI:GetUpdate
-"Güncellemeyi İndir"
+"Güncellemeyi Al"
 END
 
 GUI:DirectConnect
@@ -870,7 +870,7 @@ GUI:SystemMaps
 END
 
 GUI:UserMaps
-"Resmî Olmayan Haritalar"
+"Özel Haritalar"
 END
 
 GUI:WaitingToBeginConnection
@@ -886,19 +886,19 @@ GUI:WaitingForManglerResponse
 END
 
 GUI:WaitingForMangledPort
-"Port numarası bekleniyor"
+"Port açılıyor"
 END
 
 GUI:WaitingForResponse
-"Yoklama yanıtı bekleniyor"
+"Yanıt bekleniyor"
 END
 
 GUI:ConnectionDone
-"Bağlantı tamamlandı"
+"Bağlandı"
 END
 
 GUI:ConnectionFailed
-"Bağlantı başarısız oldu"
+"Başarısız"
 END
 
 GUI:UnknownConnectionState
@@ -926,7 +926,7 @@ GUI:Ignore
 END
 
 GUI:Unignore
-"Yok Saymayı Kaldır"
+"Yok Saymayı Kes"
 END
 
 GUI:Stats
@@ -934,7 +934,7 @@ GUI:Stats
 END
 
 GUI:GetMapPack
-"Harita Paketini İndir"
+"Harita Paketi"
 END
 
 GUI:Defeat
@@ -1014,7 +1014,7 @@ GUI:Host
 END
 
 GUI:LocaleSelect
-"KONUMUNUZU SEÇİN"
+"BÖLGENİZİ SEÇİN"
 END
 
 GUI:GeneralsOnline
@@ -1022,7 +1022,7 @@ GUI:GeneralsOnline
 END
 
 GUI:SendDelay
-"Gönderme Gecikmesi"
+"Gönd. Gecikmesi"
 END
 
 GUI:FirewallRefresh
@@ -1058,7 +1058,7 @@ GUI:3DSound
 END
 
 GUI:ScrollSpeed
-"Kamera Kaydırma Hızı"
+"Kaydırma Hızı"
 END
 
 GUI:Resolution
@@ -1070,7 +1070,7 @@ GUI:Detail
 END
 
 GUI:GraphicsQuality
-"Performans / Kalite"
+"Hız / Kalite"
 END
 
 TOOLTIP:GraphicsQuality
@@ -1486,7 +1486,7 @@ GUI:TOS
 END
 
 GUI:RememberInfo
-"Bilgilerimi Hatırla"
+"Bilgileri Sakla"
 END
 
 GUI:HostWantsToStart
@@ -1518,7 +1518,7 @@ GUI:HostLeftTitle
 END
 
 GUI:WidenSearch
-"ARAMAYI GENİŞLET"
+"GENİŞ ARA"
 END
 
 GUI:QMAborted
@@ -1526,11 +1526,11 @@ GUI:QMAborted
 END
 
 GUI:DrawScrollAnchor
-"Kaydırma Çapasını Çiz"
+"Çapayı Göster"
 END
 
 GUI:MoveScrollAnchor
-"Kaydırma Çapasını Taşı"
+"Çapayı Taşı"
 END
 
 GUI:GroupRoom1
@@ -1610,7 +1610,7 @@ GUI:NewGame
 END
 
 GUI:RestartGame
-"OYUNU YENİDEN BAŞLAT"
+"YENİDEN BAŞLAT"
 END
 
 GUI:MatchingProgress
@@ -3502,7 +3502,7 @@ GUI:SaveCamera
 END
 
 GUI:UseCamera
-"Kayıtlı Kamerayı İzle"
+"Kayıt Kamerası"
 END
 
 Mouse:Windows
@@ -6166,7 +6166,7 @@ Network:PlayerLeftGame
 END
 
 Network:Vote
-"Oy Ver"
+"Atılsın"
 END
 
 Network:QuitGame
@@ -7754,7 +7754,7 @@ CONTROLBAR:ToolTipFireTomahawkAtPosition
 END
 
 GUI:SurrenderConfirmation
-"Teslim olmak istediğinizden emin misiniz?"
+"Bu maçtan çekilinsin mi? Yenilgi sayılır."
 END
 
 GUI:GameOver
@@ -7954,7 +7954,7 @@ Network:PacketRouterTimeout
 END
 
 GUI:EstablishingConnectionPaths
-"BAĞLANTI YOLLARI KURULUYOR"
+"BAĞLANILIYOR"
 END
 
 UPGRADE:RadarVanScan
@@ -8626,7 +8626,7 @@ Buddy:MultipleOnlineNotification
 END
 
 GUI:ResetHonors
-"Nişanları Sıfırla"
+"Nişan Sıfırla"
 END
 
 Chat:Observers
@@ -8965,6 +8965,10 @@ TOOLTIP:LanIP
 "Ağ oyunlarında oyunculara bağlanmak için kullanılan IP adresi"
 END
 
+GUI:IPAddresses
+"Yerel IP:"
+END
+
 TOOLTIP:GamesBeingformed
 "Bu oyundaki oyunculara bağlantı hızınız"
 END
@@ -9117,6 +9121,10 @@ TOOLTIP:HTTPProxy
 "C&C Generals Zero Hour Online için kullanılacak HTTP Proxy'yi ayarlayın"
 END
 
+GUI:HTTPProxy
+"Proxy Sunucusu:"
+END
+
 CONTROLBAR:BriefingHistory
 "Görev Brifingleri"
 END
@@ -9186,7 +9194,7 @@ ERROR:D3DFailurePrompt
 END
 
 ERROR:D3DFailureMessage
-"Lütfen DirectX 8.1 veya üstünün kurulu olduğundan emin olun. Ekran kartınızın asgari gereksinimleri karşıladığını da kontrol edin"
+"Ekran kartı açılmadı.\n\nEkran kartı sürücüsünü güncelle. Overlay'leri ve tam ekran açık başka programları kapat. Oyunu uzak masaüstünden ya da kilitli ekrandan açma. Bilgisayarı yeniden başlat ya da oyunu -win ile aç."
 END
 
 GUI:AudioHardware
@@ -9409,6 +9417,10 @@ CONTROLBAR:ObsLookingThrough
 "Haritayı %ls oyuncusunun gözünden izliyorsun. Esc tüm haritayı geri getirir."
 END
 
+GUI:ScoreboardFavourite
+"FAVORİ"
+END
+
 GUI:LowTextureDetail
 "Düşük Doku Ayrıntısı"
 END
@@ -9562,7 +9574,7 @@ GUI:RestartConfirmationTitle
 END
 
 GUI:SurrenderConfirmationTitle
-"TESLİM OLUNSUN MU?"
+"Teslim ol"
 END
 
 TOOLTIP:StartPositionN
@@ -9610,7 +9622,7 @@ TOOLTIP:Shadows
 END
 
 GUI:BehindBuilding
-"Bina Arkasındaki Birlikler"
+"Arkadaki Birlik"
 END
 
 TOOLTIP:BehindBuilding
@@ -9618,7 +9630,7 @@ TOOLTIP:BehindBuilding
 END
 
 GUI:ShowProps
-"Ağaçlar ve Çalılar"
+"Ağaç ve Çalılar"
 END
 
 TOOLTIP:ShowProps
@@ -9670,7 +9682,7 @@ GUI:ToggleOnOff
 END
 
 GUI:RestartMission
-"GÖREVİ YENİDEN BAŞLAT"
+"YENİDEN BAŞLAT"
 END
 
 GUI:ExitMission
@@ -9750,7 +9762,7 @@ TOOLTIP:UnlockMaxFPS
 END
 
 GUI:TreeSway
-"Sallanan Ağaçlar"
+"Sallanan Ağaç"
 END
 
 TOOLTIP:TreeSway
@@ -10630,7 +10642,7 @@ GUI:ClassicMouse
 END
 
 GUI:AlternateMouse
-"Alternatif Fare Düzeni"
+"Alternatif Fare"
 END
 
 TOOLTIP:AlternateMouse
@@ -10662,7 +10674,7 @@ TOOLTIP:MapMaxBrutalSuccess
 END
 
 GUI:LimitArmies
-"Sadece Ana Ordular"
+"Sadece Ana Ordu"
 END
 
 TOOLTIP:LimitArmies
@@ -10677,10 +10689,6 @@ GUI:OnlineLoginName
 "E-posta veya Kullanıcı Adı"
 END
 
-GUI:OnlineLoginTitle
-"ZERO HOUR REFORGED ÇEVRİMİÇİ"
-END
-
 GUI:OnlineSignIn
 "GİRİŞ"
 END
@@ -10690,31 +10698,15 @@ GUI:OnlineForgotPassword
 END
 
 GUI:OnlineKeepSignedIn
-"Oturumum açık kalsın"
+"Beni hatırla"
 END
 
 TOOLTIP:OnlineKeepSignedIn
-"Bu bilgisayarda oturumun açık kalır. Şifren hiçbir yere kaydedilmez"
-END
-
-TOOLTIP:OnlineNeedsLauncher
-"Çevrimiçi oyun başlatıcıdan açılır: orada Çevrimiçi'ye girip Çevrimiçi oyna'ya basın"
-END
-
-GUI:OnlineLoginHelp
-"zerohour.gg hesabınla giriş yap: e-postan ya da kullanıcı adın, bir de şifren."
-END
-
-GUI:OnlineLoginHelpRegister
-"Hesabın yok mu? Hesap Oluştur kayıt sayfasını tarayıcında açar."
-END
-
-GUI:OnlineLoginHelpReset
-"Şifreni mi unuttun? Şifremi Unuttum sıfırlama sayfasını tarayıcında açar."
+"Şifren hiçbir yere kaydedilmez"
 END
 
 GUI:OnlineLoginSavedToken
-"Kayıtlı oturumun kullanılacak, şifre gerekmiyor."
+"Kayıtlı oturum"
 END
 
 GUI:OnlineSigningIn
@@ -10767,6 +10759,18 @@ END
 
 GUI:OnlineLoginBanned
 "Bu hesap yasaklı."
+END
+
+GUI:OnlineLoginBannedReason
+"Bu hesap yasaklı: %ls"
+END
+
+GUI:OnlineLoginBannedUntil
+"Bu hesap %ls tarihine kadar yasaklı."
+END
+
+GUI:OnlineLoginBannedUntilReason
+"Bu hesap %ls tarihine kadar yasaklı: %ls"
 END
 
 GUI:OnlineMaintenance
@@ -10825,9 +10829,6 @@ TOOLTIP:OnlinePlayerInfo
 "\n %d galibiyet/%d mağlubiyet"
 END
 
-GUI:OnlineHubWelcome
-"Zero Hour Reforged çevrimiçine hoş geldin."
-END
 
 TOOLTIP:OnlineStagingPlayerInfo
 "\n Ping: %d ms \n %d galibiyet/%d mağlubiyet \n %d bağlantı kopması \n Favori ordu: %ls"
@@ -10838,7 +10839,7 @@ GUI:???
 END
 
 GUI:UseStats
-"İstatistik Kaydet"
+"İstatistik Tut"
 END
 
 TOOLTIP:UseStats
@@ -13582,7 +13583,7 @@ TOOLTIP:ChallengeButton
 END
 
 GUI:GeneralsChallenge
-"GENERALİNİZİ SEÇİN"
+"GENERAL SEÇİN"
 END
 
 GUI:Biography
@@ -14134,7 +14135,7 @@ ACADEMY:Firestorm
 END
 
 GUI:HeatEffects
-"Sıcak Hava Titremesi"
+"Isı Titremesi"
 END
 
 TOOLTIP:HeatEffects
@@ -14722,11 +14723,11 @@ OBJECT:CINE_TreeBirds
 END
 
 TOOLTIP:NoUserMaps
-"İstatistik Kaydet oyunlarında resmî olmayan haritalara izin verilmez"
+"İstatistik tutulan oyunlarda resmî olmayan haritalara izin verilmez"
 END
 
 GUI:FireWallPort
-"Özel Güvenlik Duvarı Portu:"
+"Firewall Portu:"
 END
 
 TOOLTIP:FireWallPort
@@ -15110,7 +15111,7 @@ GUI:DetailNote4
 END
 
 GUI:TextureFilter
-"Kaplama Filtreleme"
+"Filtreleme"
 END
 
 GUI:TextureFilter0
@@ -15130,7 +15131,7 @@ TOOLTIP:TextureFilter
 END
 
 GUI:Anisotropy
-"Anizotropik Örnekleme"
+"Anizotropi"
 END
 
 TOOLTIP:Anisotropy
@@ -15142,7 +15143,7 @@ GUI:AnisotropyCardMaximum
 END
 
 GUI:TextureResolution
-"Kaplama Kalitesi"
+"Kaplama Netliği"
 END
 
 GUI:ParticleLimit
@@ -15150,7 +15151,7 @@ GUI:ParticleLimit
 END
 
 GUI:NeverLowerDetail
-"Ayrıntıyı Asla Düşürme"
+"Sabit Ayrıntı"
 END
 
 GUI:OptionsGroupScreen
@@ -15182,7 +15183,7 @@ GUI:OptionsGroupCamera
 END
 
 GUI:OptionsGroupPlacement
-"Bina Yerleştirme"
+"Bina Yerleşimi"
 END
 
 GUI:OptionsGroupLighting
@@ -15218,7 +15219,7 @@ GUI:OptionsGroupExtras
 END
 
 GUI:OptionsGroupParticles
-"Duman ve Parçacıklar"
+"Duman, Parçacık"
 END
 
 GUI:WindowMode
@@ -15245,8 +15246,12 @@ GUI:ResolutionNote0
 "Monitör bu modu destekliyor"
 END
 
+GUI:GraphicsDeviceRemovedHint
+"Ekran kartın şu anki grafik ayarlarına yetişemedi. Oyunu yeniden başlat, Seçenekler > Grafik'te Hız / Kalite'yi Düşük'e çek ve Ortam Gölgeleme'yi kapat. Yine olursa ekran kartı sürücünü güncelle."
+END
+
 GUI:FullscreenScaling
-"Tam Ekran Sığdırma"
+"Ekrana Sığdırma"
 END
 
 GUI:FullscreenScaling0
@@ -15254,7 +15259,7 @@ GUI:FullscreenScaling0
 END
 
 GUI:FullscreenScaling1
-"Oranı koru, şerit ekle"
+"Oranı koru"
 END
 
 TOOLTIP:FullscreenScaling
@@ -15341,12 +15346,20 @@ GUI:FrameRateLimit4
 "60 FPS"
 END
 
+GUI:FrameRateLimit5
+"180 FPS"
+END
+
+GUI:FrameRateLimit6
+"165 FPS"
+END
+
 TOOLTIP:FrameRateLimit
 "Maçta ve menülerde saniyede en fazla kaç kare çizileceği. Sınırı düşürürsen ekran kartın daha serin ve sessiz çalışır, oyun da yavaşlamaz. Kapalıyken maç makinenin çizebildiği kadar hızlı akar, menüler 60'ta durur."
 END
 
 GUI:ClassicGraphics
-"Klasik Grafikler"
+"Klasik Grafik"
 END
 
 TOOLTIP:ClassicGraphics
@@ -15354,11 +15367,23 @@ TOOLTIP:ClassicGraphics
 END
 
 GUI:DetailedModels
-"Ayrıntılı Modeller"
+"Ayrıntılı Model"
 END
 
 TOOLTIP:DetailedModels
 "Yeniden yapılan birlikler ve binalar, Reforged görüntüsü için, indirdiyseniz. Yalnızca gördüğünüzü değiştirirler: onlara sahip olsun olmasın herkesle oynarsınız. Büyük savaşlarda daha yüksek kare hızı için işareti kaldırın. Oyun bir sonraki açılışında geçerli olur."
+END
+
+GUI:FullDetailAtDistance
+"Uzakta Ayrıntı"
+END
+
+TOOLTIP:FullDetailAtDistance
+"Yeniden yapılan birlikler ve binalar ekranda küçüldükçe daha hafif hallerine geçer. İşaretlerseniz kamera ne kadar uzakta olursa olsun hepsi tam ayrıntıyla çizilir; büyük savaşlarda kare hızından biraz götürür. Kabul Et'e basınca uygulanır."
+END
+
+GUI:OptionsGroupModels
+"Modeller"
 END
 
 GUI:HDTextures
@@ -15370,7 +15395,7 @@ TOOLTIP:HDTextures
 END
 
 GUI:InfantryShadows
-"Piyade Gölgeleri"
+"Piyade Gölgesi"
 END
 
 TOOLTIP:InfantryShadows
@@ -15417,12 +15442,16 @@ GUI:Smoke2
 "Çok Kalın"
 END
 
+GUI:Smoke3
+"Kapalı"
+END
+
 TOOLTIP:Smoke
-"Dumanın havada ne kadar asılı kaldığı ve ne kadar yoğun göründüğü. Oyundaki 1088 efektin 175'i duman. Çok Kalın, ölçüldüğünde yanan bir kolonun üstünde kare başına 0,7 ms tuttu. Oyun bir sonraki açılışında etkinleşir."
+"Dumanın havada ne kadar asılı kaldığı ve ne kadar yoğun göründüğü. Kapalı, yangınların, enkazların ve patlamaların dumanını kaldırır; işaretler ve zehir bulutları kalır. Oyun bir sonraki açılışında etkinleşir."
 END
 
 GUI:ParticleBounce
-"Parçacıklar Yere Çarpar"
+"Sekan Parçacık"
 END
 
 TOOLTIP:ParticleBounce
@@ -15438,7 +15467,7 @@ TOOLTIP:MiddleMousePans
 END
 
 GUI:ZoomToCursor
-"İmlece Yakınlaştır"
+"İmlece Yakınlaş"
 END
 
 TOOLTIP:ZoomToCursor
@@ -15446,7 +15475,7 @@ TOOLTIP:ZoomToCursor
 END
 
 GUI:StartAtMaxZoom
-"Uzak Kamerayla Başla"
+"Uzaktan Başla"
 END
 
 TOOLTIP:StartAtMaxZoom
@@ -15454,7 +15483,7 @@ TOOLTIP:StartAtMaxZoom
 END
 
 GUI:ZoomSpeed
-"Yakınlaştırma Hızı"
+"Yakınlaşma Hızı"
 END
 
 TOOLTIP:ZoomSpeed
@@ -15485,12 +15514,33 @@ TOOLTIP:MasterVolume
 "Oyunun tamamını açar ya da kısar: müzik, efektler, konuşmalar, ortam ve videolar. Öteki sürgüler karışımı ayarlar, bu sürgü karışımın ne kadar yüksek çalacağını."
 END
 
+// Ses sayfasının sürgüleri, kısa: bir ad sığmayınca hepsi bunları alır
+GUI:MasterVolume_Short
+"Genel"
+END
+
+GUI:MusicVolume_Short
+"Müzik"
+END
+
+GUI:SFXVolume_Short
+"Efekt"
+END
+
+GUI:VoiceVolume_Short
+"Konuşma"
+END
+
+GUI:AmbientVolume_Short
+"Ortam"
+END
+
 GUI:OptionsGroupMusic
 "Müzik"
 END
 
 GUI:DynamicMusic
-"Müzik Çatışmayı İzlesin"
+"Dinamik Müzik"
 END
 
 TOOLTIP:DynamicMusic
@@ -15538,11 +15588,31 @@ GUI:SpeakerType3
 END
 
 GUI:MuteInBackground
-"Arka Planda Sessiz"
+"Arka Planda Sus"
 END
 
 TOOLTIP:MuteInBackground
 "Başka bir pencere öndeyken oyunu susturur. Kapalıyken oyun bir tarayıcının arkasında ya da ikinci monitörde de duyulur."
+END
+
+GUI:IncomeSound
+"Gelir Sesi"
+END
+
+GUI:SkipIntro
+"Girişi Atla"
+END
+
+TOOLTIP:SkipIntro
+"Oyun logo ve giriş videosu olmadan doğrudan ana menüde açılır. Bir sonraki açılışta geçerli olur."
+END
+
+GUI:SkipCutscenes
+"Ara Sahne Atla"
+END
+
+TOOLTIP:SkipCutscenes
+"Kampanya ve Generals' Challenge'da video oynamaz: brifing videosu, görev videosu, bitiş videosu yok."
 END
 
 GUI:LegacySound
@@ -15554,7 +15624,7 @@ TOOLTIP:LegacySound
 END
 
 GUI:CameraShake
-"Kamera Sarsıntısı"
+"Sarsıntı"
 END
 
 TOOLTIP:CameraShake
@@ -15562,7 +15632,7 @@ TOOLTIP:CameraShake
 END
 
 GUI:IsometricCamera
-"İzometrik Kamera"
+"İzometrik Bakış"
 END
 
 TOOLTIP:IsometricCamera
@@ -15570,7 +15640,7 @@ TOOLTIP:IsometricCamera
 END
 
 GUI:EdgeScrollWindowed
-"Pencerede Kenardan Kaydır"
+"Kenardan Kaydır"
 END
 
 TOOLTIP:EdgeScrollWindowed
@@ -15578,7 +15648,7 @@ TOOLTIP:EdgeScrollWindowed
 END
 
 GUI:SnapCamera45
-"Adımlı Kamera Dönüşü"
+"Adımlı Kamera"
 END
 
 TOOLTIP:SnapCamera45
@@ -15586,7 +15656,7 @@ TOOLTIP:SnapCamera45
 END
 
 GUI:GridBuild
-"Izgaralı Bina Yerleşimi"
+"Izgaralı İnşa"
 END
 
 TOOLTIP:GridBuild
@@ -15594,7 +15664,7 @@ TOOLTIP:GridBuild
 END
 
 GUI:NudgeBuild
-"Engelli Yerleşimi Kaydır"
+"Engelde Kaydır"
 END
 
 TOOLTIP:NudgeBuild
@@ -15602,7 +15672,7 @@ TOOLTIP:NudgeBuild
 END
 
 GUI:SnapBuild45
-"Adımlı Bina Dönüşü"
+"Adımlı Bina"
 END
 
 TOOLTIP:SnapBuild45
@@ -15610,7 +15680,7 @@ TOOLTIP:SnapBuild45
 END
 
 GUI:SnapBuildNeighbour
-"Yakındaki Binalara Yapıştır"
+"Binaya Yapıştır"
 END
 
 TOOLTIP:SnapBuildNeighbour
@@ -15657,8 +15727,40 @@ TOOLTIP:NetBox
 "Sağ üst köşedeki kutu: maç saati, kare hızları ve bağlantı. Kapalıyken süper silah sayaçları köşeye çıkar."
 END
 
+GUI:AllyViews
+"Müttefik Kamera"
+END
+
+TOOLTIP:AllyViews
+"Müttefiklerin kamerası ve faresi mini haritada kendi renginde. Kapalıyken seninki gönderilmez."
+END
+
+GUI:IncomeReadout
+"Gelir"
+END
+
+GUI:IncomeReadout0
+"Kapalı"
+END
+
+GUI:IncomeReadout1
+"Saniyelik"
+END
+
+GUI:IncomeReadout2
+"Dakikalık"
+END
+
+GUI:IncomeReadoutSecond
+"+%d/sn"
+END
+
+GUI:IncomeReadoutMinute
+"+%d/dk"
+END
+
 GUI:MinimapSize
-"Mini Harita Boyutu"
+"Mini Harita"
 END
 
 TOOLTIP:MinimapSize
@@ -15670,11 +15772,35 @@ GUI:OptionsGroupHud
 END
 
 GUI:EmptyBuildingPips
-"Boş Bina Yuvaları"
+"Boş Bina Yuvası"
 END
 
 TOOLTIP:EmptyBuildingPips
 "İçinde kimse olmayan binanın üstündeki boş yuva sırası, örneğin Tünel Ağının üstündeki on yuva. Kapalıyken bina yuvalarını yalnızca içinde biri varken gösterir."
+END
+
+GUI:HitFlash
+"Vuruş Parlaması"
+END
+
+TOOLTIP:HitFlash
+"Hasar alan birim ya da bina bir anlığına kırmızı parlar, neyin vurulduğunu görürsün."
+END
+
+GUI:DamageNumbers
+"Hasar Sayıları"
+END
+
+TOOLTIP:DamageNumbers
+"Vuruşun hasarı birimin üstünde kırmızı çıkar."
+END
+
+GUI:IdleWorkerCamera
+"Boş İşçiye Git"
+END
+
+TOOLTIP:IdleWorkerCamera
+"Boştaki işçi tuşu kamerayı işçiye götürür."
 END
 
 GUI:ArchiveReplays
@@ -15714,7 +15840,7 @@ GUI:OptionsGroupInput
 END
 
 GUI:ChromaLighting
-"Razer Chroma Işıkları"
+"Razer Chroma"
 END
 
 TOOLTIP:ChromaLighting
@@ -15730,7 +15856,7 @@ TOOLTIP:OrderLines
 END
 
 GUI:AircraftAltitudeLine
-"Uçak Yükseklik Çizgileri"
+"İrtifa Çizgisi"
 END
 
 TOOLTIP:AircraftAltitudeLine
@@ -15745,6 +15871,18 @@ TOOLTIP:SelectionOutlines
 "Seçili her birimin altında sahibinin renginde parlayan bir halka, seçili binanın çevresinde de aynı çizgi. Kapalıyken ikisi de çizilmez; emir çizgileri ve tıklanan yerdeki işaretler kalır."
 END
 
+GUI:GridKeys
+"Izgara Tuşları"
+END
+
+TOOLTIP:GridKeys
+"Her komut tuşuna kendi harfiyle değil, durduğu yerle basılır. Tuş Izgarası'nda bu, tuşun üstündeki harftir: Q W E R T Y, altında A S D F G H, en altta Z X C V B N. Öteki düzenlerde çubuğun iki sırasıdır: Q W E R T Y U, altında A S D F G H J. Tuş Izgarası seçilince bu da açılır."
+END
+
+OPTIONTIP:GridKeys
+"Her komut tuşuna kendi harfiyle değil, çubuktaki yeriyle basılır. Tuş Izgarası seçilince açılır."
+END
+
 GUI:PlayerColors
 "Oyuncu Renkleri"
 END
@@ -15754,7 +15892,7 @@ GUI:PlayerColors0
 END
 
 GUI:PlayerColors1
-"Siz, Müttefik, Düşman"
+"Siz/Dost/Düşman"
 END
 
 GUI:PlayerColors2
@@ -15841,6 +15979,22 @@ GUI:SuperweaponsNone
 "Süper Silah Yok"
 END
 
+GUI:DayNight
+"Gün/Gece"
+END
+
+TOOLTIP:DayNight
+"On dakikalık gündüzün ardından gece çöker, gece her birlik beşte bir daha az uzağı görür."
+END
+
+GUI:SupplyRegrow
+"Yığın Dolumu"
+END
+
+TOOLTIP:SupplyRegrow
+"Tükenen ikmal yığını zamanla yeniden dolar, yanında ikmal merkezi varsa daha çabuk. Kapalıyken boşalan yığın boş kalır."
+END
+
 GUI:UnitLimit
 "Birlik Sınırı"
 END
@@ -15910,11 +16064,15 @@ TOOLTIP:ProRules
 END
 
 TOOLTIP:GameSpeed
-"Çatışma ne kadar hızlı oynansın. 1.0x orijinal oyun, LAN, dereceli ve YZ'ye karşı maçların hızı; 1.5x de online odaların hızı. Tempodan başka hiçbir şey değişmez."
+"Çatışma ne kadar hızlı oynansın. 1.0x orijinal oyun ve LAN maçlarının hızı, 1.5x de online odaların hızı. Dereceli ve YZ'ye karşı maçlar, maçtan önce seçilen hızda oynanır. Tempodan başka hiçbir şey değişmez."
+END
+
+TOOLTIP:RoomGameSpeed
+"Maç hızı, odayı kuran seçer"
 END
 
 GUI:GameSpeedMissions
-"Görevlerde Oyun Hızı"
+"Görev Oyun Hızı"
 END
 
 TOOLTIP:GameSpeedMissions
@@ -16229,128 +16387,177 @@ GUI:HudStatPower
 "Elektrik"
 END
 
-GUI:HudStatIncomeValue
-"%ls/dk"
-END
-
-GUI:HudStatRankValue
-"Rütbe %d"
-END
-
-GUI:HudWatch
-"Kamera"
-END
-
-GUI:HudCamStateFree
-"Serbest kamera"
-END
-
-GUI:HudCamStateDirector
-"Direktör"
-END
-
-GUI:HudCamStatePlayer
-"Oyuncu ekranı: %ls"
-END
-
-GUI:HudCamNextFree
-"Ekranını görmek için bir oyuncunun adına tıkla"
-END
-
-GUI:HudCamNextFreeFollowed
-"Dönmek için tıkla: %ls"
-END
-
-GUI:HudCamNextDirector
-"Kamera en büyük çatışmaya kendisi gider"
-END
-
-GUI:HudCamNextDirectorFollowed
-"Çatışmaları izlenen oyuncu: %ls"
-END
-
-GUI:HudCamNextPlayer
-"Bırakmak için Esc ya da adına tekrar tıkla"
-END
-
-GUI:HudCamNextWaiting
-"Oyuncunun kamerası bekleniyor"
-END
-
-GUI:HudCamNextComputer
-"Bilgisayarın ekranı yok, Direktör izliyor"
-END
-
-GUI:HudCamHintFree
-"Kamerayı kendin gezdirirsin"
-END
-
-GUI:HudCamHintPlayer
-"Seçtiğin oyuncunun ekranını görürsün"
-END
-
-GUI:HudCamHintFog
-"Yalnızca izlenen oyuncunun gördüğünü gösterir"
-END
-
-GUI:HudCamHintArmies
-"Her oyuncunun birliklerini listenin yanında açar"
-END
-
-GUI:HudCamHintRow
-"Tıkla: bu oyuncunun ekranını gör"
-END
-
-GUI:HudCamHintRowLive
-"Tıkla: bırak"
-END
-
-GUI:HudPlayerCamera
-"OYUNCU KAMERASI"
-END
-
-GUI:HudCameraFree
-"Serbest"
-END
-
-GUI:HudCameraDirector
-"Direktör"
-END
-
-GUI:HudCameraPlayer
-"Oyuncu"
-END
-
-GUI:HudFog
-"Sis"
-END
-
 GUI:HudArmies
 "Ordular"
 END
 
-GUI:HudStandings
+GUI:ObsConTeam
+"TAKIM %d"
+END
+
+GUI:ObsConStatMoney
+"PARA"
+END
+
+GUI:ObsConStatIncome
+"GELİR"
+END
+
+GUI:ObsConStatArmy
+"ORDU"
+END
+
+GUI:ObsConStatKills
+"İMHA"
+END
+
+GUI:ObsConStatPower
+"ENERJİ"
+END
+
+GUI:ObsConStatBuilds
+"ÜRETİM"
+END
+
+GUI:ObsConStatSuper
+"SÜPER"
+END
+
+GUI:ObsConQueue
+"SIRA"
+END
+
+GUI:ObsConPowers
+"GÜÇLER"
+END
+
+GUI:ObsConLost
+"KAYIP"
+END
+
+GUI:ObsConOut
+"BİTTİ"
+END
+
+GUI:ObsConPerMinute
+"/DK"
+END
+
+// Menu redesign package 14, the watcher's HUD as one more side bar
+GUI:ObsConPlayers
+"OYUNCULAR"
+END
+
+GUI:ObsConHighest
+"EN YÜKSEK"
+END
+
+GUI:ObsConReady
+"HAZIR"
+END
+
+GUI:ObsConCamFree
+"SERBEST"
+END
+
+GUI:ObsConCamFollow
+"TAKİP"
+END
+
+GUI:ObsConCamDirector
+"YÖNETMEN"
+END
+
+GUI:ObsConStatIncome_Short
+"GEL."
+END
+
+GUI:ObsConStatBuilds_Short
+"ÜRT."
+END
+
+GUI:ObsConStatSuper_Short
+"SÜP."
+END
+
+GUI:ObsConTipStandings
 "Sıralama"
 END
 
-GUI:HudHighestFirst
-"en yüksek üstte"
+GUI:ObsConTipStandingsLine
+"Her oyuncu seçtiğin istatistiğe göre sıralı"
 END
 
-GUI:HudPlayerHead
-"Oyuncu"
+GUI:ObsConTipVisionAll
+"Görüş: tümü"
 END
 
-GUI:HudStatUnitMoney
-"$"
+GUI:ObsConTipVisionAllLine
+"Harita ve radar her oyuncunun gördüğünü gösterir"
 END
 
-GUI:HudStatUnitIncome
-"$/dk"
+GUI:ObsConTipVisionTeam
+"Görüş: takım"
 END
 
-GUI:HudStatUnitPower
-"fazla"
+GUI:ObsConTipVisionTeamLine
+"İzlenen oyuncunun takımının gördüğü"
+END
+
+GUI:ObsConTipVisionPlayer
+"Görüş: oyuncu"
+END
+
+GUI:ObsConTipVisionPlayerLine
+"İzlenen oyuncunun gördüğü"
+END
+
+GUI:ObsConTipChat
+"Sohbet"
+END
+
+GUI:ObsConTipChatLine
+"Maçtaki herkese yaz"
+END
+
+GUI:ObsConTipOptions
+"Seçenekler"
+END
+
+GUI:ObsConTipOptionsLine
+"Ses, görüntü ve tuşlar"
+END
+
+GUI:ObsConTipQuit
+"Menü"
+END
+
+GUI:ObsConTipQuitLine
+"Maçtan çık"
+END
+
+GUI:ObsConMap
+"HARİTA"
+END
+
+GUI:ObsConLength
+"SÜRE"
+END
+
+GUI:ObsConSpeed
+"HIZ"
+END
+
+GUI:ObsConObservers
+"İZLEYİCİ"
+END
+
+GUI:HotkeysCommandOBSERVER_TOGGLE_STANDINGS
+"Sıralama aç/kapa"
+END
+
+GUI:HotkeysCommandOBSERVER_VISION_CYCLE
+"Sonraki görüş"
 END
 
 GUI:CheatPanelTitle
@@ -16478,7 +16685,7 @@ GUI:CampaignMission
 END
 
 GUI:CampaignZeroHour
-"GENERALS ZERO HOUR"
+"ZERO HOUR"
 END
 
 GUI:CampaignGenerals
@@ -16533,8 +16740,12 @@ GUI:ShadowQuality2
 "Yüksek"
 END
 
+GUI:ShadowQuality3
+"Işın İzlemeli"
+END
+
 TOOLTIP:ShadowQuality
-"Birim ve bina gölgelerinin keskinliği. Yüksek yaklaşık 64 MB video belleği kullanır, Düşük zayıf kartta bellek açar. Yalnızca Direct3D 11'de ve Klasik Grafikler kapalıyken. Kabul Et'e basınca uygulanır."
+"Birim ve bina gölgelerinin keskinliği. Yüksek yaklaşık 64 MB video belleği kullanır, Düşük zayıf kartta bellek açar. Işın İzlemeli her pikselden güneşe giden çizgiyi her tankın ve binanın gerçek biçiminden geçirir, gölgeleri her yakınlıkta net kalır; karede 1,6 ms'ye kadar tutar ve hâlâ deneyseldir. Yalnızca Direct3D 11'de ve Klasik Grafikler kapalıyken. Kabul Et'e basınca uygulanır."
 END
 
 GUI:VolumetricSmoke
@@ -16558,11 +16769,11 @@ GUI:LightingStyle1
 END
 
 TOOLTIP:LightingStyle
-"Reforged her haritaya günün saatini bozmadan daha güçlü ve sıcak bir güneş, daha koyu gölgeli yüzler ve daha derin gölgeler verir. Klasik 2003'ün düz ışığıdır ve Klasik Grafikler hep onu kullanır. Bir sonraki haritada geçerli olur."
+"Reforged her haritaya günün saatini bozmadan daha güçlü bir güneş, daha koyu gölgeli yüzler ve daha derin gölgeler verir. Klasik 2003'ün düz ışığıdır ve Klasik Grafikler hep onu kullanır. Bir sonraki haritada geçerli olur."
 END
 
 GUI:SmokeFireLighting
-"Ateşin Aydınlattığı Duman"
+"Işıklı Duman"
 END
 
 TOOLTIP:SmokeFireLighting
@@ -16602,7 +16813,7 @@ TOOLTIP:CloudStyle
 END
 
 GUI:DebrisTrails
-"Patlama Parça İzleri"
+"Enkaz İzleri"
 END
 
 TOOLTIP:DebrisTrails
@@ -16610,7 +16821,7 @@ TOOLTIP:DebrisTrails
 END
 
 GUI:MapLight
-"Sıcak Işık ve Pus"
+"Sıcak Işık, Pus"
 END
 
 TOOLTIP:MapLight
@@ -16618,7 +16829,7 @@ TOOLTIP:MapLight
 END
 
 GUI:TeamGlow
-"Takım Rengi Parlaması"
+"Takım Parlaması"
 END
 
 TOOLTIP:TeamGlow
@@ -16650,7 +16861,7 @@ TOOLTIP:Firelight
 END
 
 GUI:HemiAmbient
-"Gökyüzü ve Zemin Işığı"
+"Gök/Yer Işığı"
 END
 
 TOOLTIP:HemiAmbient
@@ -16666,7 +16877,7 @@ TOOLTIP:AmbientOcclusion
 END
 
 GUI:InternalHdr
-"Dahili HDR Ton Eşleme"
+"HDR Ton Eşleme"
 END
 
 TOOLTIP:InternalHdr
@@ -16706,11 +16917,31 @@ TOOLTIP:SmoothMotion
 END
 
 GUI:HeatHaze
-"Isı Dalgalanması"
+"Hava Dalgalanır"
 END
 
 TOOLTIP:HeatHaze
 "Yangınların üstünde, lazer ışınları boyunca ve füze egzozunun arkasında hava dalgalanır. Yalnızca Direct3D 11 ile, Klasik Grafikler açıkken kapalıdır. Kabul Et'e basınca uygulanır."
+END
+
+GUI:SunShafts
+"Güneş Huzmeleri"
+END
+
+GUI:SunShafts0
+"Kapalı"
+END
+
+GUI:SunShafts1
+"Düşük"
+END
+
+GUI:SunShafts2
+"Yüksek"
+END
+
+TOOLTIP:SunShafts
+"Alçak güneşin ışığı binaların ve ağaçların arasındaki tozdan şerit şerit süzülür, güneşe doğru hava hafifçe parlar. En çok sabah ve akşam görünür. Yalnızca Direct3D 11 ile, Klasik Grafikler açıkken kapalıdır. Kabul Et'e basınca uygulanır."
 END
 
 GUI:GroundFoliage
@@ -16719,6 +16950,22 @@ END
 
 TOOLTIP:GroundFoliage
 "Yerde otlar, çalılar, eğrelti otları ve taşlar biter, ağaçlarla birlikte rüzgârda sallanır. Yalnızca görüntüdür, birlikler içinden geçer. Yalnızca Direct3D 11 ile, Klasik Grafikler açıkken kapalıdır. Kabul Et'e basınca uygulanır."
+END
+
+GUI:TerrainRelief
+"Zemin Kabartma"
+END
+
+TOOLTIP:TerrainRelief
+"Zemindeki taşlar, çatlaklar ve sırtlar güneşi yakalar, kendi gölgelerini düşürür. İki zemin buluştuğunda kum kayaların üstüne yayılmaz, aralarına dolar. Yalnızca Direct3D 11 ile, Klasik Grafikler açıkken kapalıdır. Kabul Et'e basınca uygulanır."
+END
+
+GUI:Ragdoll
+"Gevşek Ölümler"
+END
+
+TOOLTIP:Ragdoll
+"Ölen asker ölüm animasyonunu oynatmak yerine gevşer ve kurşunun ya da patlamanın ittiği yöne düşer. Yalnızca görüntüdür: cesedin yattığı yer ve kaybolduğu an aynıdır, diğer oyuncular kendi ayarını görür. Klasik Grafikler açıkken kapalıdır. Kabul Et'e basınca bir sonraki ölümden itibaren uygulanır."
 END
 
 GUI:StructureCollapse
@@ -16730,7 +16977,7 @@ TOOLTIP:StructureCollapse
 END
 
 GUI:FormationDrag
-"Sürükleyerek Düzen Kur"
+"Sürükleyip Diz"
 END
 
 TOOLTIP:FormationDrag
@@ -16738,7 +16985,7 @@ TOOLTIP:FormationDrag
 END
 
 GUI:BuildWithoutWorker
-"İşçi Seçmeden İnşa"
+"İşçisiz İnşa"
 END
 
 GUI:CommandTabBuildings
@@ -16778,11 +17025,11 @@ TOOLTIP:BuildWithoutWorker
 END
 
 GUI:HealthBarColors
-"Can Çubuğu Rengi"
+"Can Barı Rengi"
 END
 
 GUI:HealthBarColors0
-"Yeşilden Kırmızıya"
+"Yeşil-Kırmızı"
 END
 
 GUI:HealthBarColors1
@@ -16798,7 +17045,7 @@ GUI:HudLayout
 END
 
 GUI:HudLayout0
-"Klasik"
+"Reforged"
 END
 
 GUI:HudLayout1
@@ -16806,11 +17053,11 @@ GUI:HudLayout1
 END
 
 TOOLTIP:HudLayout
-"Klasik, komuta çubuğunu altta ve oyunun kendi tuşlarını tutar. Red Alert tarzı bina ve birim üretimini sağdaki yan panele taşır, seçili birimlerin komutlarını alttaki şeride koyar ve Red Alert 2'nin tuşlarını bu oyuna uyduğu yerde alır: yapım sekmeleri için Q W E R, konuşlanmak için D, satmak için L, onarmak için K, ara noktalar için basılı Z. Her düzen Kısayollar sayfasındaki tuş değişikliklerini ayrı tutar."
+"Reforged, komuta çubuğunu altta, bu sürümün eklediği her şeyle tutar: yapım sekmeleri, mini haritanın üstündeki işaret tuşları, üretim listesi, takım listesi ve üretim tepsisi, kahraman tuşu, süper silah simgeleri ve tepsideki general güçleri. Klasik, aynı çubuğun ilk oyundaki hâlidir, bunların hiçbiri yok: süper silahlar ad ve süre olarak yazılır, generalin güçleri sağ kenarda tek sütunda aşağıdan yukarı dizilir. Red Alert tarzı bina ve birim üretimini sağdaki yan panele taşır, seçili birimlerin komutlarını alttaki şeride koyar ve Red Alert 2'nin tuşlarını bu oyuna uyduğu yerde alır: yapım sekmeleri için Q W E R, konuşlanmak için D, satmak için L, onarmak için K, ara noktalar için basılı Z. Tuş Izgarası, klavyeye göre yeniden kurulmuş Reforged çubuğudur: komutlar kaydırmalı altışar tuşluk üç sırada, Q W E R T Y, altında A S D F G H, en altta Z X C V B N; mini haritanın kutusu her haritanın kendi biçimini alır. Izgara Tuşları açıkken her tuş harfini taşır ve o harf ona basar; hepsini seç, aynı birimleri seç, karargah ve boştaki işçi J, U, M ve I'ya geçer. Reforged ve Klasik oyunun kendi tuşlarını paylaşır, Red Alert tarzı ve Tuş Izgarası kendi tuşlarını tutar; hepsi Kısayollar sayfasında değişir."
 END
 
 GUI:HudWidth
-"Arayüz Genişliği"
+"HUD Genişliği"
 END
 
 GUI:HudWidth0
@@ -17013,6 +17260,10 @@ GUI:HotkeysCategoryMISC
 "Kamera ve sohbet"
 END
 
+GUI:HotkeysCategoryOBSERVER
+"Gözlemci"
+END
+
 GUI:HotkeysFamilySaveView
 "%d. yer imini kaydet"
 END
@@ -17193,6 +17444,62 @@ GUI:HotkeysCommandREQUEST_MONEY
 "Müttefiklerden para iste"
 END
 
+GUI:HotkeysCommandOBSERVER_CAMERA_FREE
+"Serbest kamera"
+END
+
+GUI:HotkeysCommandOBSERVER_CAMERA_FOLLOW
+"Oyuncuyu takip et"
+END
+
+GUI:HotkeysCommandOBSERVER_CAMERA_DIRECTOR
+"Yönetmen kamerası"
+END
+
+GUI:HotkeysCommandOBSERVER_VISION_ALL
+"Her şeyi gör"
+END
+
+GUI:HotkeysCommandOBSERVER_VISION_TEAM
+"Takımın gördüğü"
+END
+
+GUI:HotkeysCommandOBSERVER_VISION_PLAYER
+"Oyuncunun gördüğü"
+END
+
+GUI:HotkeysCommandOBSERVER_TOGGLE_RADAR
+"Radar aç/kapa"
+END
+
+GUI:HotkeysCommandOBSERVER_TOGGLE_BOARD
+"Tablo aç/kapa"
+END
+
+GUI:HotkeysCommandOBSERVER_TOGGLE_DOSSIER
+"Dosya aç/kapa"
+END
+
+GUI:HotkeysCommandOBSERVER_TOGGLE_HUD
+"Arayüz aç/kapa"
+END
+
+GUI:HotkeysCommandOBSERVER_NEXT_SEAT
+"Sonraki oyuncu"
+END
+
+GUI:HotkeysCommandOBSERVER_PREV_SEAT
+"Önceki oyuncu"
+END
+
+GUI:HotkeysCommandOBSERVER_NEXT_STAT
+"Sonraki istatistik"
+END
+
+GUI:HotkeysCommandOBSERVER_PREV_STAT
+"Önceki istatistik"
+END
+
 GUI:HotkeysCommandBEGIN_WAYPOINTS
 "Emirleri sıraya koy (basılı tut)"
 END
@@ -17237,6 +17544,10 @@ GUI:HotkeyScheme1
 "Red Alert"
 END
 
+GUI:HotkeyScheme2
+"Tuş Izgarası"
+END
+
 GUI:HotkeysEditingScheme
 "%s tuşlarını düzenliyorsun."
 END
@@ -17247,6 +17558,10 @@ END
 
 GUI:HotkeysCommandSELL_MODE
 "Satış modu"
+END
+
+GUI:HotkeysCommandTOGGLE_KEY_GRID_TRAY
+"Takım tepsisi"
 END
 
 GUI:HotkeysCommandREPAIR_MODE
@@ -17370,10 +17685,6 @@ GUI:LoadProgress
 "Yükleniyor %%%d"
 END
 
-GUI:LoadPlayerPercent
-"%%%d"
-END
-
 GUI:LoadRuleOn
 "Açık"
 END
@@ -17428,10 +17739,6 @@ GUI:AIPersonaTooltipNormal
 "Bilgisayarın her zaman oynadığı gibi oynar."
 END
 
-GUI:AIPersonaTooltipAttacker
-"Erken ve sık, küçük dalgalarla saldırır, parasını geldiği anda harcar ve az savunma kurar."
-END
-
 GUI:AIPersonaTooltipTurtle
 "Erkenden bir savunma hattı ve geçitlere toplar kurar, geç ve büyük dalgalarla saldırır, kaybederken daha erken geri çekilir."
 END
@@ -17440,48 +17747,20 @@ GUI:AIPersonaTooltipEconomist
 "Önce gelir ve yükseltmeler, ilk saldırısı daha geç, artan parası en yoksul müttefikine gider."
 END
 
-GUI:AIPersonaTooltipAir
-"Havaalanları kurar, uçaklarını akınlara yollar, uçaksavarın güçlüyse uçaktan vazgeçer."
-END
-
 GUI:AIPersonaTooltipRusher
-"Her şeyini tek bir saldırıya koyar, Zor'da üçüncü, Kolay'da dördüncü buçuk dakikada, neredeyse hiç savunma kurmadan. Sonrasında Saldırgan gibi oynar."
-END
-
-GUI:AIPersonaTooltipRaider
-"En hızlı araçlarından küçük grupları ordunun etrafından dolaştırıp toplayıcılarına ve işçilerine yollar, Zor'da üçüncü, Kolay'da beşinci dakikadan başlayarak."
-END
-
-GUI:AIPersonaTooltipTech
-"Savunmasının arkasında süper silaha koşar, süper silah ayağa kalkınca normal bilgisayar gibi oynar. Müttefikine vurana güçlerini çevirir."
+"Her şeyini tek bir saldırıya koyar, Zor'da üçüncü, Kolay'da dördüncü buçuk dakikada, neredeyse hiç savunma kurmadan. Sonrasında erken ve sık saldırmaya devam eder."
 END
 
 GUI:AIPersonaTooltipInfantry
 "Önce kışlasından yetiştirdiği bir piyade ordusu, dalgalarını nakliye araçlarıyla taşır."
 END
 
-GUI:AIPersonaTooltipArmor
-"Toplanmak için daha uzun bekleyen, daha az ama daha büyük dalgalarla saldıran tank ağırlıklı bir ordu."
-END
-
 GUI:AIPersonaTooltipSneaky
 "Görünmez olabilen birlikleri sever, generallik puanlarını önce gizliliğe harcar, kanatlardan ve arka kapıdan gelir."
 END
 
-GUI:AIPersonaTooltipOpportunist
-"Görüşteki en zayıf düşmanın ve zaten başkasıyla savaşanın peşine düşer."
-END
-
-GUI:AIPersonaTooltipSupporter
-"Müttefiklerinin saldırılarına katılır, boştaki ordusunu müttefikin üssündeki düşmanları temizlemeye yollar."
-END
-
-GUI:AIPersonaTooltipCounter
-"Ordunu daha dikkatli okur ve onu yenecek olanı kurar, Kolay'da bile."
-END
-
 GUI:AIPersonaTooltipRandom
-"Yukarıdaki kişiliklerden biri, maç başlarken çekilir. Normal asla çıkmaz."
+"Yukarıdaki beşten biri, maç başlarken generale göre çekilir."
 END
 
 GUI:AIPersona
@@ -17930,26 +18209,6 @@ END
 
 GUI:SummarySpent_Short
 "Harc."
-END
-
-GUI:HudCamNextFree_Short
-"Ekranı için oyuncu adına tıkla"
-END
-
-GUI:HudCamNextPlayer_Short
-"Bırakmak: Esc ya da ada tıkla"
-END
-
-GUI:HudCameraFree_Short
-"Serb."
-END
-
-GUI:HudCameraDirector_Short
-"Dir."
-END
-
-GUI:HudCameraPlayer_Short
-"Oync."
 END
 
 GUI:ScoreHighlights
@@ -18412,18 +18671,6 @@ CONTROLBAR:ToolTipTurkiyeScienceMobileRadar
 "Her Siper'in radar çemberi yarısı kadar daha uzağa erişir, 400'den 600'e."
 END
 
-OBJECT:TurkiyeVehicleMobileRadar
-"Mobil Radar"
-END
-
-CONTROLBAR:ConstructTurkiyeVehicleMobileRadar
-"&Mobil Radar"
-END
-
-CONTROLBAR:ToolTipTurkiyeVehicleMobileRadar
-"Tekerlekli radar: park halinde çevresinde 900'ü kapsar, yürürken hiçbir şeyi. Silahı yok. \n \n Gerekenler: Mobil Radar (3. rütbe)"
-END
-
 SCIENCE:TurkiyeAkinciAesa
 "Akıncı AESA"
 END
@@ -18840,12 +19087,292 @@ GUI:SuperweaponTurkiyeKarguSwarm
 "Kargu Sürüsü"
 END
 
+GUI:SuperweaponParticleUplinkCannon_Short
+"Parçacık"
+END
+
+GUI:SupW_SuperweaponParticleUplinkCannon_Short
+"Parçacık"
+END
+
+GUI:Lazr_SuperweaponParticleUplinkCannon_Short
+"Parçacık"
+END
+
+GUI:SuperweaponNeutronMissile_Short
+"Nükleer"
+END
+
+GUI:Nuke_SuperweaponNeutronMissile_Short
+"Nükleer"
+END
+
+GUI:SuperweaponScudStorm_Short
+"Scud"
+END
+
+GUI:SuperweaponTurkiyeKarguSwarm_Short
+"Kargu"
+END
+
 GUI:RandomMapTemplate
 "Harita türü"
 END
 
 GUI:RandomMapAnyTemplate
 "Sürpriz yap"
+END
+
+GUI:RandomMapSymmetric
+"Simetrik"
+END
+
+GUI:RandomMapTeamLayout
+"%d takım, %d kişilik"
+END
+
+GUI:RandomMapAod
+"Art of Defense"
+END
+
+GUI:AodLevelLabel
+"Zorluk"
+END
+
+TOOLTIP:AodLevel
+"Dalgaların zorluğu: daha dayanıklı birimler, erken rütbe, öldürme başına daha az para."
+END
+
+GUI:AodLevelEasy
+"Kolay"
+END
+
+GUI:AodLevelMedium
+"Orta"
+END
+
+GUI:AodLevelHard
+"Zor"
+END
+
+GUI:AodLevelBrutal
+"Acımasız"
+END
+
+GUI:AodLevelVicious
+"Gaddar"
+END
+
+GUI:AodLevelSavage
+"Vahşi"
+END
+
+GUI:AodLevelInsane
+"Çılgın"
+END
+
+GUI:AodLives
+"Can"
+END
+
+GUI:AodWave
+"Dalga"
+END
+
+GUI:AodNext
+"Sonraki"
+END
+
+GUI:AodBoss
+"BOSS"
+END
+
+GUI:AodAir
+"HAVA"
+END
+
+GUI:AodDanger
+"TEHLİKE"
+END
+
+GUI:AodBuffEmp
+"EMP"
+END
+
+GUI:AodBuffToxin
+"ZHR"
+END
+
+GUI:AodBuffFlame
+"ATEŞ"
+END
+
+GUI:AodBuffRocket
+"RKT"
+END
+
+GUI:AodBuffAP
+"MRM"
+END
+
+GUI:AodBuffRadiation
+"RAD"
+END
+
+GUI:AodSurvived
+"Dayanılan dalga: %d"
+END
+
+GUI:AodHeldOut
+"%s %d dalga dayandı"
+END
+
+TOOLTIP:MapListCrowded
+"Sekizden fazla oyuncuda yalnız her oyuncuya bir başlangıç noktası olan haritalar listelenir; Rastgele sekmesi her sayıya bir harita üretir"
+END
+
+GUI:LobbyPresetsButton
+"HAZIR MAÇLAR"
+END
+
+GUI:LobbyPresets
+"Hazır maçlar"
+END
+
+TOOLTIP:LobbyPresets
+"Tüm koltukları bilgisayar ve takımlarla doldur"
+END
+
+GUI:SkirmishPresetGroup
+"%d oyuncu"
+END
+
+GUI:SkirmishPresetCustomGroup
+"Senin kurulumların"
+END
+
+GUI:SkirmishPresetCustom
+"Özel %d: %d oyuncu"
+END
+
+GUI:SkirmishPresetCustomGenerated
+"üretilen harita"
+END
+
+GUI:SkirmishPresetCustomEmpty
+"Özel %d: boş, bu odayı kaydetmek için tıkla"
+END
+
+GUI:SkirmishPresetLoad
+"YÜKLE"
+END
+
+GUI:SkirmishPresetSave
+"KAYDET"
+END
+
+GUI:SkirmishPresetClear
+"SİL"
+END
+
+GUI:SkirmishPreset7v1
+"7'ye 1: sen, 7 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPreset4v4
+"4'e 4, Orta YZ"
+END
+
+GUI:SkirmishPresetFFA8
+"8 kişilik herkes herkese karşı, karışık YZ"
+END
+
+GUI:SkirmishPreset2x4
+"2'ye 2'ye 2'ye 2, Orta YZ"
+END
+
+GUI:SkirmishPreset11v1
+"11'e 1: sen, 11 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPreset3x4
+"4'er kişilik 3 takım, Orta YZ"
+END
+
+GUI:SkirmishPreset15v1
+"15'e 1: sen, 15 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPreset8v8
+"8'e 8, Zor YZ"
+END
+
+GUI:SkirmishPresetFFA16
+"16 kişilik herkes herkese karşı, karışık YZ"
+END
+
+GUI:SkirmishPreset4x4
+"4'er kişilik 4 takım, Orta YZ"
+END
+
+GUI:SkirmishPreset23v1
+"23'e 1: sen, 23 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPreset12v12
+"12'ye 12, Zor YZ"
+END
+
+GUI:SkirmishPresetFFA24
+"24 kişilik herkes herkese karşı, karışık YZ"
+END
+
+GUI:SkirmishPreset3x8
+"8'er kişilik 3 takım, Orta YZ"
+END
+
+GUI:SkirmishPreset31v1
+"31'e 1: sen, 31 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPreset16v16
+"16'ya 16: sen ve 15 Zor müttefik, 16 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPresetFFA32
+"32 kişilik herkes herkese karşı, karışık YZ"
+END
+
+GUI:SkirmishPreset4Teams
+"8'er kişilik 4 takım, Orta YZ"
+END
+
+GUI:SkirmishPreset8Teams
+"4'er kişilik 8 takım, karışık YZ"
+END
+
+GUI:SkirmishPreset16v16Brutal
+"16'ya 16, hepsi Acımasız"
+END
+
+GUI:SkirmishPreset4v28
+"4'e 28: sen ve 3 Orta müttefik, 28 Kolay YZ'ye karşı"
+END
+
+GUI:SkirmishPresetLastStand
+"Son direniş: sen ve 1 müttefik, 30 Zor YZ'ye karşı"
+END
+
+GUI:SkirmishPreset3Way
+"Üç cephe: 11'e 11'e 10, Orta YZ"
+END
+
+GUI:SkirmishPresetFFA12
+"12 kişilik herkes herkese karşı, karışık YZ"
+END
+
+GUI:SkirmishPreset6v6
+"6'ya 6, Zor YZ"
 END
 
 GUI:RandomMapSize
@@ -18888,28 +19415,8 @@ GUI:FactionPickConfirm
 "Onayla: %s"
 END
 
-GUI:FactionPickRandom
-"Rastgele, maç başlarken bu ordulardan birini sizin için seçer."
-END
-
-GUI:FactionPickLeftOut
-"Rastgele şunları hiç seçmez: %s. Eklemek için Özel Seçim'den işaretleyin."
-END
-
-GUI:FactionPickPool
-"Rastgele, solda işaretli %d ordudan birini seçer (toplam %d). Bir orduya tıklayarak onu ekleyin ya da çıkarın."
-END
-
 GUI:FactionPickRandomSide
 "Rastgele %s"
-END
-
-GUI:FactionPickSideHint
-"Bir tarafın kutusu o tarafın tamamını işaretler ya da kaldırır; adına tıklamak çekilişte yalnızca o tarafı bırakır."
-END
-
-GUI:FactionPickSideNameHint
-"Bir tarafın rastgele bir ordusuyla oynamak için o tarafın adına tıklayın."
 END
 
 GUI:SocketRedirected
@@ -18917,7 +19424,7 @@ GUI:SocketRedirected
 END
 
 CONTROLBAR:ToolTipEvacuateAt
-"Seçtiğiniz yere gidip tüm birliklere çıkma emri verin\nAlt: burada indir"
+"Seçtiğiniz yere gidip tüm birliklere çıkma emri verin\nAlt veya tekrar basın: burada indir"
 END
 
 GUI:OptionsTabWater
@@ -18976,8 +19483,24 @@ TOOLTIP:WaterRefractionQuality
 "Modern su için. Tam'da suyun altı dalgayla kırılıp kayar. Basit'te su yine berrak ama altı kırılmaz. Kapalı'da suyun altı görünmez, su düz bir renk alır ve oyun hızlanır. Kabul Et'e basınca uygulanır."
 END
 
+GUI:MapAwareWaveHeading
+"Akıllı Dalgalar"
+END
+
+TOOLTIP:MapAwareWaveHeading
+"Modern su için. Dalgalar kıyıya döner, kanal boyunca akar, adanın arkasında söner. Her deniz kendi yönünden dalga alır. Kapalıyken dalgalar eskisi gibi kalır. Kabul Et'e basınca uygulanır."
+END
+
+GUI:UnderwaterClarity
+"Berrak Sığlık"
+END
+
+TOOLTIP:UnderwaterClarity
+"Modern su için. Sığ kayalıklar, resifler, batık yıkıntılar suyun altından görünür. Geniş düz deniz dibi ve derin su, haritada nasılsa o kadar bulanık kalır. Kabul Et'e basınca uygulanır."
+END
+
 GUI:WaterReflectionDetail
-"Yansıma Ayrıntısı"
+"Su Yansıması"
 END
 
 GUI:WaterReflectionDetail0
@@ -19012,22 +19535,6 @@ TOOLTIP:WaterReflection
 "Sahne Yansıması açıkken Modern su için. Orijinal, oyunun eski yansımasını kullanır. SSR ekranda gördüğün her şeyi yansıtır. Hibrit ikisini birleştirir, varsayılan da bu. Kabul Et'e basınca uygulanır."
 END
 
-GUI:QMSearchTime
-"Rakip aranıyor: %d:%02d"
-END
-
-GUI:QMSearchTimePool
-"Rakip aranıyor: %d:%02d, sırada %d kişi var"
-END
-
-GUI:QMStartsIn
-"Maç %d saniyeye başlıyor"
-END
-
-GUI:QMOpponentFound
-"Rakip bulundu: %ls"
-END
-
 GUI:QMAnOpponent
 "bilinmeyen oyuncu"
 END
@@ -19046,6 +19553,14 @@ END
 
 GUI:OnlineRatingTier
 "%ls, puan %d"
+END
+
+GUI:OnlineElo
+"ELO %d"
+END
+
+GUI:OnlineEloTier
+"%ls, ELO %d"
 END
 
 GUI:OnlineLadderPlace
@@ -19116,53 +19631,34 @@ GUI:OnlineSkinsWaiting
 "zerohour.gg'ye soruluyor..."
 END
 
-GUI:OnlineSkinsHint
-"Her birim için bir görünüm seç, Kaydet'e bas. Gri skinler zerohour.gg'de kullanılan bir kodla açılır."
-END
-
 GUI:OnlineSkinsNone
-"Hesabında henüz skin yok. zerohour.gg'de bir kod kullan, sonra bu ekranı yeniden aç."
+"Hesabında henüz skin yok."
 END
 
 GUI:OnlineSkinsSaved
-"Kaydedildi. Bir sonraki oyununda (özel oyun ya da Hızlı Maç) bu skinler görünür."
+"Kaydedildi. Sonraki çevrim içi oyununda görünürler."
 END
 
 GUI:OnlineSkinsSignedOut
-"Giriş yapmadın. Skinlerini seçmek için çevrim içi giriş yap."
+"Skin seçmek için çevrim içi giriş yap."
 END
 
 GUI:OnlineSkinsThrottled
-"Bir dakikada çok fazla kayıt. Biraz bekle, sonra yeniden Kaydet'e bas."
+"Çok fazla kayıt. Biraz bekle."
 END
 
 GUI:OnlineSkinsUnavailable
-"zerohour.gg cevap vermedi. Skinlerin olduğu gibi kaldı; birazdan yeniden dene."
+"zerohour.gg cevap vermedi. Birazdan dene."
 END
 
 GUI:OnlineSkinsRefused
-"zerohour.gg bu seçimi kabul etmedi, skinlerin olduğu gibi kaldı. Hesabında ne olduğunu görmek için bu ekranı yeniden aç."
+"zerohour.gg seçimi kabul etmedi. Bu ekranı yeniden aç."
 END
 
 GUI:OnlineVsAIButton
 "YAPAY ZEKÂYA KARŞI"
 END
 
-GUI:OnlineAISpeed
-"1.0x hız"
-END
-
-GUI:OnlineAIRating
-"1.0x hız, YZ puanı %.2f"
-END
-
-GUI:OnlineAIRated
-"1.0x hız, YZ puanı %.2f -> %.2f"
-END
-
-GUI:OnlineAIUnrated
-"1.0x hız, puanlanmadı: %ls"
-END
 
 GUI:OnlineAIGames
 "%d maç · %%%d galibiyet"
@@ -19182,6 +19678,18 @@ END
 
 GUI:OnlineAIRefused_build
 "Oyun dosyaların yayımlanan sürümden farklı. Oyunu başlatıcıdan güncelle, sonra yeniden dene."
+END
+
+GUI:OnlineAIRefused_partner
+"Takım arkadaşın cevap vermedi. İkinizin de çevrim içi ana ekranda olması gerekiyor."
+END
+
+GUI:OnlineAIRefused_partnerbuild
+"Takım arkadaşının oyun dosyaları yayımlanan sürümden farklı. Başlatıcıdan güncellemesi gerekiyor."
+END
+
+GUI:OnlineAIRefused_partnerbusy
+"Takım arkadaşın başka bir maçta ya da aramada."
 END
 
 GUI:OnlineAIRefused_pending
@@ -19204,6 +19712,82 @@ SKIN:Splinter
 "PARÇALI KAMUFLAJ"
 END
 
+SKIN:Iron
+"DEMİR"
+END
+
+SKIN:Bronze
+"BRONZ"
+END
+
+SKIN:Silver
+"GÜMÜŞ"
+END
+
+SKIN:Gold
+"ALTIN"
+END
+
+SKIN:Emerald
+"ZÜMRÜT"
+END
+
+SKIN:Reforged
+"REFORGED"
+END
+
+SKIN:BugHunter
+"HATA AVCISI"
+END
+
+SKIN:EarnedCode
+"KOD KULLAN"
+END
+
+SKIN:EarnedIron
+"DEMİR DESTEKÇİ"
+END
+
+SKIN:EarnedBronze
+"BRONZ DESTEKÇİ"
+END
+
+SKIN:EarnedSilver
+"GÜMÜŞ DESTEKÇİ"
+END
+
+SKIN:EarnedGold
+"ALTIN DESTEKÇİ"
+END
+
+SKIN:EarnedEmerald
+"ZÜMRÜT DESTEKÇİ"
+END
+
+SKIN:EarnedReforged
+"REFORGED DESTEKÇİ"
+END
+
+SKIN:EarnedBugHunter
+"HATA AVCISI ROZETİ"
+END
+
+SKIN:SpecialThanks
+"ÖZEL TEŞEKKÜR"
+END
+
+SKIN:EarnedSpecialThanks
+"ÖZEL TEŞEKKÜR"
+END
+
+SKIN:UnitUsaDozer
+"ABD Dozeri"
+END
+
+SKIN:UnitChinaDozer
+"Çin Dozeri"
+END
+
 GUI:OnlineLadderRank
 "#"
 END
@@ -19213,7 +19797,7 @@ GUI:OnlineLadderPlayer
 END
 
 GUI:OnlineLadderRating
-"Puan"
+"ELO"
 END
 
 GUI:OnlineLadderTier
@@ -19244,12 +19828,20 @@ GUI:OnlineRatedResult
 "Puan %+.1f -> %d"
 END
 
+GUI:OnlineEloResult
+"ELO %+d -> %d"
+END
+
 GUI:OnlineUnrated
 "Bu maç puana sayılmadı."
 END
 
 GUI:OnlineUnrated_custom
 "Özel oyunlar puana sayılmıyor."
+END
+
+GUI:OnlineUnrated_teamai
+"Yapay zekaya karşı takım maçları henüz puana sayılmıyor."
 END
 
 GUI:OnlineUnrated_desync
@@ -19288,13 +19880,6 @@ GUI:OnlineUnrated_cancelled
 "Puana sayılmadı: maç iptal oldu."
 END
 
-GUI:OnlineSendingResultsTitle
-"Sonuçlar Gönderiliyor"
-END
-
-GUI:OnlineSendingResults
-"Maç sonucu ve tekrarı gönderiliyor. Lütfen bekleyin, oyunu kapatmayın."
-END
 
 GUI:Talents
 "YETENEKLER"
@@ -20001,7 +20586,7 @@ SCIENCE:DemolitionTalent10A
 END
 
 CONTROLBAR:ToolTipDemolitionTalent10A
-"SCUD Fırtınasının her füzesi yüzde 20 daha sert vurur, merkezde 600 yerine 720."
+"SCUD Fırtınasının her füzesi yüzde 10 daha sert vurur, merkezde 600 yerine 660."
 END
 
 SCIENCE:DemolitionTalent10B
@@ -20095,15 +20680,15 @@ GUI:OnlineTabCustom
 END
 
 GUI:OnlineAIShort
-"Bilgisayar"
+"Bot ELO"
 END
 
 GUI:OnlineLadderRatingLabel
-"Lig puanı"
+"ELO"
 END
 
 GUI:OnlineAIRatingLabel
-"Bilgisayar puanı"
+"Bot ELO"
 END
 
 GUI:OnlineGamesLabel
@@ -20204,17 +20789,11 @@ GUI:OnlineLoginInQuickMatch
 "Hızlı maçta"
 END
 
-GUI:OnlineLoginLauncher
-"Sunucuyu başlatıcı seçer: sen orada başkasını seçmedikçe ping'i en düşük olanı."
-END
 
 GUI:OnlineLoginHeading
 "Giriş yap"
 END
 
-GUI:OnlineLoginKeepHint
-"Şifren hiçbir yere kaydedilmez"
-END
 
 GUI:OnlineLoginFailed
 "Giriş yapılamadı"
@@ -20224,9 +20803,6 @@ GUI:OnlineLoginBadBody
 "E-posta, kullanıcı adı ya da şifre yanlış. Kontrol edip yeniden dene."
 END
 
-GUI:OnlineLoginBrowser
-"İkisi de zerohour.gg'yi tarayıcında açar."
-END
 
 // merkez
 GUI:OnlineHubVsAITitle
@@ -20234,16 +20810,13 @@ GUI:OnlineHubVsAITitle
 END
 
 GUI:OnlineHubVsAILead
-"Lige sayılmaz · bilgisayara karşı"
+"Lige sayılmaz"
 END
 
 GUI:OnlineHubRecord
 "G–M"
 END
 
-GUI:OnlineHubVsAIExplain
-"Rastgele resmi 1v1 haritası. Bilgisayar senin puanınla oynar; kazanırsan puan artar, kaybedersen düşer."
-END
 
 GUI:OnlineHubPlay
 "OYNA"
@@ -20257,9 +20830,6 @@ GUI:OnlineHubInQueue
 "Sırada"
 END
 
-GUI:OnlineHubQuickMatchExplain
-"Lig puanına yakın bir rakip, maç için üretilen bir haritada. Sonuç ligdeki yerini değiştirir."
-END
 
 GUI:OnlineHubFindMatch
 "MAÇ ARA"
@@ -20270,11 +20840,7 @@ GUI:OnlineHubCustomTitle
 END
 
 GUI:OnlineHubCustomLead
-"Lige sayılmaz · 2-8 oyuncu"
-END
-
-GUI:OnlineHubCustomExplain
-"Kendi kurallarınla oda kur ya da birine katıl. %ls sunucusundaki herkesle sohbet et."
+"Lige sayılmaz · 2-8"
 END
 
 GUI:OnlineHubBrowse
@@ -20305,9 +20871,6 @@ GUI:OnlineHubFrom
 "%ls duyurusu"
 END
 
-GUI:OnlineHubMotd3
-"Lig ve tüm maçlar zerohour.gg'de."
-END
 
 GUI:OnlineHubMyCard
 "KARTIM"
@@ -20323,7 +20886,7 @@ GUI:OnlineCardInRoom
 END
 
 GUI:OnlineCardTabAI
-"BİLGİSAYARA KARŞI"
+"YAPAY ZEKÂ"
 END
 
 GUI:OnlineCardByOwn
@@ -20351,7 +20914,7 @@ GUI:OnlineCardColAI
 END
 
 GUI:OnlineCardProfile
-"ZEROHOUR.GG PROFİLİ"
+"SİTEDEKİ PROFİL"
 END
 
 GUI:OnlineCardArmyChinaTank
@@ -20379,10 +20942,6 @@ GUI:OnlineCardArmyUsaAir
 END
 
 // lig
-GUI:OnlineLadderSub
-"Tüm sunucular, tek lig"
-END
-
 GUI:OnlineLadderPage
 "%d–%d. sıralar"
 END
@@ -20453,9 +21012,6 @@ GUI:OnlineLobbyRoomCount
 "%ls %d"
 END
 
-GUI:OnlineLobbySay
-"%ls odasına bir şey yaz"
-END
 
 GUI:OnlineLobbyJoin
 "KATIL"
@@ -20470,9 +21026,6 @@ GUI:QMRandomArmy
 "Rastgele ordu"
 END
 
-GUI:QMRandomHint
-"On ikiden biri, maç başlarken çekilir"
-END
 
 GUI:QMNoGeneral
 "Generalsiz"
@@ -20494,29 +21047,18 @@ GUI:QMSearching
 "Rakip aranıyor"
 END
 
-GUI:QMWindow
-"Aralık"
-END
-
 GUI:QMWindowValue
-"100 maçta %d ile %d arası yeneceğin rakipler"
+"Kazanma şansı %d-%d%%"
 END
 
 GUI:QMWidens
-"%d ile %d arasına %d:%02d sonra açılır"
-END
-
-GUI:QMWidenCap
-"%d ile %d arasında durur"
+"%d:%02d sonra genişler"
 END
 
 GUI:QMYourPicks
 "Seçimlerin"
 END
 
-GUI:QMPicksHint
-"Değiştirmek için aramayı durdur."
-END
 
 GUI:QMStop
 "DURDUR"
@@ -20540,6 +21082,26 @@ END
 
 GUI:QMStartsBanner
 "MAÇ %d SANİYE SONRA BAŞLIYOR"
+END
+
+GUI:QMSpeedBanner
+"%s HIZINDA OYNANSIN MI?"
+END
+
+GUI:QMSpeedAsk
+"%s, %s hızında oynamak istiyor. Kabul ediyor musun?\n\n%d sn içinde reddedilecek"
+END
+
+GUI:QMSpeedWaiting
+"%s oyuncusunun %s hızını kabul etmesi bekleniyor"
+END
+
+GUI:QMSpeedAccepted
+"Kabul edildi, %s hızında oynanacak"
+END
+
+GUI:QMSpeedDeclined
+"Reddedildi, %s hızında oynanacak"
 END
 
 // oda
@@ -20578,7 +21140,7 @@ GUI:OnlineScoreSubRanked
 END
 
 GUI:OnlineScoreSubAI
-"Bilgisayara karşı · %ls · %ls · lige sayılmaz"
+"Bilgisayara karşı · %ls · %ls"
 END
 
 GUI:OnlineScoreSending
@@ -20586,11 +21148,11 @@ GUI:OnlineScoreSending
 END
 
 GUI:OnlineScoreConfirmed
-"Sonuç iki oyuncu tarafından onaylandı. Tekrar zerohour.gg'de saklandı."
+"Sonuç onaylandı"
 END
 
 GUI:OnlineScoreAISaved
-"Hesabına kaydedildi. Sıradaki bilgisayarın puanı: %ls."
+"Sıradaki bilgisayar: %ls"
 END
 
 GUI:OnlineScoreAIHeld
@@ -20605,69 +21167,15 @@ GUI:OnlineScorePlayAgain
 "YENİDEN OYNA"
 END
 
-GUI:OnlineScoreHow
-"Bilgisayar puanı nasıl değişir"
-END
-
-GUI:OnlineScoreHow1
-"Bilgisayarı yenersen bilgisayar puanın artar, kaybedersen düşer. Sıradaki bilgisayar yeni puanla oynar. Lig puanın yalnızca hızlı maçta değişir."
-END
 
 // skinler
-GUI:OnlineSkinsSub
-"Birim başına bir görünüm"
-END
-
-GUI:OnlineSkinsUsaTank
-"ABD tankı"
-END
-
-GUI:OnlineSkinsChinaTank
-"Çin tankı"
-END
-
-GUI:OnlineSkinsGlaTank
-"GLA tankı"
-END
-
-GUI:OnlineSkinsWorn
-"Giyili"
-END
-
 GUI:OnlineSkinsOwned
 "Sende var"
 END
 
-GUI:OnlineSkinsLocked
-"Sende yok"
-END
-
-GUI:OnlineSkinsUnsaved
-"Seçildi, kaydedilmedi"
-END
-
-GUI:OnlineSkinsLockedHint
-"Kodu zerohour.gg'de kullan"
-END
-
-GUI:OnlineSkinsGet
-"Skin edinmek"
-END
-
-GUI:OnlineSkinsGet1
-"Skin, zerohour.gg hesabına aittir. Kodu hesap sayfasında kullan, sonra bu sayfayı yeniden aç."
-END
 
 GUI:OnlineSkinsOpenSite
 "ZEROHOUR.GG'Yİ AÇ"
-END
-
-GUI:OnlineSkinsWho
-"Kim görür"
-END
-
-GUI:OnlineSkinsWho1
-"Hızlı maç ve özel oyunlardaki herkes. LAN ve çatışma oyunları skin göstermez."
 END
 
 GUI:OnlineSkinsPending
@@ -20678,31 +21186,57 @@ GUI:OnlineSkinsPending1
 "1 değişiklik henüz kaydedilmedi"
 END
 
+GUI:OnlineSkinsSideUsa
+"ABD"
+END
+
+GUI:OnlineSkinsSideChina
+"Çin"
+END
+
+GUI:OnlineSkinsSideGla
+"GLA"
+END
+
+GUI:OnlineSkinsAll
+"Tümü"
+END
+
+GUI:OnlineSkinsFilterLocked
+"Kilitli"
+END
+
+GUI:OnlineSkinsWear
+"GİY"
+END
+
+GUI:OnlineSkinsWornButton
+"GİYİLİ"
+END
+
+GUI:OnlineSkinsPickedButton
+"SEÇİLDİ"
+END
+
 // yükleme ekranının sıradaki ipucu
 GUI:LoadTip11
-"Çevrimiçi bilgisayara karşı oyun kendi bilgisayar puanını tutar, lig puanına dokunmaz."
+"Çevrimiçi bilgisayara karşı oyunun kendi Bot ELO'su var, sıralama ELO'na dokunmaz."
 END
 
 // çevrimiçi ekranlar, ikinci tur: üretilen haritalarla Hızlı maç sayfası, lobi ve merkez durumları
 GUI:OnlineLadderShort
-"Lig"
+"ELO"
 END
 
 GUI:QMQueueHere
 "%d kişi daha %ls sunucusunda arıyor"
 END
 
-GUI:QMGeneratedLine
-"Her maç, yalnızca o maç için üretilen bir haritada oynanır. İkiniz de haritayı daha önce görmediniz."
-END
 
 GUI:QMNewMap
 "Yeni harita"
 END
 
-GUI:QMMapGenerated
-"Yalnızca bu maç için üretildi. İkiniz de bu haritayı oynamadınız."
-END
 
 GUI:QMCheckingMap
 "Harita rakibinle doğrulanıyor"
@@ -20713,7 +21247,7 @@ GUI:QMRefused
 END
 
 GUI:OnlineLobbyEmpty
-"%ls sunucusunda açık oyun yok. Bir tane kur."
+"Açık oyun yok"
 END
 
 GUI:OnlineLobbyJoining
@@ -20781,19 +21315,3590 @@ GUI:OnlineScoreNoAnswer
 "Sunucu henüz yanıt vermedi. Sonuç zerohour.gg'de görünecek."
 END
 
-// merkez kartlarının paragrafları, tam metin sığmadığında (UIStyle::fitKey, "<etiket>_Short")
-GUI:OnlineHubVsAIExplain_Short
-"Resmi 1v1 haritası. Kazanırsan puanın artar, kaybedersen düşer."
-END
-
-GUI:OnlineHubQuickMatchExplain_Short
-"Puanına yakın bir rakip, üretilen bir haritada. Lige sayılır."
-END
-
-GUI:OnlineHubCustomExplain_Short
-"Oda kur ya da katıl. %ls sunucusundakilerle sohbet et."
-END
 
 GUI:GroupTrayTraining
 "+%d üretimde"
+END
+
+GUI:SlotEasyAI
+"Kolay YZ"
+END
+
+GUI:SlotMediumAI
+"Orta YZ"
+END
+
+GUI:SlotHardAI
+"Zor YZ"
+END
+
+GUI:SlotBrutalAI
+"Acımasız YZ"
+END
+
+GUI:SlotViciousAI
+"Gaddar YZ"
+END
+
+GUI:SlotSavageAI
+"Vahşi YZ"
+END
+
+GUI:SlotInsaneAI
+"Çılgın YZ"
+END
+
+GUI:SaveFromOtherLogicRate
+"Bu kayıt, oyun mantığını saniyede %d kez çalıştıran bir Reforged sürümüyle yapılmış. Bu sürüm saniyede %d kez çalıştırıyor, o yüzden kayıt yüklenemez. O sürümün \"Görev Başlangıcı\" kayıtları yine yüklenir ve kampanyayı o görevin başından sürdürür."
+END
+
+SCIENCE:TurkiyeTalent6AShort
+"Binalar yüzde 15 ucuz"
+END
+
+SCIENCE:TurkiyeTalent6BShort
+"Askerler yüzde 15 ucuz"
+END
+
+SCIENCE:TurkiyeTalent7AShort
+"Altay tankları daha sağlam"
+END
+
+SCIENCE:TurkiyeTalent7BShort
+"İHA'lar daha uzağı görür"
+END
+
+SCIENCE:TurkiyeTalent8AShort
+"Siperler daha sağlam"
+END
+
+SCIENCE:TurkiyeTalent8BShort
+"Sungur'lar daha sağlam"
+END
+
+SCIENCE:TurkiyeTalent9AShort
+"Sürüye 2 drone daha"
+END
+
+SCIENCE:TurkiyeTalent9BShort
+"4 asker fazla iner"
+END
+
+SCIENCE:TurkiyeTalent10AShort
+"Tayfun daha geniş vurur"
+END
+
+SCIENCE:TurkiyeTalent10BShort
+"Bereliler tecrübeli çıkar"
+END
+
+SCIENCE:ChinaTalent6AShort
+"Hackerlar yüzde 40 ucuz"
+END
+
+SCIENCE:ChinaTalent6BShort
+"Askerler yüzde 20 ucuz"
+END
+
+SCIENCE:ChinaTalent7AShort
+"Battlemaster'lar daha sağlam"
+END
+
+SCIENCE:ChinaTalent7BShort
+"Gatling Tankları daha sağlam"
+END
+
+SCIENCE:ChinaTalent8AShort
+"Sığınak ve top sağlam"
+END
+
+SCIENCE:ChinaTalent8BShort
+"Toplar sağlam, hızlı"
+END
+
+SCIENCE:ChinaTalent9AShort
+"Bir dalga mermi daha"
+END
+
+SCIENCE:ChinaTalent9BShort
+"Mayınlar daha geniş alana"
+END
+
+SCIENCE:ChinaTalent10AShort
+"Overlordlar tecrübeli çıkar"
+END
+
+SCIENCE:ChinaTalent10BShort
+"EMP 45 saniye sürer"
+END
+
+SCIENCE:TankTalent7AShort
+"Emperorlar daha sağlam"
+END
+
+SCIENCE:TankTalent7BShort
+"Ejder ve Gatling daha sağlam"
+END
+
+SCIENCE:TankTalent8AShort
+"Tank hasar almazsa onarılır"
+END
+
+SCIENCE:TankTalent8BShort
+"Battlemaster'lar daha sağlam"
+END
+
+SCIENCE:TankTalent10AShort
+"Emperorlar seçkin çıkar"
+END
+
+SCIENCE:TankTalent10BShort
+"2 tank fazla iner"
+END
+
+SCIENCE:InfantryTalent7AShort
+"Minigun Erleri hızlı koşar"
+END
+
+SCIENCE:InfantryTalent7BShort
+"Tank Avcıları daha sağlam"
+END
+
+SCIENCE:InfantryTalent8AShort
+"Sığınaklar daha sağlam"
+END
+
+SCIENCE:InfantryTalent8BShort
+"Taşıyıcılar sağlam, hızlı"
+END
+
+SCIENCE:InfantryTalent10AShort
+"Asker hasar almazsa iyileşir"
+END
+
+SCIENCE:InfantryTalent10BShort
+"5 Minigun Eri fazla iner"
+END
+
+SCIENCE:NukeTalent7AShort
+"Overlordlar daha sağlam"
+END
+
+SCIENCE:NukeTalent7BShort
+"Nükleer Toplar daha sağlam"
+END
+
+SCIENCE:NukeTalent8AShort
+"Reaktör ve sığınak sağlam"
+END
+
+SCIENCE:NukeTalent8BShort
+"MiG'ler daha sağlam"
+END
+
+SCIENCE:NukeTalent10AShort
+"Nükleer Toplar seçkin çıkar"
+END
+
+SCIENCE:NukeTalent10BShort
+"Overlord kendini onarır"
+END
+
+SCIENCE:AmericaTalent6AShort
+"Araç ve uçaklar ucuz"
+END
+
+SCIENCE:AmericaTalent6BShort
+"Daha hızlı tecrübe"
+END
+
+SCIENCE:AmericaTalent9AShort
+"Bir A-10 fazla"
+END
+
+SCIENCE:AmericaTalent9BShort
+"4 Ranger fazla iner"
+END
+
+SCIENCE:USATalent7AShort
+"Crusader, Paladin sağlam"
+END
+
+SCIENCE:USATalent7BShort
+"Ranger'lar daha sağlam"
+END
+
+SCIENCE:USATalent8AShort
+"Patriot, Ateş Üssü sağlam"
+END
+
+SCIENCE:USATalent8BShort
+"Comanche, Raptor sağlam"
+END
+
+SCIENCE:USATalent10AShort
+"Büyük bombalar geniş vurur"
+END
+
+SCIENCE:USATalent10BShort
+"Araç hasar almazsa onarılır"
+END
+
+SCIENCE:SuperweaponTalent7AShort
+"Aurora Alpha daha sağlam"
+END
+
+SCIENCE:SuperweaponTalent7BShort
+"Humvee, Avenger sağlam"
+END
+
+SCIENCE:SuperweaponTalent8AShort
+"EMP Patriot'lar sağlam"
+END
+
+SCIENCE:SuperweaponTalent8BShort
+"Tomahawk'lar sağlam, hızlı"
+END
+
+SCIENCE:SuperweaponTalent10AShort
+"Süper silahlar yüzde 25 ucuz"
+END
+
+SCIENCE:SuperweaponTalent10BShort
+"Savunmalar hızlı onarılır"
+END
+
+SCIENCE:LaserTalent7AShort
+"Lazer Tankları sağlam"
+END
+
+SCIENCE:LaserTalent7BShort
+"Avenger'lar daha sağlam"
+END
+
+SCIENCE:LaserTalent8AShort
+"Lazer Kuleleri sağlam"
+END
+
+SCIENCE:LaserTalent8BShort
+"Lazer Tankları hızlı gider"
+END
+
+SCIENCE:LaserTalent10AShort
+"Lazer Tankı tecrübeli çıkar"
+END
+
+SCIENCE:LaserTalent10BShort
+"Savunma yüzde 30 ucuz"
+END
+
+SCIENCE:AirForceTalent7AShort
+"Comanche'lar daha sağlam"
+END
+
+SCIENCE:AirForceTalent7BShort
+"King Raptor'lar sağlam"
+END
+
+SCIENCE:AirForceTalent8AShort
+"Hava Üssü, Patriot sağlam"
+END
+
+SCIENCE:AirForceTalent8BShort
+"Chinook'lar sağlam, hızlı"
+END
+
+SCIENCE:AirForceTalent10AShort
+"King Raptor tecrübeli çıkar"
+END
+
+SCIENCE:AirForceTalent10BShort
+"Uçaklar hep kendini onarır"
+END
+
+SCIENCE:GLATalent6AShort
+"Binalar yüzde 20 ucuz"
+END
+
+SCIENCE:GLATalent6BShort
+"Piyade daha hızlı koşar"
+END
+
+SCIENCE:GLATalent7AShort
+"Pikap ve Cipler hızlı"
+END
+
+SCIENCE:GLATalent7BShort
+"RPG Askerleri sağlam"
+END
+
+SCIENCE:GLATalent8AShort
+"Stinger Mevzileri sağlam"
+END
+
+SCIENCE:GLATalent8BShort
+"Scorpion, Marauder sağlam"
+END
+
+SCIENCE:GLATalent9AShort
+"Pusuya 4 Asi fazla"
+END
+
+SCIENCE:GLATalent9BShort
+"Şarbon daha geniş vurur"
+END
+
+SCIENCE:GLATalent10AShort
+"SCUD Fırtınası geniş vurur"
+END
+
+SCIENCE:GLATalent10BShort
+"Marauder'lar tecrübeli çıkar"
+END
+
+SCIENCE:ToxinTalent7AShort
+"Traktörler sağlam, hızlı"
+END
+
+SCIENCE:ToxinTalent7BShort
+"Marauder'lar daha sağlam"
+END
+
+SCIENCE:ToxinTalent8AShort
+"Tüneller daha sağlam"
+END
+
+SCIENCE:ToxinTalent8BShort
+"SCUD Rampası sağlam, hızlı"
+END
+
+SCIENCE:ToxinTalent10AShort
+"SCUD zehri uzun kalır"
+END
+
+SCIENCE:ToxinTalent10BShort
+"Traktörler tecrübeli çıkar"
+END
+
+SCIENCE:DemolitionTalent7AShort
+"Savaş Motorları sağlam"
+END
+
+SCIENCE:DemolitionTalent7BShort
+"Kamyonlar sağlam, hızlı"
+END
+
+SCIENCE:DemolitionTalent8AShort
+"Tuzaklar yarı fiyatına"
+END
+
+SCIENCE:DemolitionTalent8BShort
+"Roketli Cipler sağlam"
+END
+
+SCIENCE:DemolitionTalent10AShort
+"SCUD füzeleri sert vurur"
+END
+
+SCIENCE:DemolitionTalent10BShort
+"Rampalar tecrübeli çıkar"
+END
+
+SCIENCE:StealthTalent7AShort
+"Jarmen Kell daha sağlam"
+END
+
+SCIENCE:StealthTalent7BShort
+"Pikap ve Cipler sağlam"
+END
+
+SCIENCE:StealthTalent8AShort
+"Tünel ve Stinger sağlam"
+END
+
+SCIENCE:StealthTalent8BShort
+"Kamyonlar sağlam, hızlı"
+END
+
+SCIENCE:StealthTalent10AShort
+"Pikap ve Cipler gizlenir"
+END
+
+SCIENCE:StealthTalent10BShort
+"Karıştırıcı geniş saklar"
+END
+
+GUI:HudLayout2
+"Klasik"
+END
+
+GUI:HudLayout3
+"Tuş Izgarası"
+END
+
+Network:WaitingForReconnect
+"%ls için yeniden bağlantı bekleniyor (%d:%02d)"
+END
+
+Network:PlayerLostConnection
+"%ls bağlantıyı kaybetti"
+END
+
+Network:PlayerIsBack
+"%ls geri döndü"
+END
+
+Network:BackInMatch
+"Maça geri döndün"
+END
+
+GUI:OnlineRejoinTitle
+"Maçın hâlâ sürüyor"
+END
+
+GUI:OnlineRejoinCustom
+"Özel oyun"
+END
+
+GUI:OnlineRejoinElapsed
+"%d:%02d süredir oynanıyor"
+END
+
+GUI:OnlineRejoinPlaying
+"Oynuyor"
+END
+
+GUI:OnlineRejoinAway
+"Bağlı değil"
+END
+
+GUI:OnlineRejoin
+"Maça dön"
+END
+
+
+GUI:OnlineRejoinWaiting
+"Sunucuya soruluyor..."
+END
+
+GUI:OnlineRejoinRefusedCrc
+"Bu maç oyunun başka bir sürümüyle başladı, bu sürümle maça dönülemez."
+END
+
+GUI:OnlineRejoinRefusedRelay
+"Aktarma sunucusuna hâlâ bağlanılıyor. Birazdan yeniden dene."
+END
+
+GUI:OnlineRejoinRefused
+"Bu maça artık dönülemez."
+END
+
+GUI:RejoinAwayForfeit
+"%ls oyundan düştü. Geri dönmezse %d:%02d sonra maç senin."
+END
+
+GUI:RejoinCatchingUp
+"Maça dönülüyor %%%d"
+END
+
+GUI:RejoinWaitingForLog
+"Maç kaydı bekleniyor"
+END
+GUI:DirectStrike
+"DIRECT STRIKE"
+END
+
+GUI:DirectStrikeLower
+"Direct Strike"
+END
+
+GUI:Apocalypse
+"KIYAMET"
+END
+
+GUI:Mods
+"MODLAR"
+END
+
+TOOLTIP:Mods
+"Direct Strike ve Apocalypse."
+END
+
+GUI:DirectStrikeMap
+"Rastgele ada"
+END
+
+GUI:DirectStrikeTeam
+"TAKIM %d"
+END
+
+GUI:GameModeTitle
+"Oyun Kur"
+END
+
+GUI:GameModeBody
+"Bu oyun hangi modda oynanacak?"
+END
+
+GUI:GameModeClassic
+"KLASİK"
+END
+
+GUI:GameModeDirectStrike
+"DIRECT STRIKE"
+END
+
+GUI:GameModeApocalypse
+"KIYAMET"
+END
+
+GUI:GameModeClassicFact
+"Her harita, her kural senin"
+END
+
+GUI:GameModeDirectStrikeFact
+"Dalganı kur, koridordan yürüsün"
+END
+
+GUI:GameModeApocalypseFact
+"Ölülere karşı surları tut"
+END
+
+GUI:ApocalypseLower
+"Kıyamet"
+END
+
+GUI:ApocalypseBossComing
+"Kan Ayı: %ls ölülerle birlikte geliyor."
+END
+
+GUI:ApocalypseSurvived
+"Dayanılan: %s"
+END
+
+GUI:ApocalypseHudDay
+"GÜN %d"
+END
+
+GUI:ApocalypseHudNight
+"GECE %d"
+END
+
+GUI:ApocalypseHudGate
+"KAPI %d"
+END
+
+GUI:ApocalypseHudWave
+"DALGA %d"
+END
+
+GUI:ApocalypseHudBosses
+"%d BOSS"
+END
+
+GUI:ApocalypseHeldOut
+"%s %s dayandı"
+END
+
+GUI:DirectStrikeIslandNote
+"Her maçta yeni bir ada"
+END
+
+GUI:DirectStrikeMixed
+"Karışık ordu"
+END
+
+GUI:DirectStrikeTeamSize
+"%d - %d"
+END
+
+GUI:DirectStrikeStart
+"BAŞLAT"
+END
+
+GUI:DirectStrikeReady
+"HAZIR"
+END
+
+GUI:DirectStrikeEasy
+"Kolay"
+END
+
+GUI:DirectStrikeMedium
+"Orta"
+END
+
+GUI:DirectStrikeHard
+"Zor"
+END
+
+GUI:DirectStrikeBrutal
+"Acımasız"
+END
+
+// menu package 3c: the Direct Strike lobby in the menu language
+GUI:DirectStrikeSkirmish
+"Çatışma"
+END
+
+GUI:DirectStrikeLan
+"LAN"
+END
+
+GUI:DirectStrikeOnline
+"Çevrimiçi"
+END
+
+GUI:DirectStrikeTakeSeat
+"BURAYA GEÇ"
+END
+
+GUI:DirectStrikeAddComputer
+"BİLGİSAYAR EKLE"
+END
+
+GUI:DirectStrikeMoveHere
+"BURAYA GEÇ"
+END
+
+GUI:DirectStrikeTeamsLabel
+"TAKIM"
+END
+
+TOOLTIP:DirectStrikeTeams
+"Bir takımdaki koltuk sayısı. Küçültünce fazla koltuklar kapanır, oturan kimse atılmaz."
+END
+
+TOOLTIP:DirectStrikeMixed
+"Her koltuğa bütün ordulardan rastgele karışık birlikler düşer."
+END
+
+GUI:DirectStrikeSpeedLabel
+"HIZ"
+END
+
+GUI:DirectStrikeHost
+"KURUCU"
+END
+
+GUI:DirectStrikeWaiting
+"BEKLİYOR"
+END
+
+GUI:DirectStrikeWaitingFor
+"%d OYUNCU BEKLENİYOR"
+END
+
+GUI:DirectStrikeWaitingForOne
+"1 OYUNCU BEKLENİYOR"
+END
+
+GUI:DirectStrikeAllReady
+"HERKES HAZIR"
+END
+
+GUI:DirectStrikeFortress
+"Kale"
+END
+
+GUI:DirectStrikePlot
+"Oyuncu alanı"
+END
+
+GUI:DirectStrikePlotOpen
+"Boş alan"
+END
+
+GUI:DirectStrikeYou
+"Sen"
+END
+
+GUI:DirectStrikeTypeToChat
+"Yazmak için tıkla"
+END
+
+GUI:DirectStrikeSend
+"GÖNDER"
+END
+
+GUI:DirectStrikePing
+"%d ms"
+END
+
+GUI:Munkee
+""
+END
+
+OBJECT:LaneWarFortress
+"Kale"
+END
+
+OBJECT:LaneWarWatchTower
+"Gözetleme Kulesi"
+END
+
+GUI:LaneTier
+"Kademe %d"
+END
+
+GUI:LaneUpgrades
+"Geliştirmeler"
+END
+
+GUI:LaneIncome
+"Gelir %d/%d"
+END
+
+GUI:LaneAbilities
+"Yetenekler"
+END
+
+GUI:LaneReveal
+"Casus Uydu taraması  $%d"
+END
+
+GUI:LaneMenu
+"Menü"
+END
+
+GUI:LaneDiplomacy
+"Diplomasi"
+END
+
+GUI:LaneEndTeamWins
+"%d. takım kazandı"
+END
+
+GUI:LaneEndDraw
+"Berabere"
+END
+
+GUI:LaneEndLeft
+"%d. takım oyundan ayrıldı"
+END
+
+GUI:LaneMatchClock
+"Maç süresi"
+END
+
+GUI:LaneYourWave
+"Senin dalgan %s sonra"
+END
+
+GUI:LaneYou
+"SEN"
+END
+
+GUI:LaneArmyTip
+"Arsalardaki ordu"
+END
+
+GUI:LaneMiddleTip
+"Ortayı geçip tutan yüzde 25 fazla gelir alır"
+END
+
+GUI:LaneFrontTip
+"Cephe: bizim itiş mavi, onlarınki kırmızı"
+END
+
+GUI:LaneEndWaves
+"Dalga"
+END
+
+GUI:LaneEndUnits
+"Birlik"
+END
+
+GUI:LaneEndEarned
+"Kazanılan"
+END
+
+GUI:LaneEndSpent
+"Harcanan"
+END
+
+GUI:LaneEndKills
+"Öldürülen"
+END
+
+GUI:LaneEndDamage
+"Hasar"
+END
+
+GUI:LaneEndMiddle
+"Ortayı tuttu"
+END
+
+GUI:LaneEndRematch
+"Rövanş"
+END
+
+GUI:LaneEndLobby
+"Lobi"
+END
+
+GUI:LaneEndReplay
+"Tekrarı izle"
+END
+
+GUI:QMMapNotBuilt
+"Oyunun bu maçın haritasını kuramadı, o yüzden maç iptal edildi."
+END
+
+OBJECT:ApocalypseZombie
+"Zombi"
+END
+
+OBJECT:ApocalypseZombieRunner
+"Koşan Zombi"
+END
+
+OBJECT:ApocalypseZombieBrute
+"Kaba Zombi"
+END
+
+OBJECT:ApocalypseZombieSpitter
+"Tükürükçü"
+END
+
+OBJECT:ApocalypseZombieBloater
+"Şişko"
+END
+
+OBJECT:ApocalypseZombieCarrionBat
+"Yarasa"
+END
+
+OBJECT:ApocalypseZombieScreecher
+"Çığırtkan"
+END
+
+OBJECT:ApocalypseZombieJuggernaut
+"Kabuklu"
+END
+
+OBJECT:ApocalypseZombieShieldBearer
+"Kalkancı"
+END
+
+OBJECT:ApocalypseZombieBoneMortar
+"Kemikatar"
+END
+
+OBJECT:ApocalypseZombieSiegeRam
+"Koçbaşı"
+END
+
+OBJECT:ApocalypseZombieSpineLancer
+"Mızrakçı"
+END
+
+OBJECT:ApocalypseZombieCrawler
+"Sürünen"
+END
+
+OBJECT:ApocalypseZombieHound
+"Kuduz"
+END
+
+OBJECT:ApocalypseZombieGasbag
+"Kokuşmuş"
+END
+
+OBJECT:ApocalypseZombieBileLobber
+"Kusan"
+END
+
+OBJECT:ApocalypseZombieBurner
+"Yanık"
+END
+
+OBJECT:ApocalypseZombieGasDiver
+"Dalan"
+END
+
+OBJECT:ApocalypseZombieStalker
+"Sinsi"
+END
+
+OBJECT:ApocalypseZombieHowler
+"Uluyan"
+END
+
+OBJECT:ApocalypseZombieShocker
+"Çarpan"
+END
+
+OBJECT:ApocalypseZombieBurrower
+"Köstebek"
+END
+
+OBJECT:ApocalypseZombieRotmother
+"Çürük Ana"
+END
+
+OBJECT:ApocalypseZombieLeech
+"Sülük"
+END
+
+OBJECT:ApocalypseZombieBreach
+"Yarık"
+END
+
+OBJECT:ApocalypseZombieAbomination
+"Et Yığını"
+END
+
+OBJECT:ApocalypseZombieBloatSack
+"Kese"
+END
+
+OBJECT:ApocalypseZombieBroodmother
+"Kuluçka"
+END
+
+OBJECT:ApocalypseZombieSporeDrifter
+"Uçan Mantar"
+END
+
+OBJECT:ApocalypseZombieBroodCarrier
+"Kanatlı Kuluçka"
+END
+
+OBJECT:ApocalypseZombieColossus
+"Dev"
+END
+
+OBJECT:ApocalypseZombieWyrm
+"Ejder"
+END
+
+OBJECT:ApocalypseZombiePlagueKing
+"Veba Kralı"
+END
+
+// Menu redesign package 4, the main menu: the one line the menu draws beside each button, the campaign
+// panel's labels, the exit question, the credits' own section and the credits foot's hint.
+TOOLTIP:MainMenuSolo
+"Kampanyalar, Generallerin Meydan Okuması ve bilgisayara karşı çatışma."
+END
+
+TOOLTIP:MainMenuMulti
+"Yerel ağda oyun kur ya da katıl."
+END
+
+TOOLTIP:MainMenuMultiLocked
+"Çok oyunculu için güncelleyin."
+END
+
+TOOLTIP:MainMenuOnline
+"Hızlı Maç, özel odalar ve sıralama."
+END
+
+TOOLTIP:MainMenuLoad
+"Kayıtlı oyuna devam et ya da tekrar izle."
+END
+
+TOOLTIP:MainMenuOptions
+"Görüntü, ses, kontroller, kısayollar ve dil."
+END
+
+TOOLTIP:MainMenuCredits
+"Oyunu ve bu sürümü yapanlar."
+END
+
+TOOLTIP:MainMenuExit
+"Oyunu kapat."
+END
+
+TOOLTIP:MainMenuUSA
+"ABD kampanyası, istediğin görevden."
+END
+
+TOOLTIP:MainMenuGLA
+"GLA kampanyası, istediğin görevden."
+END
+
+TOOLTIP:MainMenuChina
+"Çin kampanyası, istediğin görevden."
+END
+
+TOOLTIP:MainMenuChallenge
+"Diğer generalleri tek tek yen."
+END
+
+TOOLTIP:MainMenuSkirmish
+"Herhangi bir haritada, kendi kurallarınla bilgisayara karşı maç."
+END
+
+TOOLTIP:MainMenuMods
+"Bilgisayara karşı Direct Strike ya da Apocalypse."
+END
+
+TOOLTIP:MainMenuLoadGame
+"Kayıtlı oyundan devam et."
+END
+
+TOOLTIP:MainMenuReplay
+"Kaydedilmiş bir maçı izle."
+END
+
+TOOLTIP:MainMenuGenerals
+"2003'ün ilk kampanyası."
+END
+
+TOOLTIP:MainMenuZH
+"Zero Hour kampanyası."
+END
+
+TOOLTIP:MainMenuMission
+"Kampanyayı bu görevden başlat."
+END
+
+TOOLTIP:MainMenuEasy
+"Görevi öğrenmek için daha yumuşak bir düşman."
+END
+
+TOOLTIP:MainMenuMedium
+"Görev tasarlandığı gibi."
+END
+
+TOOLTIP:MainMenuHard
+"Daha çok birimi olan sert bir düşman."
+END
+
+TOOLTIP:MainMenuBack
+"Bir üst menü."
+END
+
+GUI:MainMenuMission
+"Görev"
+END
+
+GUI:MainMenuDifficulty
+"Zorluk"
+END
+
+GUI:MainMenuExitTitle
+"Oyundan Çık"
+END
+
+GUI:MainMenuExitMessage
+"Zero Hour Reforged kapatılıp masaüstüne dönülsün mü?"
+END
+
+GUI:CreditsReforged
+"Zero Hour Reforged"
+END
+
+GUI:CreditsLead
+"Proje lideri"
+END
+
+GUI:CreditsPort
+"macOS ve Linux portu"
+END
+
+GUI:HintEscBack
+"Esc: Geri"
+END
+
+// Menu redesign package 2, the message box: the foot's hint says what Escape and Enter press.
+GUI:HintEscNoEnterYes
+"Esc: Hayır  ·  Enter: Evet"
+END
+
+GUI:HintEscEnterNo
+"Esc ve Enter: Hayır"
+END
+
+GUI:HintEscCancelEnterYes
+"Esc: İptal  ·  Enter: Evet"
+END
+
+GUI:HintEscCancelEnterNo
+"Esc: İptal  ·  Enter: Hayır"
+END
+
+GUI:HintEscCancelEnterOk
+"Esc: İptal  ·  Enter: Tamam"
+END
+
+GUI:HintEscEnterOk
+"Esc ve Enter: Tamam"
+END
+
+GUI:HintEscCancel
+"Esc: İptal"
+END
+
+// Menu redesign package 3a, the Classic room and the mode question.
+GUI:RoomTeam
+"TAKIM %d"
+END
+
+GUI:RoomSeats
+"%d YER"
+END
+
+GUI:RoomSeat
+"%d YER"
+END
+
+GUI:RoomNoTeam
+"TAKIMSIZ, HERKES TEK"
+END
+
+GUI:RoomNoTeamYet
+"TAKIM SEÇİLMEDİ"
+END
+
+GUI:RoomAodTeam
+"TEK TAKIM"
+END
+
+GUI:RoomSeatsAbove
+"%d YER YUKARIDA"
+END
+
+GUI:RoomSeatsBelow
+"%d YER AŞAĞIDA"
+END
+
+GUI:RoomHost
+"KURUCU"
+END
+
+GUI:RoomReady
+"HAZIR"
+END
+
+GUI:RoomNotReady
+"HAZIR DEĞİL"
+END
+
+GUI:RoomPlayersReady
+"OYUNCU HAZIR"
+END
+
+GUI:RoomPreset
+"HAZIR AYAR"
+END
+
+GUI:RoomSeatsTaken
+"%d / %d yer dolu"
+END
+
+GUI:RoomHostPicksMap
+"Haritayı kurucu seçer"
+END
+
+GUI:RoomMapPlayers
+"%d oyuncu"
+END
+
+GUI:RoomRules
+"KURALLAR"
+END
+
+GUI:RoomRuleOff
+"Kapalı"
+END
+
+GUI:RoomRuleOn
+"Açık"
+END
+
+GUI:RoomRuleLimit
+"Sınırlı"
+END
+
+GUI:RoomRuleOil
+"Petrol"
+END
+
+GUI:RoomRuleAll
+"Tümü"
+END
+
+GUI:RoomRuleMinutes
+"%d dk"
+END
+
+GUI:RoomChat
+"SOHBET"
+END
+
+GUI:RoomSend
+"GÖNDER"
+END
+
+GUI:RoomPlayer
+"OYUNCU"
+END
+
+GUI:RoomArmy
+"ORDU"
+END
+
+GUI:RoomColour
+"RENK"
+END
+
+GUI:RoomTeamHead
+"TAKIM"
+END
+
+GUI:RoomHandicap
+"HANDİKAP"
+END
+
+GUI:RoomMap
+"HARİTA"
+END
+
+GUI:RoomVersus
+"v"
+END
+
+GUI:RoomLanGame
+"LAN Oyunu"
+END
+
+GUI:RoomWins
+"GALİBİYET"
+END
+
+GUI:RoomLosses
+"YENİLGİ"
+END
+
+GUI:RoomStreak
+"SERİ"
+END
+
+GUI:RoomBestStreak
+"EN İYİ SERİ"
+END
+
+GUI:GameModeSoloTitle
+"Tek Oyuncu"
+END
+
+GUI:GameModeSoloQuestion
+"Hangi modu oynayacaksın?"
+END
+
+GUI:GameModeHint
+"Esc iptal eder, Enter yanan kartı seçer"
+END
+
+GUI:GameModeClassicSeats
+"EN ÇOK 32 OYUNCU"
+END
+
+GUI:GameModeDirectStrikeSeats
+"EN ÇOK 6 OYUNCU"
+END
+
+GUI:GameModeApocalypseSeats
+"EN ÇOK 4, CO-OP"
+END
+
+GUI:GameModeClassicSolo
+"SEN VE EN ÇOK 31 YZ"
+END
+
+GUI:GameModeDirectStrikeSolo
+"SEN VE EN ÇOK 5 YZ"
+END
+
+GUI:GameModeApocalypseSolo
+"YALNIZ SEN"
+END
+
+GUI:GameModeAod
+"ART OF DEFENSE"
+END
+
+GUI:AodVersion
+"v1.0"
+END
+
+GUI:GameModeAodFact
+"Toplar kenarda, dalgalar siperde"
+END
+
+GUI:GameModeAodSeats
+"EN ÇOK 6, CO-OP"
+END
+
+GUI:GameModeAodSolo
+"YALNIZ SEN"
+END
+
+// Menu redesign package 5, the boxes: the in-game menu, the disconnect box, Establish Connections, the
+// download box, the friends box and its right-click menus.
+GUI:Paused
+"Duraklatıldı"
+END
+
+GUI:InGameMenu
+"Menü"
+END
+
+GUI:EscReturns
+"Esc oyuna döndürür"
+END
+
+GUI:WaitingForPlayers
+"Oyuncular bekleniyor"
+END
+
+GUI:NotRespondingCount
+"%d yanıt vermiyor"
+END
+
+GUI:DisconnectPlayer
+"Oyuncu"
+END
+
+GUI:DisconnectState
+"Durum"
+END
+
+GUI:DisconnectVotes
+"Oylar"
+END
+
+GUI:DropsIn
+"Atılmaya kalan"
+END
+
+GUI:DropsIn_Short
+"Kalan"
+END
+
+GUI:NotResponding
+"Yanıt vermiyor"
+END
+
+GUI:NotResponding_Short
+"Yanıt yok"
+END
+
+GUI:Reconnecting
+"Yeniden bağlanıyor"
+END
+
+GUI:Reconnecting_Short
+"Bağlanıyor"
+END
+
+GUI:HostNotResponding
+"Kurucu yanıt vermiyor"
+END
+
+GUI:ConnectedCaps
+"Bağlı"
+END
+
+Network:Vote_Short
+"Oyla"
+END
+
+GUI:Voted
+"Oy verildi"
+END
+
+GUI:Voted_Short
+"Verildi"
+END
+
+GUI:Connecting
+"Bağlanılıyor"
+END
+
+GUI:ReadyCount
+"%d / %d hazır"
+END
+
+GUI:Downloading
+"İndiriliyor"
+END
+
+GUI:Friends
+"Arkadaşlar"
+END
+
+GUI:PlayerCard
+"Oyuncu kartı"
+END
+
+GUI:AddFriend
+"Arkadaş ekle"
+END
+
+GUI:RemoveFriend
+"Arkadaşı sil"
+END
+
+// Menu redesign package 9, online entry: the login's server column, the hub's LAST 5 chips, recent and ladder
+// heads, and Quick Match's search figures, track legend, picks and match box.
+GUI:OnlineServerHead
+"Sunucu"
+END
+
+GUI:OnlineLauncherPicks
+"Sunucuyu başlatıcı seçer"
+END
+
+GUI:OnlineHubLast5
+"Son 5"
+END
+
+GUI:OnlineWinLetter
+"G"
+END
+
+GUI:OnlineLossLetter
+"M"
+END
+
+GUI:OnlineHeadResult
+"Sonuç"
+END
+
+GUI:OnlineHeadMode
+"Mod"
+END
+
+GUI:OnlineHeadOpponent
+"Rakip"
+END
+
+GUI:OnlineHeadMap
+"Harita"
+END
+
+GUI:OnlineHeadChange
+"Değişim"
+END
+
+GUI:OnlineHeadWhen
+"Ne zaman"
+END
+
+GUI:OnlineHeadPlayer
+"Oyuncu"
+END
+
+GUI:OnlineHubLadderTop
+"Lig · İlk 5"
+END
+
+GUI:OnlineMapsLabel
+"Haritalar"
+END
+
+GUI:OnlineMapsGenerated
+"Üretilen"
+END
+
+GUI:OnlineModeLabel
+"Mod"
+END
+
+GUI:OnlineServerLabel
+"Sunucu"
+END
+
+GUI:QMArmyHead
+"Ordu"
+END
+
+GUI:QMSearchingFor
+"Arama süresi"
+END
+
+GUI:QMAlsoSearching
+"%ls sunucusunda arayan"
+END
+
+GUI:QMChanceNow
+"Şu anki kazanma şansı"
+END
+
+GUI:QMBeatLabel
+"Yeneceğin rakipler, 100 maçta"
+END
+
+GUI:QMLegendNow
+"Şu an aranan"
+END
+
+GUI:QMLegendNext
+"Sonraki adım"
+END
+
+GUI:QMLegendWidest
+"En geniş"
+END
+
+GUI:QMWidensTo
+"%d–%d aralığına %d:%02d sonra genişler"
+END
+
+GUI:QMStopsAt
+"Genişleme %d–%d'te durur"
+END
+
+GUI:QMLastMatches
+"Son hızlı maçlar"
+END
+
+GUI:QMMatchHead
+"Maç"
+END
+
+// Menu redesign package 3b, the Apocalypse room.
+GUI:ApocalypseSurvivors
+"SAĞ KALANLAR"
+END
+
+GUI:ApocalypseAllied
+"MÜTTEFİK"
+END
+
+GUI:ApocalypseAlliedNote
+"herkes, ölülere karşı"
+END
+
+GUI:ApocalypseWaves
+"DALGA"
+END
+
+GUI:ApocalypseWavesNote
+"%d kişilik"
+END
+
+GUI:ApocalypseBossHealth
+"BOSS CANI"
+END
+
+GUI:ApocalypseOpenSeat
+"Katılan her oyuncu her dalgaya %d puan ekler"
+END
+
+GUI:ApocalypseNights
+"GECELER"
+END
+
+GUI:ApocalypseClockAt
+"saat %ls hızda, baştan"
+END
+
+GUI:ApocalypseBloodMoon
+"KAN AYI"
+END
+
+GUI:ApocalypseBloodMoonNote
+"her üç gecede bir, boss"
+END
+
+GUI:ApocalypseOneDay
+"BİR GÜN"
+END
+
+GUI:ApocalypseDay
+"GÜNDÜZ"
+END
+
+GUI:ApocalypseDusk
+"AKŞAM"
+END
+
+GUI:ApocalypseNight
+"GECE"
+END
+
+GUI:ApocalypseDawn
+"ŞAFAK"
+END
+
+GUI:ApocalypseFirstWave
+"İLK DALGA"
+END
+
+GUI:ApocalypseFallsAt
+"BAŞLAR"
+END
+
+GUI:ApocalypseNewDead
+"YENİ ÖLÜ"
+END
+
+GUI:ApocalypseBoss
+"BOSS"
+END
+
+GUI:ApocalypseKinds
+"%d tür"
+END
+
+GUI:ApocalypseKind
+"1 tür"
+END
+
+GUI:ApocalypseBossPair
+"3'ten 2'si"
+END
+
+GUI:ApocalypseDayOne
+"1. GÜN"
+END
+
+GUI:ApocalypseRandom
+"Rastgele"
+END
+
+GUI:ApocalypseStarts
+"%d başlangıç"
+END
+
+GUI:ApocalypseStart
+"1 başlangıç"
+END
+
+GUI:ApocalypseNewEveryMatch
+"Her maçta yeni"
+END
+
+GUI:ApocalypseKeyStart
+"Başlangıç = yer no."
+END
+
+GUI:ApocalypseKeyBasin
+"Havza: yer başı bir lob"
+END
+
+GUI:ApocalypseKeyWild
+"Yaban: ölüler gelir"
+END
+
+GUI:ApocalypseKeyFog
+"Kırmızı kenar: sis, öldürür"
+END
+
+GUI:ApocalypseModeSet
+"MODUN KURALLARI"
+END
+
+GUI:ApocalypseOff
+"Kapalı"
+END
+
+GUI:ApocalypseNone
+"Yok"
+END
+
+GUI:ApocalypseItsOwn
+"Modun kendi"
+END
+
+GUI:ApocalypseTeams
+"Takımlar"
+END
+
+GUI:ApocalypseAllAllied
+"Hepsi müttefik"
+END
+
+GUI:ApocalypseDifficulty
+"Zorluk"
+END
+
+GUI:ApocalypseAdapts
+"Kendini ayarlar"
+END
+
+GUI:ApocalypseScore
+"Galibiyet de mağlubiyet de yok: ne kadar dayandığın sayılır"
+END
+
+GUI:RoomSeatAbove
+"%d YER YUKARIDA"
+END
+
+GUI:RoomSeatBelow
+"%d YER AŞAĞIDA"
+END
+
+// Menu redesign package 6, the load screens: the board's heads and rules, the Direct Strike and Apocalypse
+// facts and tips, the mission count, a saved game and the map transfer.
+GUI:LoadReady
+"HAZIR"
+END
+
+GUI:LoadRules
+"KURALLAR"
+END
+
+GUI:LoadWaitingFor
+"%s BEKLENİYOR · %%%d"
+END
+
+GUI:LoadMissionOf
+"GÖREV %d / %d"
+END
+
+GUI:LoadSavedGame
+"Kayıtlı oyun"
+END
+
+GUI:LoadMapTransfer
+"Harita aktarımı"
+END
+
+GUI:LoadPlayers
+"OYUNCULAR"
+END
+
+GUI:LoadStatus
+"DURUM"
+END
+
+GUI:LoadSurvivors
+"SAĞ KALANLAR"
+END
+
+GUI:LoadNights
+"GECELER"
+END
+
+GUI:LoadDay
+"GÜNDÜZ"
+END
+
+GUI:LoadDusk
+"AKŞAM"
+END
+
+GUI:LoadNight
+"GECE"
+END
+
+GUI:LoadDawn
+"ŞAFAK"
+END
+
+GUI:LoadFirstWave
+"İLK DALGA"
+END
+
+GUI:LoadGatesGlow
+"Dalgadan önce kapılar parlar"
+END
+
+GUI:LoadBloodMoon
+"KAN AYI"
+END
+
+GUI:LoadEveryThirdNight
+"her üç gecede bir, boss"
+END
+
+GUI:LoadRandomMap
+"Rastgele harita"
+END
+
+GUI:LoadHiddenMap
+"Gizli harita"
+END
+
+GUI:LoadWaveEvery
+"Dalga aralığı"
+END
+
+GUI:LoadIncomeWave
+"Dalga başı gelir"
+END
+
+GUI:LoadWaveLife
+"Dalga ömrü"
+END
+
+GUI:LoadTipDirectStrike1
+"Arsanda ne duruyorsa her %d saniyede bir kopyası koridordan yürür."
+END
+
+GUI:LoadTipDirectStrike2
+"Bir dalga %d saniye yaşar. O sürede düşman kalesine varacak birlikler kur."
+END
+
+GUI:LoadTipDirectStrike3
+"Her gelir seviyesi 1.000 $ tutar, her dalgada 100 $ fazla öder, on dalgada kendini çıkarır."
+END
+
+GUI:LoadTipApocalypse1
+"Her üçüncü gece Kan Ayı doğar, ölülerin arasında daha beteri yürür."
+END
+
+GUI:LoadTipApocalypse2
+"Bir dalga gelmeden %d saniye önce kapıları parlar."
+END
+
+GUI:LoadTipApocalypse3
+"İlk dalga %d saniye sonra gelir. Savaşmadan önce kur."
+END
+
+// Menu redesign package 13, the end screens.
+GUI:ScorePlace
+"Sıra"
+END
+
+GUI:ScorePlaces
+"Sıra %d–%d"
+END
+
+GUI:ScoreObservers
+"İzleyici"
+END
+
+GUI:ScoreTotal
+"Toplam"
+END
+
+GUI:ScoreBestInColumn
+"Sütunun en iyisi"
+END
+
+GUI:ScoreChat
+"Sohbet"
+END
+
+GUI:ScoreHighlightDestroyedValue
+"%ls yok edildi"
+END
+
+GUI:ScoreHighlightEarnedValue
+"%ls kazanıldı"
+END
+
+GUI:ScoreHighlightArmyValue
+"Ordu en çok %ls"
+END
+
+GUI:BuildOrderUnit
+"Birlik"
+END
+
+GUI:BuildOrderStructure
+"Yapı"
+END
+
+GUI:BuildOrderFolded
+"Yapım yok, katlandı"
+END
+
+GUI:BuildOrderAxis
+"Eksen son yapımda biter, %ls · maç %ls sürdü"
+END
+
+GUI:LaneEndTopUnit
+"En iyi birlik"
+END
+
+GUI:LaneEndTimelineMiddle
+"Orta"
+END
+
+GUI:LaneEndTowerDown
+"Kule yıkıldı"
+END
+
+GUI:LaneEndWaveSent
+"Dalga gönderildi"
+END
+
+// Menu redesign package 8, the options screen: the rail's tabs and groups, Look and Quality,
+// the badges and their legend, the reasons a row is greyed, the merged lists, the pane's blocks and
+// every row's OPTIONTIP:<Stem>, the two sentences the pane says about it: what the row changes on the
+// screen.  OptionsMenu.cpp, optionsmenu_layout.py.
+GUI:OptionsTabSystem
+"Sistem"
+END
+
+GUI:OptionsTabWorld
+"Dünya"
+END
+
+GUI:OptionsLook
+"Görünüm"
+END
+
+GUI:OptionsLookName
+"Görünüm"
+END
+
+GUI:OptionsLookClassic
+"Klasik"
+END
+
+GUI:OptionsLookReforged
+"Reforged"
+END
+
+GUI:OptionsQuality
+"Kalite"
+END
+
+GUI:OptionsQualityName
+"Kalite"
+END
+
+GUI:OptionsQualityStep0
+"Düşük"
+END
+
+GUI:OptionsQualityStep1
+"Orta"
+END
+
+GUI:OptionsQualityStep2
+"Yüksek"
+END
+
+GUI:OptionsQualityStep3
+"Ultra"
+END
+
+GUI:OptionsLocked
+"Maçta kilitli"
+END
+
+GUI:OptionsBadgeRestart
+"Açılışta"
+END
+
+GUI:OptionsBadgeNextMap
+"Sonraki harita"
+END
+
+GUI:OptionsLegendRestart
+"oyun yeniden açılınca"
+END
+
+GUI:OptionsLegendNextMap
+"sonraki haritadan"
+END
+
+GUI:OptionsNeeds
+"Gerekenler"
+END
+
+GUI:OptionsNeededBy
+"Buna bağlı olanlar"
+END
+
+GUI:OptionsChoices
+"Seçimler"
+END
+
+GUI:OptionsGroupAsSet
+"%s · şu anki hali"
+END
+
+GUI:OptionsNot
+"%s değil"
+END
+
+GUI:OptionsValueOn
+"Açık"
+END
+
+GUI:OptionsValueOff
+"Kapalı"
+END
+
+GUI:OptionsNeedD3D11
+"Direct3D 11"
+END
+
+GUI:OptionsTestNotRun
+"Bağlantı sınaması: açılıştan beri yapılmadı"
+END
+
+GUI:OptionsTestDone
+"Bağlantı sınaması: bir sonraki çevrimiçi girişte yapılacak"
+END
+
+GUI:OptionsReasonReforged
+"Yalnızca Reforged görünüm"
+END
+
+GUI:OptionsReasonD3D11
+"Yalnızca Direct3D 11"
+END
+
+GUI:OptionsReasonClassicWater
+"Yalnızca Klasik su"
+END
+
+GUI:OptionsReasonCastShadows
+"Düşen Gölgeler gerekir"
+END
+
+GUI:OptionsReasonLegacySound
+"Eski Ses açıkken çalışmaz"
+END
+
+GUI:OptionsReasonFullscreen
+"Yalnızca tam ekran"
+END
+
+GUI:OptionsFiltering0
+"Bilineer"
+END
+
+GUI:OptionsFiltering1
+"Trilineer"
+END
+
+GUI:OptionsFiltering2
+"Anizotropik 4x"
+END
+
+GUI:OptionsFiltering3
+"Anizotropik 8x"
+END
+
+GUI:OptionsFiltering4
+"Anizotropik 16x"
+END
+
+GUI:OptionsReflections0
+"Kapalı"
+END
+
+GUI:OptionsReflections1
+"Orijinal"
+END
+
+GUI:OptionsReflections2
+"SSR"
+END
+
+GUI:OptionsReflections3
+"Hibrit"
+END
+
+GUI:OptionsHeadScreen
+"Ekran"
+END
+
+GUI:OptionsHeadFrameRate
+"Kare hızı"
+END
+
+GUI:OptionsHeadFrameRate_Short
+"FPS"
+END
+
+GUI:OptionsHeadNetwork
+"Ağ"
+END
+
+GUI:OptionsHeadShadows
+"Gölgeler"
+END
+
+GUI:OptionsHeadDetail
+"Ayrıntı"
+END
+
+GUI:OptionsHeadLight
+"Işık"
+END
+
+GUI:OptionsHeadSky
+"Gök"
+END
+
+GUI:OptionsHeadGround
+"Zemin"
+END
+
+GUI:OptionsHeadWater
+"Su"
+END
+
+GUI:OptionsHeadParticles
+"Parçacık"
+END
+
+GUI:OptionsHeadFire
+"Ateş"
+END
+
+GUI:OptionsHeadDestruction
+"Yıkım"
+END
+
+GUI:OptionsHeadVolume
+"Ses düzeyi"
+END
+
+GUI:OptionsHeadOutput
+"Çıkış"
+END
+
+GUI:OptionsHeadMix
+"Karışım"
+END
+
+GUI:OptionsHeadCamera
+"Kamera"
+END
+
+GUI:OptionsHeadOrders
+"Emirler"
+END
+
+GUI:OptionsHeadBuilding
+"İnşa"
+END
+
+GUI:OptionsHeadDevices
+"Aygıtlar"
+END
+
+GUI:OptionsHeadBar
+"Çubuk"
+END
+
+GUI:OptionsHeadMarkers
+"İşaretler"
+END
+
+GUI:OptionsHeadGame
+"Oyun"
+END
+
+GUI:OptionsConnectionTest
+"Bağlantı Sınaması"
+END
+
+GUI:OptionsHDTextures
+"HD Kaplamalar"
+END
+
+GUI:OptionsTextureFiltering
+"Filtreleme"
+END
+
+GUI:OptionsKeepDetail
+"Ayrıntıyı Koru"
+END
+
+GUI:OptionsAmbientOcclusion
+"Temas Gölgesi"
+END
+
+GUI:OptionsFireColors
+"Ateş Renkleri"
+END
+
+GUI:OptionsReflections
+"Yansımalar"
+END
+
+GUI:OptionsExplosionDebris
+"Enkaz İzleri"
+END
+
+GUI:OptionsBouncingDebris
+"Seken Parçalar"
+END
+
+GUI:OptionsHeatHaze
+"Isı Titremesi"
+END
+
+GUI:OptionsToxinClouds
+"Zehir Bulutu"
+END
+
+GUI:OptionsDynamicMusic
+"Savaş Müziği"
+END
+
+GUI:OptionsTest
+"Sına"
+END
+
+GUI:OptionsCancel
+"İptal"
+END
+
+GUI:HotkeysPicked
+"Seçili"
+END
+
+GUI:HotkeysAlsoOnKey
+"Bu tuşta ayrıca"
+END
+
+OPTIONTIP:Resolution
+"Oyunun kaç piksel çizdiği. En net görüntü monitörün kendi boyutundadır; daha küçüğü daha bulanıktır."
+END
+
+OPTIONTIP:WindowMode
+"Kenarlıksız modda alt-tab ekranı karartmaz. Tam ekran, monitörden küçük bir çözünürlük kullanabilir."
+END
+
+OPTIONTIP:Monitor
+"Oyunun açıldığı monitör. Çözünürlük listesi ona göre değişir."
+END
+
+OPTIONTIP:Gamma
+"Görüntüyü açar ya da koyulaştırır. Gece haritaları okunmayacak kadar karanlıksa artırın."
+END
+
+OPTIONTIP:FullscreenScaling
+"Çözünürlüğün oranı monitörünkiyle tutmuyorsa: ekranı doldurur ya da oranı koruyup kenara siyah şerit koyar."
+END
+
+OPTIONTIP:FrameRateLimit
+"Oyunun saniyede çizdiği en fazla kare; oyun bundan yavaşlamaz. Ekran kartınız ısınıyorsa 60 ya da 144 seçin, daha serin ve sessiz çalışır."
+END
+
+OPTIONTIP:VSync
+"Hızlı kaydırmada görüntünün yırtılmasını önler. Kare hızını monitöre bağlar, kontrollere biraz gecikme ekler."
+END
+
+OPTIONTIP:SmoothMotion
+"Hızlı monitörde birlikler saniyede 30 adım yerine akıcı hareket eder. Hareket size bulanık gelmiyorsa açık bırakın."
+END
+
+OPTIONTIP:LANIP
+"LAN oyunlarında kullanılan ağ kartı. Yalnızca LAN oyuncuları sizi göremiyorsa değiştirin."
+END
+
+OPTIONTIP:FirewallPortOverride
+"Modeminizin bu bilgisayara yönlendirdiği port. Katılma sorunu yoksa boş bırakın."
+END
+
+OPTIONTIP:OnlineIP
+"Eski çevrim içi hizmet için kullanılan adres. Çoğu oyuncunun ihtiyacı olmaz."
+END
+
+OPTIONTIP:SendDelay
+"Bazı katı güvenlik duvarları için gönderimi biraz yavaşlatır. Oyunlar kopmuyorsa kapalı bırakın."
+END
+
+OPTIONTIP:HTTPProxy
+"Eski çevrim içi hizmet için vekil sunucu."
+END
+
+OPTIONTIP:ConnectionTest
+"Modem ya da internet sağlayıcısı değiştirdikten sonra bağlantıyı yeniden sınar."
+END
+
+OPTIONTIP:CastShadows
+"Birlikler, binalar ve ağaçlar yere ve birbirine gölge düşürür."
+END
+
+OPTIONTIP:ShadowQuality
+"Gölge kenarlarının netliği. Düşük yumuşak ve kaba çizer; Işın İzlemeli her yakınlıkta keskin tutar."
+END
+
+OPTIONTIP:FlatShadows
+"Gerçek gölgesi olmayan birliklerin altında yassı koyu bir leke."
+END
+
+OPTIONTIP:InfantryShadows
+"Askerler yuvarlak leke yerine gerçek gölge düşürür. Düşen Gölgeler açık olmalı."
+END
+
+OPTIONTIP:ProjectileShadows
+"Uçan füze ve bombaların yerde gölgesi olur."
+END
+
+OPTIONTIP:PropShadows
+"Çitler, çöpler ve çalılar da gölge düşürür."
+END
+
+OPTIONTIP:ParticleShadows
+"Büyük duman ve toz bulutları yere yumuşak bir gölge düşürür."
+END
+
+OPTIONTIP:VolumetricSmoke
+"Duman, arkasındaki zemini, birlikleri ve dumanı kalınlığına göre koyulaştırır."
+END
+
+OPTIONTIP:CloudShadows
+"Geçen bulutların gölgesi zeminde kayar."
+END
+
+OPTIONTIP:TextureResolution
+"Yakından bakınca kaplamaların netliği. Düşük duvarları, araçları ve zemini bulanıklaştırır."
+END
+
+OPTIONTIP:MSAA
+"Model kenarlarındaki merdiven basamaklarını yumuşatır. 4x'ten sonra kenarlar pek değişmez."
+END
+
+OPTIONTIP:HDTextures
+"Bütün kaplamalar ve zemin iki kat ayrıntılı."
+END
+
+OPTIONTIP:DetailedModels
+"Yeniden yapılmış, daha ayrıntılı birlikler ve binalar. Diğer oyuncular kendi seçimini görür, herkesle oynayabilirsiniz."
+END
+
+OPTIONTIP:TextureFiltering
+"Uzaktaki zemini bulanık ve titrek yerine net tutar. Anizotropik 16x en netidir."
+END
+
+OPTIONTIP:KeepDetail
+"Büyük savaşta oyun yavaşlayınca efektler normalde azaltılır. İşaretlerseniz efektler tam kalır, kare hızı düşer."
+END
+
+OPTIONTIP:FullDetailAtDistance
+"Kameradan uzaktaki birlikler ve binalar hafif model yerine tam ayrıntıda kalır. En çok uzaktan bakınca görünür."
+END
+
+OPTIONTIP:LightingStyle
+"Reforged her haritaya aynı saatte daha güçlü güneş, daha derin gölge verir. Klasik, 2003'ün düz ışığıdır."
+END
+
+OPTIONTIP:Bloom
+"Ateş, patlama ve lazerlerin ne kadar parlak yandığı. Patlamalar ekranı beyazlatıyorsa kısın."
+END
+
+OPTIONTIP:MapLight
+"Uzun gölgelerle alçak bir ikindi güneşi, Klasik aydınlatmada daha sıcak ışık, alçak zeminde hafif pus."
+END
+
+OPTIONTIP:SunShafts
+"Güneş ışığı binalar ve ağaçlar arasındaki tozdan huzme huzme süzülür, en çok sabah ve akşam belli olur. Yüksek, Düşük'ten daha pürüzsüz huzme çizer."
+END
+
+OPTIONTIP:AmbientOcclusion
+"Köşeler ve tankların, binaların altındaki zemin koyulaşır; hiçbir şey havada duruyormuş gibi görünmez."
+END
+
+OPTIONTIP:HemiAmbient
+"Modeller yukarıdan gökten, aşağıdan zeminden ışık alır; tankın üstü altından açık görünür."
+END
+
+OPTIONTIP:InternalHdr
+"Ateş, patlama ve lazerler en parlak anında düz beyaza dönmek yerine rengini korur."
+END
+
+OPTIONTIP:TeamGlow
+"Birlik ve binalardaki takım rengi bölgeleri kendi renginde hafifçe parlar."
+END
+
+OPTIONTIP:Atmosphere
+"Uzaktaki zemin gökyüzünün rengine karışır, harita kenarının ötesinde gerçek bir gökyüzü görünür. Savaş sisi karanlık kalır."
+END
+
+OPTIONTIP:Weather
+"Haritaya göre yağmur, kum ya da kar, ağaçları ve dumanı büken rüzgâr. Yalnızca sizin ekranınız; birlikler aynı görür ve vurur."
+END
+
+OPTIONTIP:ShowProps
+"Haritadaki ağaçlar ve çalılar. Çatışma ve ağ oyunlarında hep görünürler."
+END
+
+OPTIONTIP:GroundFoliage
+"Çimenli zeminde otlar ve küçük bitkiler biter, rüzgârda sallanır. Yalnızca görüntüdür, birlikler içinden geçer."
+END
+
+OPTIONTIP:TerrainRelief
+"Zemindeki taşlar ve sırtlar güneşi yakalar. İki zemin buluştuğunda kum kayaların arasına dolar."
+END
+
+OPTIONTIP:GroundLighting
+"Zemindeki hafif açık-koyu desen tekrar eden karoları gizler."
+END
+
+OPTIONTIP:TreeSway
+"Ağaçlar ve çalılar rüzgârda eğilir."
+END
+
+OPTIONTIP:WaterStyle
+"Modern su dalga, kıyı ayrıntısı ve gemi arkasında köpük ekler. Klasik, oyunun ilk düz suyudur."
+END
+
+OPTIONTIP:SmoothWater
+"Su, kıyıda keskin bir çizgiyle bitmek yerine yavaşça kaybolur."
+END
+
+OPTIONTIP:WaterFoam
+"Nehir ve göllerde köpük ve kıyı boyunca köpük şeridi olur. Yalnızca Klasik suda."
+END
+
+OPTIONTIP:WaterSplashes
+"Suya düşen mermi ve cesetler su sıçratır, halkalar yayar. Yalnızca Klasik suda."
+END
+
+OPTIONTIP:WaterFftResolution
+"Modern sudaki dalgaların ince kırışıkları. Yüksek en incesini çizer."
+END
+
+OPTIONTIP:WaterRefractionQuality
+"Tam suyun altını dalgayla kırar, Basit berrak tutar, Kapalı suyu donuk yapar."
+END
+
+OPTIONTIP:MapAwareWaveHeading
+"Dalgalar kıyıya döner, adaların arkasında söner."
+END
+
+OPTIONTIP:UnderwaterClarity
+"Sığ kayalıklar ve batık yıkıntılar suyun altından görünür."
+END
+
+OPTIONTIP:Reflections
+"Suyun neyi yansıttığı. Kapalı yalnızca gök ve güneş parıltısını bırakır; Hibrit en çoğunu gösterir."
+END
+
+OPTIONTIP:WaterReflectionDetail
+"Yansımaların netliği."
+END
+
+OPTIONTIP:ParticleCap
+"Aynı anda kaç kıvılcım, duman ve alev olabileceği. Düşük büyük patlamaları seyreltir."
+END
+
+OPTIONTIP:Smoke
+"Dumanın ne kadar asılı kaldığı ve kalınlığı. Çok Kalın savaş alanını daha çok örter; Kapalı onu kaldırır, işaretler ve zehir bulutları kalır."
+END
+
+OPTIONTIP:DebrisTrails
+"Patlamalar arkasında duman bırakan parçalar savurur, enkazdan yanan şarapnel saçılır."
+END
+
+OPTIONTIP:ParticleBounce
+"Kıvılcım ve parçalar zemine gömülmek yerine yere düşüp seker."
+END
+
+OPTIONTIP:Firelight
+"Yangın ve patlamalar zemine, duvarlara ve birliklere titrek turuncu ışık vurur, en çok gece."
+END
+
+OPTIONTIP:HeatHaze
+"Yangınların üstünde, lazer ve mikrodalga ışınlarında, füze egzozunun arkasında hava titrer."
+END
+
+OPTIONTIP:SmokeFireLighting
+"Ateşin yanındaki duman onun turuncu ışığını alır."
+END
+
+OPTIONTIP:CloudStyle
+"Hacimsel seçenekte zehir ve radyasyon bulutları dalgalanıp akar. Tehlike alanı iki durumda da aynıdır."
+END
+
+OPTIONTIP:GroundMarks
+"Mermiler yanık, yıkılan binalar leke bırakır, palet izleri koyu kalır; yaklaşık dört dakikada silinirler."
+END
+
+OPTIONTIP:StructureCollapse
+"Yıkılan bina bir anda kaybolmak yerine yere gömülür."
+END
+
+OPTIONTIP:Ragdoll
+"Ölen askerler gevşeyip vuruşun ittiği yöne düşer. Yalnızca görüntüdür."
+END
+
+OPTIONTIP:ExtraAnimations
+"Binalar yapılırken iskelenin içinde yükselir."
+END
+
+OPTIONTIP:MasterVolume
+"Oyunun tamamını açar ya da kısar. Diğer sürgüler kendi aralarındaki dengeyi korur."
+END
+
+OPTIONTIP:MusicVolume
+"Müziğin ne kadar yüksek çaldığı."
+END
+
+OPTIONTIP:SFXVolume
+"Silahlar, patlamalar ve savaşın geri kalanı. Ortam seslerinin kendi sürgüsü var."
+END
+
+OPTIONTIP:VoiceVolume
+"Birlik cevapları, duyurular ve videolardaki konuşmalar."
+END
+
+OPTIONTIP:AmbientVolume
+"Kuşlar, rüzgâr, su ve kasaba uğultusu. Savaş yüksek, çevre sessiz kalsın istiyorsanız kısın."
+END
+
+OPTIONTIP:AudioDevice
+"Sesin çıktığı hoparlör ya da kulaklık. Varsayılan, kulaklık takınca Windows'u izler."
+END
+
+OPTIONTIP:SpeakerType
+"Kulaklık seçeneği sesleri arkanıza ve yanınıza yerleştirir; kulaklık takıyorsanız bunu seçin."
+END
+
+OPTIONTIP:MuteInBackground
+"Başka bir pencereye geçince oyun susar."
+END
+
+OPTIONTIP:IncomeSound
+"İkmal, petrol kuyusu ya da hacker para getirdiğinde çalan kasa sesi."
+END
+
+OPTIONTIP:SkipIntro
+"Oyun logo ve giriş videosu olmadan ana menüde açılır. Bir sonraki açılıştan itibaren."
+END
+
+OPTIONTIP:SkipCutscenes
+"Kampanya ve challenge videoları atlanır; brifing sesi yine çalar."
+END
+
+OPTIONTIP:LegacySound
+"2003'teki özgün ses karışımı; yeni mesafe, yankı ve savaş karışımı olmadan."
+END
+
+OPTIONTIP:DynamicMusic
+"Çatışma ve çevrim içi maçta yakında savaş başlayınca müzik sertleşir, bitince sakinleşir. Eski Ses kapalı olmalı."
+END
+
+OPTIONTIP:ScrollSpeed
+"Kameranın ekran kenarında, ok tuşlarıyla ve sağ tuşla sürüklerken kayma hızı."
+END
+
+OPTIONTIP:ZoomSpeed
+"Fare tekerleğinin bir çentiğinin ne kadar yakınlaştırdığı. 100 özgün oyundur."
+END
+
+OPTIONTIP:ZoomToCursor
+"Tekerlek ekranın ortası yerine imlecin olduğu yere yakınlaştırır."
+END
+
+OPTIONTIP:StartAtMaxZoom
+"Maç, kamera en uzaktayken başlar."
+END
+
+OPTIONTIP:CameraShake
+"Yakındaki nükleer ve büyük patlamalar kamerayı sarsar. Rahatsız ediyorsa kapatın."
+END
+
+OPTIONTIP:IdleWorkerCamera
+"Boştaki işçi tuşu kamerayı seçtiği işçiye de götürür."
+END
+
+OPTIONTIP:EdgeScrollWindowed
+"Pencereli modda da ekran kenarı kamerayı kaydırır. İkinci monitörde işe yarar."
+END
+
+OPTIONTIP:IsometricCamera
+"Uzaktan düz bakış: birlikler ekranın üstünde de altında da aynı boydadır."
+END
+
+OPTIONTIP:SnapCamera45
+"Kamera dönüşü sekiz 45 derecelik yönde durur. Serbest döndürmek için Shift'e basılı tutun. Kutu kapalıyken Ctrl'ye basılı tutarsan o dönüş oturur."
+END
+
+OPTIONTIP:DrawAnchor
+"Sağ tuşla kaydırmanın başladığı yeri işaretler."
+END
+
+OPTIONTIP:MoveAnchor
+"Kaydırma işareti imleci izler, uzun sürükleme durmadan hızlanmaz."
+END
+
+OPTIONTIP:Retaliation
+"Birlikleriniz saldırana karşılık verir. Kendi başlarına kovalamaya gitmesinler istiyorsanız kapatın."
+END
+
+OPTIONTIP:FormationDrag
+"Hareket ya da saldırarak ilerleme emri hazırken bir çizgi çekin, birlikler o çizgiye dizilir."
+END
+
+OPTIONTIP:AlternateMouse
+"Sağ tık emir verir, sol tık sadece seçer. Kapatırsanız emir sol tıkla verilir."
+END
+
+OPTIONTIP:DoubleClickAttackMove
+"Yere çift tıklayınca birlikler oraya gider ve bölgeyi korur."
+END
+
+OPTIONTIP:DragTolerance
+"Tıklamanın sürüklemeye dönmesi için farenin ne kadar oynaması gerektiği. Seçim kutusu yanlışlıkla açılıyorsa artırın."
+END
+
+OPTIONTIP:BuildWithoutWorker
+"Hiçbir şey seçili değilken çubuk işçilerin binalarını gösterir, en yakın boştaki işçi gidip yapar."
+END
+
+OPTIONTIP:GridBuild
+"Binalar ızgaraya oturur; göz kararı konan iki bina arasında birliklerin geçemeyeceği boşluk kalmaz."
+END
+
+OPTIONTIP:SnapBuildNeighbour
+"Başka bir binanın hemen yanına konan bina ona yapışır."
+END
+
+OPTIONTIP:NudgeBuild
+"Dolu yere konan bina kırmızıya dönmek yerine en yakın boş yere kayar."
+END
+
+OPTIONTIP:SnapBuild45
+"Yerleştirirken döndürülen bina sekiz 45 derecelik yönde durur; düz duvar ve savunma için."
+END
+
+OPTIONTIP:ChromaLighting
+"Razer klavye ve fareler maç sırasında komuta çubuğunu, elektriği ve parayı ışıkla gösterir."
+END
+
+OPTIONTIP:HudLayout
+"Reforged; sekmeli, üretim listeli, güç tepsili alt çubuktur. Klasik 2003 çubuğudur; Red Alert Tarzı inşayı yan panele taşır, Red Alert 2 tuşlarını kullanır. Tuş Izgarası komutları klavye gibi dizer, her biri kendi harfinde."
+END
+
+OPTIONTIP:MinimapSize
+"Mini haritayı sol alt köşeden savaş alanına doğru büyüterek çizer."
+END
+
+OPTIONTIP:NetBox
+"Sağ üstte maç saati ve kare hızını gösteren kutu. Kapalıyken süper silah sayaçları köşeye çıkar."
+END
+
+OPTIONTIP:AllyViews
+"Müttefiklerinin kameraları mini haritada kendi renklerinde ince çerçeveler, fareleri noktalar olarak görünür. Kapalıyken seninki de gönderilmez."
+END
+
+OPTIONTIP:IncomeReadout
+"Son yarım dakikada kazandığın para, komuta çubuğunda paranın yanında. Dakikalık, saniyelikte yuvarlanıp kaybolan yavaş bir ikmal hattını da gösterir."
+END
+
+OPTIONTIP:HudWidth
+"Çok geniş ekranda arayüzü ortaya toplar, çubuk gözünüzün önünde kalır."
+END
+
+OPTIONTIP:MenuTransitionSpeed
+"Menülerin kayma ve solma hızı. Menülerde daha hızlı ilerlemek için artırın."
+END
+
+OPTIONTIP:HealthBars
+"Akıllı; hasarlı her şeyin, seçili birliklerin ve imlecin altındakinin üstünde çubuk gösterir. Yalnızca Seçili özgün oyundur."
+END
+
+OPTIONTIP:PlayerColors
+"Siz/Dost/Düşman sizi maviye, dostları yeşile, düşmanları kırmızıya boyar. Yalnızca sizin ekranınız değişir."
+END
+
+OPTIONTIP:SelectionOutlines
+"Seçili her birliğin altında sahibinin renginde bir halka, seçili binanın çevresinde bir çizgi."
+END
+
+OPTIONTIP:OrderLines
+"Seçili her birlikten gittiği yere, sıradaki tüm ara noktalardan geçen bir çizgi."
+END
+
+OPTIONTIP:HitFlash
+"Vurulan birlik ya da bina kırmızı yanıp söner, neyin ateş altında olduğunu görürsünüz."
+END
+
+OPTIONTIP:DamageNumbers
+"Her vuruşun hasarı hedefin üstünde kırmızı yükselir."
+END
+
+OPTIONTIP:BehindBuilding
+"Binanın arkasında kalan birlik binanın içinden renkli bir siluet olarak görünür."
+END
+
+OPTIONTIP:HealthBarColors
+"Çubuklar cana göre yeşilden kırmızıya döner ya da sahibinin rengini alır."
+END
+
+OPTIONTIP:AircraftAltitudeLine
+"Uçan her uçaktan yere inen ince çizgi, uçağın asıl yerini ve yüksekliğini gösterir."
+END
+
+OPTIONTIP:EmptyBuildingPips
+"İçinde kimse olmayan binaların üstünde boş yuvalar görünür."
+END
+
+OPTIONTIP:Language
+"Menülerin, emirlerin ve altyazıların dili. Sesler kurulduğu gibi kalır."
+END
+
+OPTIONTIP:GameSpeedMissions
+"Kampanya ve meydan okuma görevlerinin hızı. 1.0x özgün oyundur; çatışmanın hızı lobide seçilir."
+END
+
+OPTIONTIP:SaveCamera
+"Kamera hareketleriniz tek oyunculu ve çatışma tekrarlarına kaydedilir."
+END
+
+OPTIONTIP:UseCamera
+"Tekrar, serbest kamera yerine oyuncunun kaydettiği kamerayı izler."
+END
+
+OPTIONTIP:Look
+"Klasik, oyunun 2003'teki görünümüdür. Reforged daha net çizimler, güneş gölgeleri, yeni ışık ve efektler ekler, alttaki kutuları açar."
+END
+
+OPTIONTIP:Quality
+"Sol en hızlısı, sağ en güzeli; dört hazır ayar sürgünün üstündeki noktalardır. Önce sürgüyü çekin, isterseniz sonra tek tek kutuları değiştirin."
+END
+
+// Menu redesign package 10, game lists: Custom games and the LAN lobby, their rows, the picked game, the
+// Host Game, Join Game and Direct Connect boxes.  GUI:LANLobby is EA's, above.
+GUI:LocalNetwork
+"Yerel ağ"
+END
+
+GUI:LobbyPlayerName
+"Oyuncu adı"
+END
+
+GUI:LobbyModeClassic
+"Klasik"
+END
+
+GUI:LobbyGeneratedIsland
+"Üretilmiş ada"
+END
+
+GUI:LobbyGeneratedBasin
+"Üretilmiş çanak"
+END
+
+GUI:LobbyGeneratedLanes
+"Üretilmiş yollar"
+END
+
+GUI:LobbyOtherBuild
+"Başka sürüm"
+END
+
+GUI:LobbyPassword
+"Şifre"
+END
+
+GUI:LobbyEmptyOnline
+"%ls sunucusunda açık oyun yok. Bir tane kur."
+END
+
+GUI:LobbyEmptyLan
+"Bu ağda henüz oyun yok. Bir tane kur."
+END
+
+GUI:LobbyHintJoin
+"Enter seçili oyuna katılır"
+END
+
+GUI:LobbyHintHost
+"Katılacak oyun yok"
+END
+
+GUI:LobbyPickedGame
+"Seçili oyun"
+END
+
+GUI:LobbyHostOf
+"Kurucu %ls"
+END
+
+GUI:LobbyOpenSeats
+"%d boş yer"
+END
+
+GUI:LobbyWinsLosses
+"Galibiyet-mağlubiyet"
+END
+
+GUI:LobbyJoinGame
+"Oyuna katıl"
+END
+
+GUI:LobbyFieldName
+"Oyun adı"
+END
+
+GUI:HostQuestion
+"%ls odası, %ls"
+END
+
+GUI:PasswordHint
+"Boş bırakırsan oyun açık olur"
+END
+
+GUI:LimitArmiesLine
+"Yalnız ABD, Çin ve GLA, general orduları yok"
+END
+
+GUI:JoinPasswordLine
+"Bu oyun şifre istiyor"
+END
+
+GUI:DirectConnectQuestion
+"Bir arkadaşınla adresle oyna"
+END
+
+GUI:YourName
+"Adın"
+END
+
+GUI:YourAddress
+"Senin adresin"
+END
+
+GUI:TheirAddress
+"Onun adresi"
+END
+
+GUI:AddressHint
+"Bunu arkadaşına ver"
+END
+
+GUI:DirectConnectNoAddress
+"Önce onun adresini yaz"
+END
+
+// Menu redesign package 12, single player: Generals' Challenge, the replay list, Load Game, the Save
+// Replay and Save / Load boxes.
+GUI:SPChallengeTitle
+"Generallerin Meydan Okuması"
+END
+
+GUI:SPChooseGeneral
+"Generalini seç"
+END
+
+GUI:SPSideUSA
+"ABD"
+END
+
+GUI:SPSideChina
+"Çin"
+END
+
+GUI:SPSideGLA
+"GLA"
+END
+
+GUI:SPTactics
+"Taktik"
+END
+
+GUI:SPStationed
+"Üssü"
+END
+
+GUI:SPTheChallenge
+"Meydan okuma"
+END
+
+GUI:SPBattles
+"%d savaş, sonuncusu %s"
+END
+
+GUI:SPLocationUnknown
+"Yeri bilinmiyor"
+END
+
+GUI:SPYourGeneral
+"Generalin"
+END
+
+GUI:SPThisGeneral
+"Bu general"
+END
+
+GUI:SPBattleInOrder
+"Savaş, sırayla"
+END
+
+GUI:SPDifficulty
+"Zorluk"
+END
+
+GUI:SPPickedOnMenu
+"ana menüde seçildi"
+END
+
+GUI:SPPickedOnMenu_Short
+"ana menü"
+END
+
+GUI:SPFinalBattle
+"Son savaş"
+END
+
+GUI:SPFinalBattle_Short
+"Son"
+END
+
+GUI:SPArmyAirForce
+"Hava Kuvvetleri"
+END
+
+GUI:SPArmyAirForce_Short
+"Hava K."
+END
+
+GUI:SPArmyToxin
+"Toksin"
+END
+
+GUI:SPArmyNuke
+"Nükleer"
+END
+
+GUI:SPArmySuperweapon
+"Süper Silah"
+END
+
+GUI:SPArmyTank
+"Tank"
+END
+
+GUI:SPArmyLaser
+"Lazer"
+END
+
+GUI:SPArmyStealth
+"Gizlilik"
+END
+
+GUI:SPArmyInfantry
+"Piyade"
+END
+
+GUI:SPArmyDemolition
+"Yıkım"
+END
+
+GUI:SPReplays
+"Tekrarlar"
+END
+
+GUI:SPReplayCount
+"%d tekrar"
+END
+
+GUI:SPName
+"Ad"
+END
+
+GUI:SPRecorded
+"Kayıt"
+END
+
+GUI:SPMap
+"Harita"
+END
+
+GUI:SPPlayers
+"Oyuncu"
+END
+
+GUI:SPLength
+"Süre"
+END
+
+GUI:SPVersion
+"Sürüm"
+END
+
+GUI:SPOlder
+"Eski"
+END
+
+GUI:SPOlderLine
+"Eski: başka sürümle kaydedildi, düzgün oynamayabilir"
+END
+
+GUI:SPSpeed
+"Hız"
+END
+
+GUI:SPGame
+"Oyun"
+END
+
+GUI:SPEnded
+"Bitiş"
+END
+
+GUI:SPThisBuild
+", bu sürüm"
+END
+
+GUI:SPOlderBuild
+", eski"
+END
+
+GUI:SPMultiplayer
+"Çok oyunculu"
+END
+
+GUI:SPSinglePlayer
+"Tek oyunculu"
+END
+
+GUI:SPPlayedOut
+"Sonuna kadar"
+END
+
+GUI:SPQuitEarly
+"Erken ayrıldı"
+END
+
+GUI:SPOutOfSync
+"Eşleşme bozuldu"
+END
+
+GUI:SPLeft
+"Ayrıldı"
+END
+
+GUI:SPTeam
+"Takım %d"
+END
+
+GUI:SPCopyToDesktop
+"Masaüstüne at"
+END
+
+GUI:SPCopyToDesktop_Short
+"Kopyala"
+END
+
+GUI:SPDelete
+"Sil"
+END
+
+GUI:SPWatchReplay
+"Tekrarı izle"
+END
+
+GUI:SPWatchReplay_Short
+"İzle"
+END
+
+GUI:SPSaveCount
+"%d kayıtlı oyun"
+END
+
+GUI:SPCampaign
+"Sefer"
+END
+
+GUI:SPMission
+"Görev"
+END
+
+GUI:SPKind
+"Tür"
+END
+
+GUI:SPSaved
+"Kayıt"
+END
+
+GUI:SPKindSaved
+"Elle kayıt"
+END
+
+GUI:SPKindMissionStart
+"Görev başı"
+END
+
+GUI:SPLegendMissionStart
+"Görev başı: oyunun, görev açılırken aldığı kayıt"
+END
+
+GUI:SPLegendOlder
+"Eski: bu sürümün okuyamadığı bir sürümle yazıldı, yüklenmez"
+END
+
+GUI:SPDone
+"Bitti"
+END
+
+GUI:SPThisSave
+"Bu kayıt"
+END
+
+GUI:SPAhead
+"Sırada"
+END
+
+GUI:SPMissionOf
+"Görev %d / %d"
+END
+
+GUI:SPSavedByYou
+"Elle kaydettin"
+END
+
+GUI:SPLoads
+"Yüklenir"
+END
+
+GUI:SPLoadsYes
+"Evet, bu sürüm"
+END
+
+GUI:SPLoadsNo
+"Hayır, eski sürüm"
+END
+
+GUI:SPPlayedFor
+"Oynanan"
+END
+
+GUI:SPFile
+"Dosya"
+END
+
+GUI:SPCampaignZH
+"Zero Hour %s"
+END
+
+GUI:SPCampaignGenerals
+"Generals %s"
+END
+
+GUI:SPCampaignChallenge
+"Meydan: %s"
+END
+
+GUI:SPSkirmish
+"Çatışma"
+END
+
+GUI:SPWontLoad
+"Eski bir sürümle yazıldı. Bu sürüm okuyamıyor."
+END
+
+GUI:SPNoPreview
+"Önizleme yok"
+END
+
+GUI:SPNewSave
+"Yeni kayıt"
+END
+
+GUI:SPSaveLoad
+"Kaydet / Yükle"
+END
+
+GUI:SPHintEscEnterSaves
+"Esc vazgeçer, Enter kaydeder"
+END
+
+GUI:ReplayBadName
+"Bu ad dosya adı olamaz. / \\ : * ? \" < > | işaretlerini çıkarın."
+END
+
+// Menu redesign package 11, online self: the ladder's side column, the short column heads, the player
+// card's foot hint and its short heads
+
+GUI:OnlineLadderNextRank
+"SONRAKİ RÜTBE"
+END
+
+GUI:OnlineLadderNextRank_Short
+"SONRAKİ"
+END
+
+GUI:OnlineLadderNextAt
+"%ls için %ls"
+END
+
+GUI:OnlineLadderToGo
+"%ls kaldı"
+END
+
+GUI:OnlineLadderPlacement
+"YERLEŞTİRME"
+END
+
+GUI:OnlineLadderGamesToGo
+"%d maç kaldı"
+END
+
+GUI:OnlineLadderWins_Short
+"GAL."
+END
+
+GUI:OnlineLadderLosses_Short
+"MAĞ."
+END
+
+GUI:OnlineLadderWinPct_Short
+"KAZ. %%"
+END
+
+GUI:OnlineCardByAI_Short
+"Bot ordusuna göre"
+END
+
+GUI:OnlineCardColAI_Short
+"BOT ELO"
+END
+
+GUI:OnlineCardEsc
+"Esc kapatır"
+END
+
+// Menu redesign package F4, friends on screen: the friends box's rows, its name field's lines, the
+// invite on a friend's menu, the toast and its keys, what the service refuses
+
+GUI:FriendsOnline
+"%d çevrimiçi"
+END
+
+GUI:FriendRequest
+"İSTEK"
+END
+
+GUI:FriendRequestSent
+"Gönderildi"
+END
+
+GUI:InARoom
+"Odada · %s"
+END
+
+GUI:InAMatch
+"Maçta"
+END
+
+GUI:InTheLobby
+"Lobide"
+END
+
+GUI:FriendInvite
+"Davet et"
+END
+
+GUI:FriendRequestSentTo
+"%s adlı oyuncuya arkadaşlık isteği gönderildi."
+END
+
+GUI:FriendInviteSentTo
+"%s davet edildi."
+END
+
+GUI:FriendInvites
+"%s seni davet ediyor"
+END
+
+GUI:FriendJoin
+"Katıl"
+END
+
+GUI:FriendDecline
+"Reddet"
+END
+
+GUI:FriendInviteTitle
+"Davet"
+END
+
+GUI:FriendLeaveRoom
+"Katılmak için bu odadan çıkılsın mı?"
+END
+
+GUI:FriendError
+"İşlem yapılamadı."
+END
+
+GUI:FriendError_not_found
+"Bu adda oyuncu yok."
+END
+
+GUI:FriendError_already
+"Zaten listende."
+END
+
+GUI:FriendError_full
+"Arkadaş listen dolu."
+END
+
+GUI:FriendError_rate
+"Çok fazla istek. Bir dakika sonra dene."
+END
+
+GUI:FriendError_offline
+"Oyuncu çevrimdışı."
+END
+
+GUI:FriendError_inmatch
+"Oyuncu maçta."
+END
+
+GUI:FriendError_nogame
+"Oda kapandı."
+END
+
+GUI:FriendError_unavailable
+"Arkadaşlar şu an kullanılamıyor."
+END
+
+GUI:FriendErrorRoomFull
+"Oda dolu."
+END
+
+GUI:FriendErrorBuild
+"Bu oda oyunun başka bir sürümünü oynuyor."
+END
+
+// Menu redesign package 7, the pickers
+GUI:MapPlayersCount
+"%d oyuncu"
+END
+
+GUI:MapPlayersChip
+"%d OYUNCU"
+END
+
+GUI:MapSupplies
+"%d ikmal"
+END
+
+GUI:MapTech
+"%d teknoloji"
+END
+
+GUI:MapMedalEasy
+"KOLAY"
+END
+
+GUI:MapMedalMedium
+"ORTA"
+END
+
+GUI:MapMedalHard
+"ZOR"
+END
+
+GUI:MapMedalHardMax
+"ZOR x%d"
+END
+
+GUI:MapNotWon
+"HENÜZ KAZANILMADI"
+END
+
+GUI:MapNextEasy
+"Sıradaki: Kolay"
+END
+
+GUI:MapNextMedium
+"Sıradaki: Orta"
+END
+
+GUI:MapNextHard
+"Sıradaki: Zor"
+END
+
+GUI:MapNextHardMax
+"Sıradaki: Zor x%d"
+END
+
+GUI:MapNextAll
+"Bütün madalyalar alındı"
+END
+
+GUI:MapMedalLegend
+"Madalya: en iyi zaferiniz; bir Kolay, Orta ya da Zor rakibe, ya da her koltukta Zor (x7)"
+END
+
+GUI:MapMedalLegend_Short
+"Madalya: en iyi zafer; Kolay, Orta, Zor ya da her koltukta Zor (x7)"
+END
+
+GUI:MapHintAccept
+"Kabul etmek için haritaya çift tıklayın"
+END
+
+GUI:MapHintAccept_Short
+"Kabul için çift tıklayın"
+END
+
+GUI:MapHintAcceptType
+"Kabul etmek için harita türüne çift tıklayın"
+END
+
+GUI:MapHintAcceptType_Short
+"Kabul için çift tıklayın"
+END
+
+GUI:MapStyleTag
+"TARZ"
+END
+
+GUI:RandomMapName
+"Rastgele harita"
+END
+
+GUI:RandomMapStyleOf
+"%s tarzı"
+END
+
+GUI:RandomMapSpots
+"%d başlangıç noktası"
+END
+
+GUI:RandomMapSpotsLine
+"Noktalar harita kurulunca yerleşir; her Kabul yeni bir harita kurar."
+END
+
+GUI:RandomTabStatsOff
+"istatistik kaydında kapalı"
+END
+
+GUI:MapTenantRandom
+"RASTGELE HARİTA"
+END
+
+GUI:MapTenantRandomLine
+"Bu odaya yeni bir harita"
+END
+
+GUI:MapTenantCount
+"%d harita"
+END
+
+GUI:MapTenantCountOne
+"%d harita"
+END
+
+GUI:MapNoneOwn
+"KENDİ HARİTANIZ YOK"
+END
+
+GUI:MapAddOwn
+"KENDİ HARİTANIZI EKLEYİN"
+END
+
+GUI:MapFolderLine
+"Eklediğiniz haritalar buraya gider: %s"
+END
+
+GUI:FactionPickInDraw
+"Kurada %d / %d"
+END
+
+GUI:FactionPickTheDraw
+"KURA"
+END
+
+GUI:FactionPickOfArmies
+"/ %d ordu"
+END
+
+GUI:FactionPickInTheDraw
+"KURADAKİLER"
+END
+
+GUI:FactionPickCustomLine
+"Rastgele, işaretli ordulardan birini oynar."
+END
+
+GUI:FactionPickAllLine
+"Türkiye kuraya girmez; eklemek için Özel Seçim'de işaretleyin."
+END
+
+GUI:FactionPickTurkiyeLeft
+"Düz Rastgele Türkiye'yi hiç seçmez. Eklemek için işaretleyin."
+END
+
+GUI:FactionPickExperimental
+"DENEYSEL"
+END
+
+GUI:FactionPickObserverHead
+"Kurada değil"
+END
+
+GUI:FactionPickObserverLine
+"Maçı oynamadan izle."
+END
+
+GUI:FactionPickObserverMore
+"Gözlemci bütün haritayı ve her oyuncunun ordusunu görür."
+END
+
+GUI:FactionPickFeatures
+"ÖZELLİKLER"
+END
+
+GUI:FactionPickOthers
+"DİĞER %s ORDULARI"
+END
+
+GUI:FactionPickHintPlay
+"Oynamak için orduya çift tıklayın · Enter onaylar · Esc geri döner"
+END
+
+GUI:FactionPickHintPlay_Short
+"Çift tıkla oyna · Esc geri"
+END
+
+GUI:FactionPickHintTick
+"İşaretlemek için orduya tıklayın · Enter onaylar · Esc geri döner"
+END
+
+GUI:FactionPickHintTick_Short
+"Tıkla işaretle · Esc geri"
+END
+
+// Team vs AI on the hub's Play vs AI card: the Team fact, the search, the party and its LEAVE, the mode's word on
+// a party invite's toast
+
+GUI:OnlineHubTeamLabel
+"Takım"
+END
+
+GUI:OnlineHubFindTeam
+"Takım bul"
+END
+
+GUI:OnlineHubCancelSearch
+"Vazgeç"
+END
+
+GUI:OnlineHubFindingTeam
+"Takım aranıyor · %s · %d:%02d"
+END
+
+GUI:OnlineHubParty
+"Grup"
+END
+
+GUI:OnlineHubLeaveParty
+"Ayrıl"
+END
+
+GUI:GameModeTeamAI
+"BİLGİSAYARA KARŞI TAKIM"
+END
+
+GUI:OnlineAIAsking
+"Maç başlatılıyor..."
+END
+
+GUI:OnlineAIStillWaiting
+"Sunucu henüz yanıt vermedi, bekleniyor."
+END
+
+GUI:OnlineInviteToParty
+"Gruba davet et"
+END
+
+GUI:OnlineInParty
+"Bir gruptasın. Hızlı maç tek kişilik."
 END

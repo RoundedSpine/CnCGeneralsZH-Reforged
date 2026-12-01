@@ -63,7 +63,7 @@ const Real SCORE_STRIP_MAX = 120.0f;				///< and no taller than this under its l
 const Real SCORE_STRIP_BANDS = 48.0f;				///< the strip's bands never less: its marker lanes go first, then the strip
 
 /// -online, after a Quick Match or Play vs AI: the rating card under the two seat cards (both are 1v1),
-/// over the chat or the box on how the AI rating moves, which keep the chat's place from SCORE_CHAT_TOP
+/// over the chat's place from SCORE_CHAT_TOP
 const Real SCORE_RATING_TOP = 362.0f;
 const Real SCORE_RATING_BOTTOM = 590.0f;
 
@@ -364,5 +364,53 @@ inline std::vector< Int > ScoreScreen_incomePerMinute( const std::vector< Unsign
 	}
 	return income;
 }
+
+/** The income beside the money on the command bar (the IncomeReadout option), counted the way the
+	* chart above counts it: one player's money earned so far, read once a second, the last half minute
+	* kept, the rate over it per `unitFrames`.  A span shorter than the half minute is shared over the
+	* whole of it, so the first truck of a match reads as a trickle and not a fortune.  A reading older
+	* than the last one (a new match) starts the count again. */
+struct IncomeReadings
+{
+	enum { WINDOW_SECONDS = 30, MOST = WINDOW_SECONDS + 1 };
+
+	UnsignedInt frame[ MOST ];
+	Int earned[ MOST ];
+	Int count;
+
+	IncomeReadings() : count( 0 ) {}
+
+	void clear( void ) { count = 0; }
+
+	void sample( UnsignedInt now, Int total, UnsignedInt framesPerSecond )
+	{
+		if( count > 0 && now < frame[ count - 1 ] )
+			count = 0;
+		if( count > 0 && now - frame[ count - 1 ] < framesPerSecond )
+			return;
+		if( count == MOST )
+		{
+			for( Int each = 1; each < MOST; each++ )
+			{
+				frame[ each - 1 ] = frame[ each ];
+				earned[ each - 1 ] = earned[ each ];
+			}
+		}
+		else
+			count++;
+		frame[ count - 1 ] = now;
+		earned[ count - 1 ] = total;
+	}
+
+	Int rate( UnsignedInt unitFrames, UnsignedInt framesPerSecond ) const
+	{
+		if( count < 2 )
+			return 0;
+		const UnsignedInt held = frame[ count - 1 ] - frame[ 0 ];
+		const UnsignedInt span = max( held, (UnsignedInt)WINDOW_SECONDS * framesPerSecond );
+		const Int came = max( earned[ count - 1 ] - earned[ 0 ], 0 );
+		return (Int)( ( (Int64)came * unitFrames + span / 2 ) / span );
+	}
+};
 
 #endif // _SCORESCREENLAYOUT_H_

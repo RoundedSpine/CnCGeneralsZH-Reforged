@@ -261,7 +261,7 @@ static void fitChildren( ControlBar *bar, GameWindow *window, const IRegion2D &f
 	* `to`'s top left: a Classic pane (the construction timer, the beacon, the portrait) on a sidebar
 	* cell of another shape keeps its own shape. */
 //-------------------------------------------------------------------------------------------------
-static void fitWindowTree( ControlBar *bar, GameWindow *window, const IRegion2D &to )
+void ControlBar_fitWindowTree( ControlBar *bar, GameWindow *window, const IRegion2D &to )
 {
 	if( window == NULL )
 		return;
@@ -271,6 +271,17 @@ static void fitWindowTree( ControlBar *bar, GameWindow *window, const IRegion2D 
 		return;
 	const Real s = MIN( (Real)to.width() / from.width(), (Real)to.height() / from.height() );
 	fitChildren( bar, window, from, to.lo, s );
+}
+
+//-------------------------------------------------------------------------------------------------
+void ControlBar_standPowerOnEnd( GameWindow *power )
+{
+	GameWinDrawFunc vertical = TheFunctionLexicon ? TheFunctionLexicon->gameWinDrawFunc( NAMEKEY( "W3DPowerDrawV" ) ) : NULL;
+	if( power != NULL && vertical != NULL && power->winGetDrawFunc() != vertical )
+	{
+		s_classicPowerDraw = power->winGetDrawFunc();
+		power->winSetDrawFunc( vertical );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -524,6 +535,7 @@ void ControlBar::restoreClassicWindows( void )
 	m_sidebarHidden.clear();
 
 	restoreClassicKeys();
+	ControlBar_restoreKeyGridKeys();
 	if( s_moneySaved )
 	{
 		TextData *text = moneyText( barWindow( "MoneyDisplay" ) );
@@ -649,21 +661,21 @@ void ControlBar::layoutSidebar( void )
 		lamp.hi.y = hud.radar.lo.y + size.y;
 		placeWindowAt( m_radarAttackGlowWindow, lamp );
 	}
-	// the General button keeps its own seat; Sat and Onar take the two left of it (Sidebar_layout)
+	// The General button only while there is something to spend (the owner's, 2026-11-20): the powers
+	// fire from the wing and the W tab, so the key stands in its seat beside Sat and Onar, its star
+	// flashing (getStarImage), only while the player has points or a talent pick waiting, and a click
+	// opens the General's Powers window as Ctrl+G does.  updateSidebarGeneralKey shows and hides it;
+	// setControlBarSchemeByPlayer hides it as this does
 	wearSidebarKey( SIDEBAR_KEY_GENERAL );
 	placeWindowAt( barWindow( "ButtonGeneral" ), hud.generalButton );
+	hideForSidebar( barWindow( "ButtonGeneral" ) );
 
 	// the power bar stood on end down the sidebar's left edge (W3DPowerDrawV, lane D)
 	GameWindow *power = barWindow( "PowerWindow" );
 	if( power != NULL )
 	{
 		placeWindowAt( power, hud.powerRail );
-		GameWinDrawFunc vertical = TheFunctionLexicon ? TheFunctionLexicon->gameWinDrawFunc( NAMEKEY( "W3DPowerDrawV" ) ) : NULL;
-		if( vertical != NULL && power->winGetDrawFunc() != vertical )
-		{
-			s_classicPowerDraw = power->winGetDrawFunc();
-			power->winSetDrawFunc( vertical );
-		}
+		ControlBar_standPowerOnEnd( power );
 	}
 
 	// the blockers: the radar's covers the sidebar, the production plate's the strip
@@ -692,9 +704,9 @@ void ControlBar::layoutSidebar( void )
 	IRegion2D buttons = hud.strip;
 	buttons.lo.x = hud.stripButtons[ 0 ].lo.x;
 	buttons.hi.x = hud.stripButtons[ HUD_STRIP_BUTTONS - 1 ].hi.x;
-	fitWindowTree( this, m_contextParent[ CP_UNDER_CONSTRUCTION ], buttons );
-	fitWindowTree( this, m_contextParent[ CP_OCL_TIMER ], buttons );
-	fitWindowTree( this, m_contextParent[ CP_BEACON ], buttons );
+	ControlBar_fitWindowTree( this, m_contextParent[ CP_UNDER_CONSTRUCTION ], buttons );
+	ControlBar_fitWindowTree( this, m_contextParent[ CP_OCL_TIMER ], buttons );
+	ControlBar_fitWindowTree( this, m_contextParent[ CP_BEACON ], buttons );
 
 	//
 	// The selection card, welded to the strip: the right HUD covers the card, so a click on any of it
@@ -768,63 +780,16 @@ void ControlBar::layoutSidebar( void )
 	if( !m_multiSelectTiles.empty() )
 		layoutMultiSelectTiles( (Int)m_multiSelectTiles.size() );
 
-	//
-	// The idle keys, the army key and the beacon key in a row on the strip, from x 1100 at 1920.  A 4:3
-	// strip has no room left beside the commands, so there the row stands above the strip's right end.
-	//
-	// ponytail: above the strip it may meet the superweapon timers' lowest row; phase 4 tunes 4:3 and 5:4
-	static const char *const rowNames[] =
+	// No idle keys and no beacon key on the sidebar (the owner's, 2026-11-20): the worker, infantry,
+	// vehicle and aircraft keys, the army key and the beacon key are hidden, their hotkeys the command
+	// map's.  setControlBarSchemeByPlayer's showIdleButtons hides the idle ones the same way
+	static const char *const keyNames[] =
 	{
-		"ButtonIdleWorker", "ButtonIdleInfantry", "ButtonIdleVehicle", "ButtonIdleAircraft", "ButtonSelectArmy", "ButtonPlaceBeacon"
+		"ButtonIdleWorker", "ButtonIdleInfantry", "ButtonIdleVehicle", "ButtonIdleAircraft", "ButtonSelectArmy",
+		"ButtonPlaceBeacon"
 	};
-	enum { ROW_COUNT = sizeof( rowNames ) / sizeof( rowNames[ 0 ] ) };
-	// each 36 high at 1080, centred on the strip, and as wide as its own art makes it (Reforged's 54x35
-	// comes to 56, retail's 34x24 to 51), the commands' gap between them: six to 356, which a 16:10
-	// strip still has room for
-	GameWindow *row[ ROW_COUNT ];
-	Int rowW[ ROW_COUNT ];
-	Int count = 0;
-	const Int size = MAX( 8, REAL_TO_INT( 36 * hud.scale + 0.5f ) );
-	const Int gap = hud.stripButtons[ 1 ].lo.x - hud.stripButtons[ 0 ].hi.x;
-	Int need = 0;
-	for( Int i = 0; i < ROW_COUNT; i++ )
-	{
-		GameWindow *win = barWindow( rowNames[ i ] );
-		ICoord2D extent = { 0, 0 };
-		if( win != NULL )
-			win->winGetSize( &extent.x, &extent.y );
-		// a scheme without a seat for one of them sizes it to nothing (ControlBarScheme::init)
-		if( win == NULL || extent.x <= 0 || extent.y <= 0 )
-			continue;
-		const Image *art = GadgetButtonGetEnabledImage( win );
-		if( art != NULL && art->getImageWidth() > 0 && art->getImageHeight() > 0 )
-			rowW[ count ] = ( size * art->getImageWidth() + art->getImageHeight() / 2 ) / art->getImageHeight();
-		else
-			rowW[ count ] = size * extent.x / extent.y;
-		need += ( count > 0 ? gap : 0 ) + rowW[ count ];
-		row[ count++ ] = win;
-	}
-	ICoord2D rowAt;
-	if( hud.stripSpare.width() >= need )
-	{
-		rowAt.x = MIN( MAX( hud.area.lo.x + REAL_TO_INT( 1100 * hud.scale ), hud.stripSpare.lo.x ), hud.stripSpare.hi.x - need );
-		rowAt.y = hud.strip.lo.y + ( hud.strip.height() - size ) / 2;
-	}
-	else
-	{
-		rowAt.x = hud.play.hi.x - gap - need;
-		rowAt.y = hud.strip.lo.y - gap - size;
-	}
-	for( Int i = 0; i < count; i++ )
-	{
-		IRegion2D cell;
-		cell.lo.x = rowAt.x;
-		cell.lo.y = rowAt.y;
-		cell.hi.x = cell.lo.x + rowW[ i ];
-		cell.hi.y = cell.lo.y + size;
-		placeWindowAt( row[ i ], cell );
-		rowAt.x = cell.hi.x + gap;
-	}
+	for( Int i = 0; i < (Int)( sizeof( keyNames ) / sizeof( keyNames[ 0 ] ) ); i++ )
+		hideForSidebar( barWindow( keyNames[ i ] ) );
 
 	// what the sidebar has no place for
 	static const char *const hiddenNames[] =
@@ -839,6 +804,24 @@ void ControlBar::layoutSidebar( void )
 	// the tabs, the cameos and the arrows (lane C), then the radar into its box
 	Sidebar_layout( hud );
 	fitRadarToMap( TRUE );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The sidebar's General key in its seat while the local player has science points or a talent pick
+	* waiting, gone otherwise (layoutSidebar placed it and put it on the hidden list, so the Classic bar
+	* gets it back whatever this left it as).  Called from Sidebar_update, the client pass. */
+//-------------------------------------------------------------------------------------------------
+void ControlBar::updateSidebarGeneralKey( void )
+{
+	if( !m_sidebarLayout )
+		return;
+	GameWindow *win = barWindow( "ButtonGeneral" );
+	Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : NULL;
+	if( win == NULL || player == NULL )
+		return;
+	const Bool spend = player->getSciencePurchasePoints() > 0 || player->hasTalentWaiting();
+	if( spend == win->winIsHidden() )
+		win->winHide( !spend );
 }
 
 //-------------------------------------------------------------------------------------------------

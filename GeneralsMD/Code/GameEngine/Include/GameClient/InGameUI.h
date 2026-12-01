@@ -425,6 +425,7 @@ public:  // ********************************************************************
 	virtual Bool isMessagesOn( void ) { return m_messagesOn; }	///< are the display messages on
 	void freeMessageResources( void );				///< empty the message list
 	Color getMessageColor(Bool altColor) { return (altColor)?m_messageColor2:m_messageColor1; }
+	Int getMessageLinesBottom( void ) const;	///< the foot of the six message lines in the top left, all six up
 	
 	// interface for military style messages
 	virtual void militarySubtitle( const AsciiString& label, Int duration );			// time in milliseconds
@@ -611,7 +612,7 @@ public:  // ********************************************************************
 	void updateAttackCircle( const ICoord2D& pt );
 	Bool issueAttackCircle( void );		///< FALSE when the press never became a drag, so it was an ordinary attack click
 	Int issueAttackLine( const std::vector<Coord3D>& line );	///< enemies the stroke crosses, shared along it across the units that can shoot
-	Bool isAttackListTarget( const Object *obj, const Player *local ) const;	///< would the circle or the attack line take this
+	const Coord3D *attackListSpot( const Object *obj, const Player *local ) const;	///< where the circle or the attack line measures this, NULL when they do not take it
 	void cancelAttackCircle( void ) { m_isAttackCircling = FALSE; }
 	Bool isAttackCircling( void ) const { return m_isAttackCircling; }
 	const ICoord2D& getAttackCircleAnchor( void ) const { return m_attackCircleAnchor; }
@@ -622,10 +623,11 @@ public:  // ********************************************************************
 	/// in front of it.  The logic keeps the list; see OrderQueue.h.
 	void markNextOrderQueued( OrderQueueMode mode );
 
-	void createMoveHint( const Coord3D& at, OrderHintKind kind );	///< the marker where an order lands: EA's animated ring under Classic, the order's coloured ring otherwise
+	void createMoveHint( const Coord3D& at, OrderHintKind kind, Real hull = 0.0f );	///< the marker where an order lands: EA's animated ring under Classic, the order's coloured ring otherwise; hull is an attacked object's radius
 	void createFormationMoveHints( void );											///< one marker on each station of the formation line just sent
 	virtual void createAttackHint( const GameMessage *msg );		///< An attack command has occurred, start graphical "hint"
 	virtual void createForceAttackHint( const GameMessage *msg );		///< A force attack command has occurred, start graphical "hint"
+	void markAttackTarget( const GameMessage *msg, OrderHintKind kind );	///< the aimed-at object flashes and the order's marker goes on the ground under it
 
 	virtual void createMouseoverHint( const GameMessage *msg );	///< An object is mouse hovered over, start hint if any
 	virtual void createCommandHint( const GameMessage *msg );		///< Used by HintSpy. Someone is selected so generate the right Cursor for the potential action
@@ -1107,6 +1109,43 @@ public:  // ********************************************************************
 	virtual void setRadiusCursor(RadiusCursorType r, const SpecialPowerTemplate* sp, WeaponSlotType wslot);
 	virtual void setRadiusCursorNone() { setRadiusCursor(RADIUSCURSOR_NONE, NULL, PRIMARY_WEAPON); }
 
+	/** The Machined Reticle ground markers (W3DGroundMarkers) draw the radius cursors, the delivery
+		* planes' lanes, the countdowns and the click markers: under the Reforged graphics, once their
+		* atlas texture really loaded.  Otherwise the retail decals and the old marks stay.  The delivery
+		* modules ask it from the logic thread before they make their decal, which is the client's alone
+		* (no CRC and no save carries one), so it reads two flags and looks nothing up. */
+	static Bool groundMarkersOn( void );
+	/// W3DGroundMarkers says, once, on the main thread, whether its atlas loaded
+	static void setGroundMarkersLoaded( Bool loaded );
+
+	/// what the player is aiming, kept while the cursor is up: the press is the timeline's zero
+	struct GroundMarkerAim
+	{
+		RadiusCursorType type;									///< RADIUSCURSOR_NONE while nothing is aimed
+		const SpecialPowerTemplate *power;			///< NULL for the guard and weapon cursors
+		ObjectID caster;												///< who fires it, picked the way the order picks it
+		Real radius;														///< the radius now, the guard's wheel in it
+		Real unwheeled;													///< the radius before the wheel, which sizes the bands
+		Real radiusFrom;												///< what it was before the last wheel step, eased from
+		UnsignedInt radiusMs;										///< when that step came
+		UnsignedInt pressMs;										///< when the button was pressed (Clock_Milliseconds)
+		UnsignedInt endMs;											///< when the cursor last went away, 0 while it is up
+		Coord3D pos;														///< the ground under the cursor at the sync point
+		Bool hasPos;
+	};
+	/// the click that fired what was aimed, taken by the ground markers at the next sync point
+	struct GroundMarkerShot
+	{
+		GroundMarkerAim aim;										///< as it stood at the click, pos the clicked point
+		UnsignedInt clickMs;
+	};
+	const GroundMarkerAim &getGroundMarkerAim( void ) const { return m_markerAim; }
+	/// a ground order (power NULL: the guard's) or a power at a location was just sent: the cursor
+	/// that aimed it becomes a marker there
+	void noteGroundMarkerClick( const Coord3D &pos, const SpecialPowerTemplate *power );
+	/// the clicks since the last call, oldest first; the list is emptied
+	void takeGroundMarkerShots( std::vector<GroundMarkerShot> &out ) { out.swap( m_markerShots ); m_markerShots.clear(); }
+
 	virtual void setInputEnabled( Bool enable );										///< Set the input enabled or disabled
 	virtual void clearModifierModes( void );												///< forget every mode a held key puts us in (see the definition)
 	virtual Bool getInputEnabled( void ) { LOGIC_CENSUS( CENSUS_CLIENT_READ ); return m_inputEnabled; }	///< Get the current input status
@@ -1153,14 +1192,21 @@ public:  // ********************************************************************
 	/// items off that building's queue; one of your own superweapons takes the camera to it
 	Bool handleHudCellClick( const ICoord2D *mouse, Bool cancel );
 
-	/// A press on the spectator's rack, at `mouse` in screen pixels: TRUE when the rack is under it,
-	/// whatever button it was; only `act`, the left button, works its controls
-	Bool handleSpectatorRackClick( const ICoord2D *mouse, Bool act );
-	/// The wheel over the rack: TRUE when the rack is under it; over the standings' head it steps the stat
-	Bool handleSpectatorRackWheel( const ICoord2D *mouse, Real notches );
 	/// The wheel over the airlift panel, drawn on the last pass: TRUE when the panel is under it; over a
 	/// unit's cell it moves the count
 	Bool handleAirliftWheel( const ICoord2D *mouse, Real notches );
+	/// The wheel over the observer board, drawn on the last pass: TRUE when the board is under it; it steps
+	/// the picked stat
+	Bool handleConsoleWheel( const ICoord2D *mouse, Real notches );
+	/// what a press on the observer HUD or one of its hotkeys does (InGameUI.cpp's ConsoleAction)
+	void runConsoleAction( Int action, Int arg );
+	/// one of the observer HUD's CommandMap commands (MSG_META_OBSERVER_*): TRUE when the local player
+	/// watches and the command was his, FALSE for anyone else, whose key goes on to the next record
+	Bool runObserverCommand( Int meta );
+	/// the watcher's Tab screen over its painting, the window's rect on the screen (Diplomacy.cpp's draw)
+	void drawObserverTab( const IRegion2D &panel );
+	/// a click on it at x, y: TRUE when a mute key took it
+	Bool clickObserverTab( Int x, Int y );
 	/// a command bar key while watching: TRUE when it picked a stat, Q W E R T Y A as shipped
 	Bool pickSpectatorStat( Int commandSlot );
 	/// a raw Q W E R T Y A press or release while watching: TRUE when the rack's stat keys took it
@@ -1224,8 +1270,8 @@ public:  // ********************************************************************
 		* money figure goes through here, which decides who sees it: the owner and his allies, and an
 		* observer or replay viewer, never an enemy.  Client only; logic may call it mid-tick. */
 	void addMoneyText( Int amount, const Coord3D *pos, const Player *owner );
-	/// a smoke signal's mark laid on the ground in the sender's colour, there until its smoke is gone
-	void addSignalMark( SignalKind kind, const Coord3D &pos, Color color, ParticleSystemID smoke );
+	/// an ally signal's mark laid on the ground in the sender's colour, there until logic frame dieFrame
+	void addSignalMark( SignalKind kind, const Coord3D &pos, Color color, UnsignedInt dieFrame );
 	/// a signal button pressed: the next left click on the ground or the radar drops that signal there
 	void armSignal( SignalKind kind ) { m_armedSignal = kind; }
 	void disarmSignal( void ) { m_armedSignal = SIGNAL_KIND_COUNT; }
@@ -1315,7 +1361,7 @@ public:  // ********************************************************************
 	virtual void addIdleWorker( Object *obj );
 	void addIdleWorkerFor( Object *obj, Int playerIndex );	///< addIdleWorker with the owner read at the call
 	virtual void removeIdleWorker( Object *obj, Int playerNumber );
-	virtual Object *selectNextIdleWorker( void );	///< what it selected, NULL with no idle worker; never moves the camera
+	virtual Object *selectNextIdleWorker( void );	///< what it selected, NULL with no idle worker; the camera goes to it on the Classic layout only, as in the original game
 	Object *selectNextIdleUnit( KindOfMaskType mustBeSet, KindOfMaskType mustBeClear );	///< the same cycle for fighting units of those kinds standing with no order; what it selected, or NULL
 	Int selectAllIdleUnits( KindOfMaskType mustBeSet, KindOfMaskType mustBeClear );	///< every one that cycle visits at once, the camera left alone; how many
 	static Bool isIdleCombatUnit( const Object *obj );	///< the local player's fighting unit standing with no order
@@ -1432,14 +1478,20 @@ public:
 	/** The pathfinder's build grid under a pending structure.  Public and called from the terrain
 		* renderer rather than from preDraw: it is geometry lying on the ground, and it has to go down
 		* with the terrain so that everything drawn after the terrain covers it. */
-	virtual void drawBuildGrid( void ) { }
+	virtual void drawBuildGrid( Bool shadeByShroud ) { }
+
+	/** The slot grid of every Direct Strike build plot, on the ground for the same reason: a unit standing
+		* in a slot stands on top of its lines. */
+	virtual void drawLanePlotGrids( Bool shadeByShroud ) { }
 
 	/** The wash inside the attack circle, on the ground for the same reason: the units being swept
 		* up stand on top of it instead of being painted over. */
-	virtual void drawAttackCircleFill( void ) { }
+	virtual void drawAttackCircleFill( Bool shadeByShroud ) { }
 
-	/** The order rings (getOrderRings), on the ground with the terrain so the units stand on them. */
-	virtual void drawOrderRings( void ) { }
+	/** The order rings (getOrderRings), on the ground with the terrain so the units stand on them.
+		* shadeByShroud multiplies these three sheets by the shroud's texture, as the ground under them
+		* was: the terrain draws them after whatever shroud it laid down. */
+	virtual void drawOrderRings( Bool shadeByShroud ) { }
 
 	/// the control socket's "spectator" verb: the camera, the followed player, the fog, and replay
 	/// pause, seek and speed
@@ -1476,6 +1528,7 @@ public:
 		UnsignedInt frame;			///< frame the command was issued on
 		UnsignedInt bornMs;			///< and the picture's clock then, for the coloured marker
 		OrderHintKind kind;
+		Real hull;							///< an attacked object's bounding circle radius, nought on bare ground
 	};
 	const MoveHintStruct& getMoveHint( Int i ) const { return m_moveHint[ i ]; }
 	/// An order mark at (x, y) stands on water: the terrain pass paints it under the water, so the
@@ -1506,6 +1559,7 @@ protected:
 	void expirePendingOrders( void );														///< drop what logic has run by now
 	Bool addPendingOrderHint( const Object *obj, const std::vector<OrderHint>& previous );	///< the unit's line from an order logic has not run, FALSE for none
 	void updateOrderRings( void );															///< place armed rings once logic ran the order, drop faded ones
+	void updateAodZones( void );																///< the Art of Defense no-build zones on the ground
 	Bool placeOrderRing( OrderRing& ring );											///< read where logic sends the unit, FALSE to drop the ring
 	std::vector<StructureOutline>	m_structureOutlines;												///< buildings selected or under a selected unit's attack
 	std::vector<StructureOutline>	m_previousStructureOutlines;								///< last frame's, swapped with the above so neither reallocates
@@ -1584,10 +1638,12 @@ protected:
 	void drawCellSeconds( DisplayString *&string, Int seconds, const IRegion2D &cameo, const Image *plate );	///< "45s" in a cameo's corner
 
 	SignalKind									m_armedSignal;						///< the signal the next click drops; SIGNAL_KIND_COUNT for none
+	enum { SIGNAL_MARK_DECALS = 6 };		///< the glyph and up to two moving layers, each a fill and its edge
 	struct SignalMark
 	{
-		Shadow *decal;
-		ParticleSystemID smoke;			///< the signal's smoke, which the mark lasts exactly as long as
+		Shadow *decal[ SIGNAL_MARK_DECALS ];	///< fill, edge of the glyph, then of each moving layer; NULL past the kind's own
+		SignalKind kind;
+		UnsignedInt dieFrame;				///< the logic frame it goes, the radar's mark with it
 	};
 	std::vector< SignalMark >		m_signalMarks;
 	void updateSignalMarks( void );
@@ -1666,52 +1722,29 @@ protected:
 	IRegion2D										m_heroCell;								///< the hero's cell over the queue, empty when not drawn
 	IRegion2D										m_superweaponPlace[ SUPERWEAPON_LIST_CELLS ];
 	ObjectID										m_superweaponJump[ SUPERWEAPON_LIST_CELLS ];	///< the building a click looks at, INVALID_ID for none
+	/// the Classic layout's superweapon lines: laid out by postDraw, drawn by drawHudOverlay, over the health bars
+	struct ClassicSuperweaponLine
+	{
+		SuperweaponInfo *info;
+		Int x, y;
+		Color color;
+		Bool timeOnly;		///< the "..." that stands for the lines past the margin
+	};
+	std::vector< ClassicSuperweaponLine >	m_classicSuperweaponLines;
 	Int													m_superweaponCells;				///< cells drawn
 	IRegion2D										m_superweaponTab;
 	UnsignedInt									m_hudCellPass;						///< client passes, counted by update()
 	UnsignedInt									m_hudCellDrawnPass;				///< m_hudCellPass when postDraw last laid the cells out
 
-	//
-	// The spectator's rack (drawSpectatorRack), drawers hung off the right edge under the superweapon
-	// tray while the local player watches: the camera, the fog and the armies drawer, then every
-	// player ranked by the stat its keys pick.  Where the last draw put it, for the clicks.
-	//
-	enum { RACK_ROWS = 8, RACK_ARMY_UNITS = 6 };
-	enum
-	{
-		RACK_TEXT_WATCH, RACK_TEXT_STANDINGS, RACK_TEXT_STOP, RACK_TEXT_FOG = RACK_TEXT_STOP + 3, RACK_TEXT_ARMIES,
-		RACK_TEXT_KEY, RACK_TEXT_STAT = RACK_TEXT_KEY + 7, RACK_TEXT_HINT, RACK_TEXT_PLACE_HEAD, RACK_TEXT_PLAYER_HEAD,
-		RACK_TEXT_VALUE_HEAD, RACK_TEXT_PLACE, RACK_TEXT_NAME = RACK_TEXT_PLACE + RACK_ROWS,
-		RACK_TEXT_VALUE = RACK_TEXT_NAME + RACK_ROWS, RACK_TEXT_UNITS = RACK_TEXT_VALUE + RACK_ROWS,
-		RACK_TEXT_STATE = RACK_TEXT_UNITS + RACK_ROWS * RACK_ARMY_UNITS, RACK_TEXT_STATE_NAME, RACK_TEXT_STATE_TAIL, RACK_TEXT_NEXT,
-		RACK_TEXT_PLATE_NAME, RACK_TEXT_PLATE_WORD,
-		RACK_TEXT_COUNT
-	};
-	void drawSpectatorRack( Int plateTop );	///< plateTop: the watch drawer's plate, 8 under the superweapon tray's foot
-	/// the status well under the mode cells: what the camera does, and the next step or the hovered
-	/// control's use; well FALSE when the drawer's own piece already has the well painted in
-	void drawRackStatus( Int left, Int top, Int right, const UnicodeString &hover, Bool well );
+	/// while watching: the watcher's HUD, the radar box's keys, the right box and the followed player's panel
+	void drawObserverConsole( void );
+	/// its radar box, the scheme's painting, under the windows so the radar paints on its glass
+	void drawObserverConsoleBay( void );
 	/// a player's own screen on the camera, the fog left as the watcher set it; the mode before is kept
 	void takePlayerCamera( Int playerIndex );
 	/// the player let go of: nobody followed, the camera the watcher had before
 	void letGoOfPlayerCamera( void );
-	/// while a player's screen is on the camera, his name and "player camera" at the top of the picture
-	void drawPlayerCameraPlate( Int top );
-	/// the kept string `slot` holding text in the bold face at px pixels at 1080, or a pixel smaller
-	/// where that fits room (0: any width), else abbreviated at that size (UIStyle::fitText, shortText
-	/// first, keep's words left whole); a player's name is only ever cut with an ellipsis
-	DisplayString *rackText( Int slot, const UnicodeString &text, Int px, Int room,
-		const UnicodeString &shortText = UnicodeString::TheEmptyString, const UnicodeString &keep = UnicodeString::TheEmptyString );
-	Bool												m_rackShown;							///< the last postDraw drew it
-	Int													m_rackX, m_rackY;					///< its pieces' left and the watch drawer's top
-	Int													m_rackRows;
-	Int													m_rackRowPlayer[ RACK_ROWS ];	///< the player index on each row, top down
-	Int													m_rackStat;								///< the picked SPECTATOR_STATS index
-	Bool												m_rackArmies;							///< the armies drawer is out
-	DisplayString *							m_rackText[ RACK_TEXT_COUNT ];
-	Int													m_rackTextPx[ RACK_TEXT_COUNT ];		///< the size and room each was laid out for
-	Int													m_rackTextRoom[ RACK_TEXT_COUNT ];
-	UnicodeString								m_rackTextSource[ RACK_TEXT_COUNT ];	///< the text before any shortening
+	Int													m_rackStat;								///< the console's picked SPECTATOR_STATS index
 
 	Coord2D											m_superweaponPosition;
 	DurationFramesReal												m_superweaponFlashDuration;
@@ -1789,7 +1822,10 @@ protected:
 	RadiusDecalTemplate					m_radiusCursors[RADIUSCURSOR_COUNT];
 	RadiusDecal									m_curRadiusCursor;
 	RadiusDecal									m_curRadiusCursorCentre;	///< the guard marker's shield, apart from its ring so it never stretches
+	RadiusDecal									m_aodZones[ 6 ];					///< Art of Defense: the no-build zone round each lane's entry, AOD_LANES_MOST of them (updateAodZones)
 	RadiusCursorType						m_curRcType;
+	GroundMarkerAim							m_markerAim;							///< the same cursor for the ground markers, which keep its press across a refresh
+	std::vector<GroundMarkerShot>	m_markerShots;					///< clicks not yet taken (takeGroundMarkerShots)
 
 	//Floating Text Data
 	FloatingTextList						m_floatingTextList;				///< Our list of floating text

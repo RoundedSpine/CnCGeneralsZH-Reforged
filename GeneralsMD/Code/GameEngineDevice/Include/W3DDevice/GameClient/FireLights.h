@@ -20,8 +20,8 @@
 // FILE: FireLights.h
 // The Firelight option: flames as point lights on the ground, walls and units, kept free of the engine
 // so a test can hold the grouping and the cap.  A burning building is a dozen systems, so flames near
-// each other become one light, and the strongest MAX_LIGHTS in view go to the per pixel lights
-// (BLAST_LIGHT_SAMPLING).  Client only: nothing here reads or writes logic.
+// each other become one light, and the MAX_LIGHTS in view that rank highest (strength, nearness to the
+// view's middle, last frame's picks held) go to the per pixel lights (BLAST_LIGHT_SAMPLING).  Client only: nothing here reads or writes logic.
 
 #pragma once
 
@@ -45,6 +45,7 @@ static const float LIFT = 25.0f;						///< over the flames' middle, so the groun
 static const float GAIN = 0.7f;							///< a full fire's light at the surface it faces
 static const float AMBIENT_SHARE = 0.3f;		///< of that, on every surface it reaches whichever way it faces
 static const float RED = 1.0f, GREEN = 0.5f, BLUE = 0.2f;
+static const float KEEP_MARGIN = 1.25f;			///< last frame's picks rank this much higher, so groups near the cap do not swap
 
 /// Weighted sums over a fire's particles: w the weight (brightness x size), then the weighted
 /// position and the weighted square of it.
@@ -105,7 +106,7 @@ inline float flicker(unsigned int frame, float x, float y)
 
 class Gather {
 public:
-	Gather() : m_count(0) {}
+	Gather() : m_count(0), m_keptCount(0) {}
 
 	void clear() { m_count = 0; }
 	int count() const { return m_count; }
@@ -131,30 +132,47 @@ public:
 			m_groups[m_count++] = flames;
 	}
 
-	/// The strongest MAX_LIGHTS whose reach touches the box, into out[MAX_LIGHTS].  Returns how many.
-	int pick(const float center[3], const float extent[3], unsigned int frame, Light *out) const
+	/// The MAX_LIGHTS whose reach touches the box that rank highest, into out[MAX_LIGHTS].  Returns how
+	/// many.  A fire ranks by its strength over one plus its distance from the box's middle in half
+	/// diagonals, so an off screen fire gives way to an equal one in view and ties go to the nearer, and
+	/// a group within MERGE_DISTANCE of one of the last call's picks ranks KEEP_MARGIN higher.
+	int pick(const float center[3], const float extent[3], unsigned int frame, Light *out)
 	{
+		const float halfDiagonal = sqrtf(extent[0] * extent[0] + extent[1] * extent[1]);
+		const float distanceScale = halfDiagonal > 1.0f ? 1.0f / halfDiagonal : 1.0f;
+		float rank[MAX_LIGHTS];
 		int lit = 0;
 		for (int i = 0; i < m_count; ++i) {
 			Light light;
 			if (!makeLight(m_groups[i], frame, light))
 				continue;
-			if (fabsf(light.x - center[0]) > extent[0] + light.reach
-					|| fabsf(light.y - center[1]) > extent[1] + light.reach
+			const float dx = light.x - center[0], dy = light.y - center[1];
+			if (fabsf(dx) > extent[0] + light.reach
+					|| fabsf(dy) > extent[1] + light.reach
 					|| fabsf(light.z - center[2]) > extent[2] + light.reach)
 				continue;
+			float score = light.strength / (1.0f + sqrtf(dx * dx + dy * dy) * distanceScale);
+			if (wasPicked(light))
+				score *= KEEP_MARGIN;
 			int slot = lit;
 			if (lit == MAX_LIGHTS) {
 				slot = 0;
 				for (int j = 1; j < lit; ++j)
-					if (out[j].strength < out[slot].strength)
+					if (rank[j] < rank[slot])
 						slot = j;
-				if (out[slot].strength >= light.strength)
+				if (rank[slot] >= score)
 					continue;
 			} else
 				++lit;
 			out[slot] = light;
+			rank[slot] = score;
 		}
+		for (int i = 0; i < lit; ++i) {
+			m_kept[i][0] = out[i].x;
+			m_kept[i][1] = out[i].y;
+			m_kept[i][2] = out[i].z;
+		}
+		m_keptCount = lit;
 		return lit;
 	}
 
@@ -180,8 +198,145 @@ private:
 		return true;
 	}
 
+	bool wasPicked(const Light &light) const
+	{
+		for (int i = 0; i < m_keptCount; ++i) {
+			const float dx = m_kept[i][0] - light.x, dy = m_kept[i][1] - light.y, dz = m_kept[i][2] - light.z;
+			if (dx * dx + dy * dy + dz * dz < MERGE_DISTANCE * MERGE_DISTANCE)
+				return true;
+		}
+		return false;
+	}
+
 	Flames m_groups[MAX_GROUPS];
 	int m_count;
+	float m_kept[MAX_LIGHTS][3];		///< the last pick's lights, which clear() keeps
+	int m_keptCount;
 };
 
 }	// namespace FireLights
+
+// Night lights: what lights up after dark throws light on the ground and the units beside it, in the
+// same per pixel slots, after the fires.  A structure whose lit-window night model is showing, a street
+// lamp and a searchlight's spot, keyed to the NIGHT model condition (W3DModelDraw::pickNightLights).
+// The names are EA's art, so nothing here needs data.  Client only.
+namespace NightLights {
+
+enum {
+	MAX_LIGHTS = 10,		///< a frame's night lights, after the fires' FireLights::MAX_LIGHTS of the 32 slots
+	MAX_GLOWS = 256			///< lamp cards in view
+};
+
+enum Kind { NONE, LAMP, SPOT };
+
+struct Light {
+	float x, y, z, reach, inner;
+	float red, green, blue;		///< the facing surface's light
+	float ambient;						///< of that, on every surface it reaches whichever way it faces
+	float glowX, glowY, glowZ, glowSize;	///< the lamp's own card; size 0 for none
+	unsigned int id;					///< the drawable's, so its second draw module adds no second light
+};
+
+inline bool sameNoCase(const char *a, const char *b)
+{
+	for (; *a && *b; ++a, ++b) {
+		const char ca = (*a >= 'A' && *a <= 'Z') ? (char)(*a + 32) : *a;
+		const char cb = (*b >= 'A' && *b <= 'Z') ? (char)(*b + 32) : *b;
+		if (ca != cb)
+			return false;
+	}
+	return *a == *b;
+}
+
+/// A night model with its windows lit: EA's are named with a last suffix that holds an N (_N, _DN,
+/// _NS, _A4N...).  One that also holds an R (rubble) or an E (wrecked) stays dark, and so does an
+/// animation's model (_Sanm, _1ANM, the Sneak Attack's).
+inline bool isLitNightModel(const char *name)
+{
+	const char *suffix = 0;
+	for (const char *c = name; *c; ++c)
+		if (*c == '_')
+			suffix = c;
+	if (suffix == 0)
+		return false;
+	bool night = false;
+	char previous = 0;
+	for (const char *c = suffix + 1; *c; ++c) {
+		const char l = (*c >= 'A' && *c <= 'Z') ? (char)(*c + 32) : *c;
+		if (l == 'r' || l == 'e' || (l == 'm' && previous == 'n'))
+			return false;
+		night = night || l == 'n';
+		previous = l;
+	}
+	return night;
+}
+
+/// The street lamps' and the searchlight's models, whole: a lamp's damaged model (_D) is out.
+inline Kind kindOfModel(const char *name)
+{
+	static const char *const LAMPS[] = { "PMStrtLamp", "PMLamp01", "PEStrtLamp", "PAStrtLamp",
+		"PMLitPol01", "PMLitPol02", "PMOStrLmp", "CBStadLight" };
+	for (unsigned i = 0; i < sizeof(LAMPS) / sizeof(LAMPS[0]); ++i)
+		if (sameNoCase(name, LAMPS[i]))
+			return LAMP;
+	return sameNoCase(name, "Searchlight") ? SPOT : NONE;
+}
+
+/// A lamp, out of its model's world box: a light under the lamp head pooling round the pole, and a card on the head.
+inline Light lamp(float cx, float cy, float top, float height)
+{
+	Light light;
+	light.x = cx; light.y = cy; light.z = top - 2.0f;
+	const float reach = height * 2.4f;
+	light.reach = reach < 70.0f ? 70.0f : (reach > 240.0f ? 240.0f : reach);
+	light.inner = 8.0f;
+	light.red = 0.9f; light.green = 0.66f; light.blue = 0.36f;
+	light.ambient = 0.25f;
+	light.glowX = cx; light.glowY = cy; light.glowZ = top - 1.0f;
+	const float size = height * 0.35f;
+	light.glowSize = size < 10.0f ? 10.0f : (size > 40.0f ? 40.0f : size);
+	light.id = 0;
+	return light;
+}
+
+/// A building whose windows are lit, out of its model's world box: inside it a little above the
+/// ground, so its own walls and roof face away and only the ground round it and what stands there
+/// take the light.  No card: buildings never glow.
+inline Light building(float cx, float cy, float bottom, float halfX, float halfY, float height)
+{
+	Light light;
+	const float half = sqrtf(halfX * halfX + halfY * halfY);
+	light.x = cx; light.y = cy;
+	light.z = bottom + (height * 0.4f < 35.0f ? height * 0.4f : 35.0f);
+	light.reach = half + 60.0f < 260.0f ? half + 60.0f : 260.0f;
+	light.inner = half * 0.6f;
+	light.red = 0.85f; light.green = 0.55f; light.blue = 0.22f;
+	light.ambient = 0.08f;
+	light.glowX = light.glowY = light.glowZ = light.glowSize = 0.0f;
+	light.id = 0;
+	return light;
+}
+
+/// A searchlight: a white pool where its beam comes down, and a card on the lamp.
+inline Light spot(float x, float y, float ground, float headX, float headY, float headZ)
+{
+	Light light;
+	light.x = x; light.y = y; light.z = ground + 20.0f;
+	light.reach = 70.0f;
+	light.inner = 15.0f;
+	light.red = 0.8f; light.green = 0.8f; light.blue = 0.85f;
+	light.ambient = 0.2f;
+	light.glowX = headX; light.glowY = headY; light.glowZ = headZ; light.glowSize = 18.0f;
+	light.id = 0;
+	return light;
+}
+
+/// A prop (a lamp made client side, which takes no NIGHT condition) lit at this much night, 0 to 1:
+/// each spot of the map from a threshold of its own between 0.35 and 0.65, so a street comes on lamp by lamp.
+inline bool propLit(float nightAmount, float x, float y)
+{
+	const unsigned int h = (unsigned int)(int)floorf(x / 16.0f) * 73856093u ^ (unsigned int)(int)floorf(y / 16.0f) * 19349663u;
+	return nightAmount >= 0.35f + 0.3f * (float)(h % 1000u) / 1000.0f;
+}
+
+}	// namespace NightLights

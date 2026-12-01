@@ -45,11 +45,7 @@ bool        GCALL REF_is(const void *compresseddata);
    A failed decode may leave partial output; callers must discard it. */
 
 int        GCALL REF_size(const void *compresseddata);
-#ifdef __cplusplus
-int        GCALL REF_decode(void *dest, int destsize, const void *compresseddata, int sourcesize, int *compressedsize=0);
-#else
-int        GCALL REF_decode(void *dest, int destsize, const void *compresseddata, int sourcesize, int *compressedsize);
-#endif
+int        GCALL REF_decode(void *dest, const void *compresseddata, int *compressedsize, int capacity);
 
 /* Encode Functions */
 

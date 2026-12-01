@@ -35,9 +35,13 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "stdio.h"
 #include "Lib/Clock.h"
+#include "Platform/RenderWaterFoam.h"
 #include "Platform/WaterSurfaceModel.h"
 #include "Platform/WaterPerformanceSettings.h"
 #include "Platform/ModernWaterMaterial.h"
+#include "Platform/WaterWaveHeading.h"
+#include "Platform/WaterCleanRender.h"
+#include "Platform/WaterUnderwaterClarity.h"
 #include "Platform/WaterShoreOverlay.h"
 #include "Platform/WaterFoamWindow.h"
 #include "Platform/SceneEffects.h"
@@ -56,6 +60,7 @@
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/HeightMap.h"
+#include "W3DDevice/GameClient/TerrainSkirt.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/W3DWaterTracks.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
@@ -258,11 +263,11 @@ static Bool wireframeForDebug = 0;
 static Bool waterFoam(void)
 {
 	return TheGlobalData->m_waterFoam && !TheGlobalData->m_classicGraphics
-		&& TheGlobalData->m_waterStyle == 0 &&
+		&& TheGlobalData->m_waterStyle == 0
 #if defined(_WIN32)
-        Direct3D11_Present_Is_Enabled();
+		&& Direct3D11_Present_Is_Enabled();
 #else
-        SceneEffects::SupportsAtmosphere();
+		&& RenderWaterFoam::Ready();
 #endif
 }
 
@@ -533,6 +538,342 @@ void WaterRenderObjClass::takeWaterPolygonsForDraw(void)
 		for (Int i=0;i<trigger->getNumPoints();++i) polygon.points.push_back(*trigger->getPoint(i));
 		m_waterPolygonsForDraw.push_back(std::move(polygon));
 	}
+	addSkirtSeas();
+}
+
+enum { SKIRT_SEA_LEFT, SKIRT_SEA_RIGHT, SKIRT_SEA_BOTTOM, SKIRT_SEA_TOP };
+
+/** The sea past the heightmap's edge, over the land drawn there (TerrainSkirt).  Every side of a
+	sea's polygon that runs along the map's border band (anywhere from the playable edge out) and faces
+	out of it, of a polygon that reaches the heightmap's edge, gets strips out to the skirt's rim at the
+	side's own level, only where the heightmap's edge lies under that level (addSkirtSeaRuns), and a
+	corner of the heightmap with sea on past both its edges a square (addSkirtSeaCorners), as polygons
+	of their own after the authored ones.  The water stopped dead in a ruler line along the edge on
+	Tournament Island.  Nothing moves an authored point, so the water inside the map is the polygon's
+	exactly; rivers keep their banks.  The skirt takes its sea floor from these strips alone
+	(getSkirtSeaLevel), so no sea floor lies dry, and is built again when they change. */
+void WaterRenderObjClass::addSkirtSeas(void)
+{
+	m_skirtSeasFirst = m_waterPolygonsForDraw.size();
+	m_skirtRiversFirst = m_skirtSeasFirst;
+	m_skirtSeaRuns.clear();
+	m_skirtRivers.clear();
+	WorldHeightMap *map = TheTerrainRenderObject ? TheTerrainRenderObject->getMap() : NULL;
+	if (map == NULL || map->getXExtent() < 2 || map->getYExtent() < 2)
+		return;
+	const Int SNAP = (map->getBorderSize() + 2)*MAP_XY_FACTOR;	// a point this near the heightmap's edge is in the border band
+	const Int lowX = -map->getBorderSize()*MAP_XY_FACTOR, highX = (map->getXExtent() - 1 - map->getBorderSize())*MAP_XY_FACTOR;
+	const Int lowY = -map->getBorderSize()*MAP_XY_FACTOR, highY = (map->getYExtent() - 1 - map->getBorderSize())*MAP_XY_FACTOR;
+	const size_t authored = m_waterPolygonsForDraw.size();
+	uintptr_t added = 0;
+	for (size_t p = 0; p < authored; ++p) {
+		if (m_waterPolygonsForDraw[p].river || m_waterPolygonsForDraw[p].points.size() < 3)
+			continue;
+		const std::vector<ICoord3D> points = m_waterPolygonsForDraw[p].points;
+		const uintptr_t owner = m_waterPolygonsForDraw[p].owner;
+		double area = 0.0;	// the strips wind the way their polygon does
+		Int minX = points[0].x, maxX = points[0].x, minY = points[0].y, maxY = points[0].y;
+		for (size_t i = 0; i < points.size(); ++i) {
+			const ICoord3D &a = points[i], &b = points[(i + 1) % points.size()];
+			area += (double)a.x*b.y - (double)b.x*a.y;
+			minX = min(minX, a.x); maxX = max(maxX, a.x);
+			minY = min(minY, a.y); maxY = max(maxY, a.y);
+		}
+		// Only a sea that reaches the heightmap's edge itself goes on past it: a lake in the border band
+		// sent channels of water out through the land.
+		const Bool reachesLeft = minX <= lowX + MAP_XY_FACTOR, reachesRight = maxX >= highX - MAP_XY_FACTOR;
+		const Bool reachesBottom = minY <= lowY + MAP_XY_FACTOR, reachesTop = maxY >= highY - MAP_XY_FACTOR;
+		const Int winding = area > 0.0 ? 1 : -1;
+		for (size_t i = 0; i < points.size(); ++i) {
+			const ICoord3D &a = points[i], &b = points[(i + 1) % points.size()];
+			// the side's outward normal: a side facing back into the polygon (the far shore of a sea
+			// along the edge) would lay a strip over the water it already has
+			const Int normalX = winding*(b.y - a.y), normalY = -winding*(b.x - a.x);
+			Int edge;
+			if (reachesLeft && normalX < 0 && a.x <= lowX + SNAP && b.x <= lowX + SNAP) edge = SKIRT_SEA_LEFT;
+			else if (reachesRight && normalX > 0 && a.x >= highX - SNAP && b.x >= highX - SNAP) edge = SKIRT_SEA_RIGHT;
+			else if (reachesBottom && normalY < 0 && a.y <= lowY + SNAP && b.y <= lowY + SNAP) edge = SKIRT_SEA_BOTTOM;
+			else if (reachesTop && normalY > 0 && a.y >= highY - SNAP && b.y >= highY - SNAP) edge = SKIRT_SEA_TOP;
+			else continue;
+			addSkirtSeaRuns(a, b, edge, winding, owner, &added);
+		}
+	}
+	addSkirtSeaCorners(&added);
+	m_skirtRiversFirst = m_waterPolygonsForDraw.size();
+	if (TerrainSkirt::trailsWanted())
+		addSkirtRivers(&added);
+	double sum = 0.0;
+	for (size_t p = m_skirtSeasFirst; p < m_waterPolygonsForDraw.size(); ++p)
+		for (const ICoord3D &point : m_waterPolygonsForDraw[p].points)
+			sum = sum*1.000003 + point.x*3.0 + point.y*7.0 + point.z*11.0;
+	if (sum != m_skirtSeasSum) {
+		m_skirtSeasSum = sum;
+		TheTerrainRenderObject->invalidateSkirt();
+	}
+}
+
+/** A side's strips past the heightmap's edge: one for each stretch of it over edge samples lower than
+	the water, so a polygon drawn wide under dry ground (Golden Oasis' south, 7% of it wet) carries no
+	sea out over the land. */
+void WaterRenderObjClass::addSkirtSeaRuns(const ICoord3D &a, const ICoord3D &b, Int edge, Int winding, uintptr_t owner, uintptr_t *added)
+{
+	WorldHeightMap *map = TheTerrainRenderObject->getMap();
+	const UnsignedByte *data = map->getDataPtr();
+	if (data == NULL)
+		return;
+	const Int w = map->getXExtent(), h = map->getYExtent(), border = map->getBorderSize();
+	const Bool alongX = edge == SKIRT_SEA_BOTTOM || edge == SKIRT_SEA_TOP;
+	const Int ua = alongX ? a.x : a.y, ub = alongX ? b.x : b.y;
+	if (ua == ub)
+		return;
+	const Int REACH = (Int)TerrainSkirt::REACH;
+	const Int CELL = (Int)MAP_XY_FACTOR;
+	const Int HALF_CELL = CELL/2;
+	const Int lowU = min(ua, ub), highU = max(ua, ub);
+	const Int first = (Int)ceilf((Real)lowU/CELL), last = (Int)floorf((Real)highU/CELL);
+	const Int samples = alongX ? w : h;
+	auto pointAt = [&](Int u) {
+		const Real t = (Real)(u - ua)/(Real)(ub - ua);
+		ICoord3D p;
+		p.x = REAL_TO_INT_FLOOR(a.x + (b.x - a.x)*t + 0.5f);
+		p.y = REAL_TO_INT_FLOOR(a.y + (b.y - a.y)*t + 0.5f);
+		p.z = REAL_TO_INT_FLOOR(a.z + (b.z - a.z)*t + 0.5f);
+		return p;
+	};
+	Int runStart = 0;
+	Bool inRun = FALSE;
+	for (Int s = first; s <= last + 1; ++s) {
+		Bool wet = FALSE;
+		if (s <= last) {
+			const Int cell = max(0, min(samples - 1, s + border));
+			const Int index = edge == SKIRT_SEA_BOTTOM ? cell : (edge == SKIRT_SEA_TOP ? (h - 1)*w + cell
+				: (edge == SKIRT_SEA_LEFT ? cell*w : cell*w + w - 1));
+			wet = data[index]*MAP_HEIGHT_SCALE < (Real)pointAt(s*CELL).z;
+		}
+		if (wet && !inRun) {
+			runStart = s;
+			inRun = TRUE;
+		} else if (!wet && inRun) {
+			inRun = FALSE;
+			const Int start = max(lowU, runStart*CELL - HALF_CELL), end = min(highU, (s - 1)*CELL + HALF_CELL);
+			if (end <= start)
+				continue;
+			const ICoord3D near0 = pointAt(start), near1 = pointAt(end);
+			ICoord3D quad[4] = { near0, near1, near1, near0 };
+			if (edge == SKIRT_SEA_LEFT) quad[2].x = quad[3].x = -border*CELL - REACH;
+			else if (edge == SKIRT_SEA_RIGHT) quad[2].x = quad[3].x = (w - 1 - border)*CELL + REACH;
+			else if (edge == SKIRT_SEA_BOTTOM) quad[2].y = quad[3].y = -border*CELL - REACH;
+			else quad[2].y = quad[3].y = (h - 1 - border)*CELL + REACH;
+			addSkirtSeaQuad(quad, winding, owner, added);
+			SkirtSeaRun run = { edge, start, end, near0.z, near1.z, winding, owner };
+			m_skirtSeaRuns.push_back(run);
+		}
+	}
+}
+
+/** A square past each corner of the heightmap whose two edges both carry sea on to it, at the level of
+	the run along the lower edge.  Tournament Island's corners stood bare between two seas. */
+void WaterRenderObjClass::addSkirtSeaCorners(uintptr_t *added)
+{
+	WorldHeightMap *map = TheTerrainRenderObject->getMap();
+	const Int border = map->getBorderSize();
+	const Int REACH = (Int)TerrainSkirt::REACH;
+	const Int CELL = (Int)MAP_XY_FACTOR;
+	const Int SNAP = (border + 2)*CELL;
+	const Int lowX = -border*CELL, highX = (map->getXExtent() - 1 - border)*CELL;
+	const Int lowY = -border*CELL, highY = (map->getYExtent() - 1 - border)*CELL;
+	for (Int corner = 0; corner < 4; ++corner) {
+		const Bool right = (corner & 1) != 0, top = (corner & 2) != 0;
+		const SkirtSeaRun *across = NULL, *beside = NULL;	// along the bottom or top edge, and the left or right
+		for (const SkirtSeaRun &run : m_skirtSeaRuns) {
+			if (run.edge == (top ? SKIRT_SEA_TOP : SKIRT_SEA_BOTTOM) && (right ? run.end >= highX - SNAP : run.start <= lowX + SNAP))
+				across = &run;
+			if (run.edge == (right ? SKIRT_SEA_RIGHT : SKIRT_SEA_LEFT) && (top ? run.end >= highY - SNAP : run.start <= lowY + SNAP))
+				beside = &run;
+		}
+		if (across == NULL || beside == NULL)
+			continue;
+		ICoord3D quad[4];
+		const Int x = right ? across->end : across->start, y = top ? beside->end : beside->start;
+		const Int farX = right ? highX + REACH : lowX - REACH, farY = top ? highY + REACH : lowY - REACH;
+		const Int z = right ? across->endZ : across->startZ;
+		quad[0].x = x;    quad[0].y = y;    quad[0].z = z;
+		quad[1].x = farX; quad[1].y = y;    quad[1].z = z;
+		quad[2].x = farX; quad[2].y = farY; quad[2].z = z;
+		quad[3].x = x;    quad[3].y = farY; quad[3].z = z;
+		addSkirtSeaQuad(quad, across->winding, across->owner, added);
+	}
+}
+
+/** One strip or square as a polygon of the draw copy, wound as the polygon it came from. */
+void WaterRenderObjClass::addSkirtSeaQuad(const ICoord3D quad[4], Int winding, uintptr_t owner, uintptr_t *added)
+{
+	WaterPolygonForDraw sea;
+	sea.river = FALSE;
+	sea.riverStart = 0;
+	sea.owner = ~owner - (*added)++;	// no polygon's address: the bow foam keys its patches by owner
+	sea.points.assign(quad, quad + 4);
+	double quadArea = 0.0;
+	for (Int i = 0; i < 4; ++i) {
+		const ICoord3D &a = sea.points[i], &b = sea.points[(i + 1) % 4];
+		quadArea += (double)a.x*b.y - (double)b.x*a.y;
+	}
+	if (quadArea == 0.0)
+		return;
+	if ((quadArea > 0.0) != (winding > 0))
+		std::swap(sea.points[1], sea.points[3]);
+	Real minX = 1.0e9f, minY = 1.0e9f, maxX = -1.0e9f, maxY = -1.0e9f;
+	for (Int i = 0; i < 4; ++i) {
+		minX = min(minX, (Real)sea.points[i].x); maxX = max(maxX, (Real)sea.points[i].x);
+		minY = min(minY, (Real)sea.points[i].y); maxY = max(maxY, (Real)sea.points[i].y);
+	}
+	sea.center.x = 0.5f*(minX + maxX);
+	sea.center.y = 0.5f*(minY + maxY);
+	sea.center.z = 0.0f;
+	sea.radius = 0.5f*sqrtf((maxX - minX)*(maxX - minX) + (maxY - minY)*(maxY - minY));
+	m_waterPolygonsForDraw.push_back(std::move(sea));
+}
+
+/** A river whose end lies in the map's border band or past the heightmap's edge, heading out, goes on
+	past the edge as a river of its own: its end row moved along its last heading out to the skirt's
+	rim, turned out of the map to at least TerrainSkirt::TRAIL_LEAST_OUT, at its end's level, its flow
+	texture going on from the river's own.  The water stopped dead at the heightmap's edge and the
+	ground past it covered the bed.  Each is also a trail the skirt digs its bed out for (getSkirtRivers);
+	the sea floor (getSkirtSeaLevel) does not read them, as it would lay its strips straight out. */
+void WaterRenderObjClass::addSkirtRivers(uintptr_t *added)
+{
+	WorldHeightMap *map = TheTerrainRenderObject->getMap();
+	const Int border = map->getBorderSize();
+	const Real CELL = MAP_XY_FACTOR;
+	const Real SNAP = (border + 2)*CELL;
+	const Real lowX = -border*CELL, highX = (map->getXExtent() - 1 - border)*CELL;
+	const Real lowY = -border*CELL, highY = (map->getYExtent() - 1 - border)*CELL;
+	const size_t authored = m_skirtSeasFirst;
+	auto distance = [](const ICoord3D &a, const ICoord3D &b) {
+		const Real dx = (Real)(b.x - a.x), dy = (Real)(b.y - a.y), dz = (Real)(b.z - a.z);
+		return sqrtf(dx*dx + dy*dy + dz*dz);
+	};
+	for (size_t p = 0; p < authored; ++p) {
+		const Int n = m_waterPolygonsForDraw[p].getNumPoints();
+		const Int start = m_waterPolygonsForDraw[p].riverStart;
+		// as drawRiverWater refuses a start on the last point, so a river the map never draws goes on nowhere
+		if (!m_waterPolygonsForDraw[p].river || n < 4 || start < 0 || start >= n - 1)
+			continue;
+		const std::vector<ICoord3D> points = m_waterPolygonsForDraw[p].points;	// the vector grows below
+		const uintptr_t owner = m_waterPolygonsForDraw[p].owner;
+		// the flow texture's run over the river, as drawRiverWater lays it, and the Classic water's
+		Real along = 0.0f;
+		for (Int row = 1, outer = start + 2, inner = start - 1; row <= n/2 - 1; ++row, ++outer, --inner) {
+			const ICoord3D &a0 = points[(outer - 1 + n) % n], &b0 = points[(inner + 1 + n) % n];
+			const ICoord3D &a1 = points[(outer + n) % n], &b1 = points[(inner + n) % n];
+			along += 0.5f*(distance(a0, a1) + distance(b0, b1))/max(distance(a1, b1), 1.0f);
+		}
+		Real perimeter = 0.0f;
+		for (Int i = 0; i < n - 1; ++i)
+			perimeter += Vector2((Real)(points[i].x - points[i + 1].x), (Real)(points[i].y - points[i + 1].y)).Length();
+		const Real cap = max(Vector2((Real)(points[start].x - points[start + 1].x), (Real)(points[start].y - points[start + 1].y)).Length(), 1.0f);
+		const Real classicAlong = (perimeter/2 - cap)/cap;
+		for (Int end = 0; end < 2; ++end) {
+			Int outer, inner, nextOuter, nextInner;
+			if (!TerrainSkirt::riverEndRows(n, start, end, &outer, &inner, &nextOuter, &nextInner))
+				continue;
+			const ICoord3D a = points[outer], b = points[inner];
+			const Real cx = 0.5f*(a.x + b.x), cy = 0.5f*(a.y + b.y);
+			float dx = cx - 0.5f*(points[nextOuter].x + points[nextInner].x);
+			float dy = cy - 0.5f*(points[nextOuter].y + points[nextInner].y);
+			float nx, ny, inside;
+			TerrainSkirt::nearestSide(cx, cy, lowX, highX, lowY, highY, &nx, &ny, &inside);
+			if (inside > SNAP || !TerrainSkirt::trailHeading(&dx, &dy, nx, ny))
+				continue;
+			const Real width = Vector2((Real)(b.x - a.x), (Real)(b.y - a.y)).Length();
+			if (width < 1.0f)
+				continue;
+			// a river running into a sea that already goes on past the edge: its strips carry it
+			if (getSkirtSeaLevel(cx + dx*2*CELL, cy + dy*2*CELL) > INVALID_WATER_HEIGHT)
+				continue;
+			// out to the rim past the side it leaves by
+			const Real length = (inside + TerrainSkirt::REACH)/(dx*nx + dy*ny);
+			ICoord3D farA = a, farB = b;
+			farA.x = REAL_TO_INT_FLOOR(a.x + dx*length + 0.5f);
+			farA.y = REAL_TO_INT_FLOOR(a.y + dy*length + 0.5f);
+			farB.x = REAL_TO_INT_FLOOR(b.x + dx*length + 0.5f);
+			farB.y = REAL_TO_INT_FLOOR(b.y + dy*length + 0.5f);
+			// rows in the river's own order: from its end on out past its far end, from the rim in to its start
+			WaterPolygonForDraw carried;
+			carried.river = TRUE;
+			carried.riverStart = 0;
+			carried.owner = ~owner - (*added)++;
+			carried.riverRepeat = length/width;
+			if (end == 1) {
+				const ICoord3D rows[4] = { b, a, farA, farB };
+				carried.points.assign(rows, rows + 4);
+				carried.riverAlong = along;
+				carried.riverClassicAlong = classicAlong;
+			} else {
+				const ICoord3D rows[4] = { farB, farA, a, b };
+				carried.points.assign(rows, rows + 4);
+				carried.riverAlong = -length/width;
+				carried.riverClassicAlong = -length/width;
+			}
+			Real minX = 1.0e9f, minY = 1.0e9f, maxX = -1.0e9f, maxY = -1.0e9f;
+			for (const ICoord3D &point : carried.points) {
+				minX = min(minX, (Real)point.x); maxX = max(maxX, (Real)point.x);
+				minY = min(minY, (Real)point.y); maxY = max(maxY, (Real)point.y);
+			}
+			carried.center.x = 0.5f*(minX + maxX);
+			carried.center.y = 0.5f*(minY + maxY);
+			carried.center.z = 0.0f;
+			carried.radius = 0.5f*sqrtf((maxX - minX)*(maxX - minX) + (maxY - minY)*(maxY - minY));
+			m_waterPolygonsForDraw.push_back(std::move(carried));
+			TerrainSkirt::Trail trail;
+			trail.x = cx;
+			trail.y = cy;
+			trail.dx = dx;
+			trail.dy = dy;
+			trail.halfWidth = 0.5f*width;
+			trail.z = 0.5f*(a.z + b.z);
+			trail.water = true;
+			m_skirtRivers.push_back(trail);
+		}
+	}
+}
+
+Real WaterRenderObjClass::getSkirtSeaLevel(Real x, Real y) const
+{
+	Real level = INVALID_WATER_HEIGHT;
+	for (size_t p = m_skirtSeasFirst; p < m_skirtRiversFirst && p < m_waterPolygonsForDraw.size(); ++p) {
+		const std::vector<ICoord3D> &points = m_waterPolygonsForDraw[p].points;
+		Bool inside = FALSE;	// even-odd over the strip's four sides
+		for (size_t i = 0, j = points.size() - 1; i < points.size(); j = i++) {
+			const Real xi = (Real)points[i].x, yi = (Real)points[i].y, xj = (Real)points[j].x, yj = (Real)points[j].y;
+			if ((yi > y) != (yj > y) && x < xi + (xj - xi)*(y - yi)/(yj - yi))
+				inside = !inside;
+		}
+		if (inside && (Real)points[0].z > level)
+			level = (Real)points[0].z;
+	}
+	return level;
+}
+
+Real WaterRenderObjClass::getDrawnWaterLevel(Real x, Real y)
+{
+	Real level = INVALID_WATER_HEIGHT;
+	for (size_t p = 0; p < m_skirtSeasFirst && p < m_waterPolygonsForDraw.size(); ++p) {
+		const WaterPolygonForDraw &polygon = m_waterPolygonsForDraw[p];
+		const Real dx = x - polygon.center.x, dy = y - polygon.center.y;
+		if (dx*dx + dy*dy > (polygon.radius + 1.0f)*(polygon.radius + 1.0f) || (Real)polygon.getPoint(0)->z <= level)
+			continue;
+		const std::vector<ICoord3D> &points = polygon.points;
+		Bool inside = FALSE;	// even-odd, as getSkirtSeaLevel
+		for (size_t i = 0, j = points.size() - 1; i < points.size(); j = i++) {
+			const Real xi = (Real)points[i].x, yi = (Real)points[i].y, xj = (Real)points[j].x, yj = (Real)points[j].y;
+			if ((yi > y) != (yj > y) && x < xi + (xj - xi)*(y - yi)/(yj - yi))
+				inside = !inside;
+		}
+		if (inside)
+			level = (Real)points[0].z;
+	}
+	return level;
 }
 
 void WaterRenderObjClass::takeMotionReadsForRender(void)
@@ -588,6 +929,16 @@ void WaterRenderObjClass::takeReadsForRender(void)
 		}
 		m_modernObjectsForDraw.emplace((UnsignedInt)object->getID(),read);
 	}
+}
+#else
+Real WaterRenderObjClass::getSkirtSeaLevel(Real, Real) const
+{
+	return INVALID_WATER_HEIGHT;	// no draw copy of the polygons to extend: the skirt stays land
+}
+
+Real WaterRenderObjClass::getDrawnWaterLevel(Real x, Real y)
+{
+	return getWaterHeight(x, y);	// no draw copy here: logic's list, as the skirt's shore read takes it
 }
 #endif
 
@@ -1282,12 +1633,19 @@ void WaterRenderObjClass::setupModernWaterShader(Bool river, Bool heightCorrecti
 	const D3DXVECTOR4 optics(TheWaterTransparency->m_transparentWaterDepth,
 		TheWaterTransparency->m_minWaterOpacity, optical ? 1.0f : 0.0f, heightCorrection && !river ? 1.0f : 0.0f);
 	setModernWaterConstants(6, optics, 1);
-	D3DXVECTOR4 materialColor, materialParameters;
-	getModernWaterMaterial(&materialColor.x, &materialParameters.x);
+	D3DXVECTOR4 materialColor, materialParameters, materialSurface;
+	getModernWaterMaterial(&materialColor.x, &materialParameters.x, &materialSurface.x);
+	if (WaterScreenReflection::Supported())
+		setModernWaterConstants(ModernWaterMaterial::RegisterSurface, materialSurface, 1);
 	if (WaterScreenReflection::Supported())
 		materialParameters.w = WaterScreenReflection::Traces(m_waterReflectionMode) ? 1.0f : 0.0f;
 	setModernWaterConstants(ModernWaterMaterial::RegisterColor, materialColor, 1);
 	setModernWaterConstants(ModernWaterMaterial::RegisterParameters, materialParameters, 1);
+	if (WaterUnderwaterClarity::Supported()) {
+		const float clarity = TheGlobalData->m_underwaterClarity && !TheGlobalData->m_classicGraphics && !river
+			? WaterUnderwaterClarity::Strength : 0.0f;
+		setModernWaterConstants(WaterUnderwaterClarity::Register, D3DXVECTOR4(clarity, 0, 0, 0), 1);
+	}
 	const RGBColor &ambient = TheGlobalData->m_terrainAmbient[0];
 	const D3DXVECTOR4 hullParameters(river ? 0.0f : float(m_modernHulls.size()), ambient.red, ambient.green, ambient.blue);
 	setModernWaterConstants(7, hullParameters, 1);
@@ -1331,6 +1689,22 @@ void WaterRenderObjClass::setupModernWaterShader(Bool river, Bool heightCorrecti
 			&packets[0][0], WaterHullVisualLayout::PacketRegisters);
 	}
 	DX8Wrapper::Set_DX8_Texture(4, optical ? optical->Peek_D3D_Texture() : NULL);
+#if defined(__linux__)
+	TextureClass *heading=NULL;D3DXVECTOR4 prevailing(0,0,0,0);
+    const WaterCleanPrecompute::Atlas *atlas=NULL;
+    if(!river && optical && (m_modernHeadingEnabled || m_modernCleanEnabled))
+        for(const ModernOpticalTexture &cached:m_modernOpticalTextures)
+            if(cached.level==m_modernOpticalLevel) {
+                heading=cached.heading;prevailing.x=cached.prevailingRotation;prevailing.y=cached.swellStep;
+                if(cached.cleanAtlas.image.revision)atlas=&cached.cleanAtlas;
+                break;
+            }
+    PosixWaterCleanBind(DX8Wrapper::_Get_D3D_Device(),atlas);
+    // Mode 3 keeps an ineligible level analytic while this map requests clean FFT.
+    prevailing.z=atlas?2.0f:((m_modernCleanEnabled && !river)?3.0f:(heading?1.0f:0.0f));
+    DX8Wrapper::Set_DX8_Texture(WaterWaveHeading::PixelTextureSlot,heading?heading->Peek_D3D_Texture():NULL);
+    setModernWaterConstants(WaterWaveHeading::PrevailingRegister,prevailing,1);
+#endif
 	bindModernWaterFoam(m_modernOpticalLevel, river);
 	TextureClass *heightTexture = m_modernHeightTexture;
 	if (waveCage && !river && heightCorrection)
@@ -1358,6 +1732,14 @@ void WaterRenderObjClass::setupModernWaterShader(Bool river, Bool heightCorrecti
 	DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	// The optical field covers the heightmap; the sea past its edge (addSkirtSeas) reads the edge's texels
+	// on, as Direct3D 11's linear clamp sampler gives them.  Direct3D 9 left the stage on its wrap, which laid
+	// the far side's field over it, and on the device's point filter.
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
 #endif
 }
 
@@ -1487,11 +1869,15 @@ void WaterRenderObjClass::clearModernWaterRenderCaches(void)
 
 void WaterRenderObjClass::clearModernWaterOpticalTextures(void)
 {
+#if defined(__linux__)
+	PosixWaterCleanClear(DX8Wrapper::_Get_D3D_Device());
+#endif
 	clearModernWaterRenderCaches();
 	m_modernProjectedSamples.clear();
 	m_modernObstacleIndex.Clear();
 	for (size_t i=0;i<m_modernOpticalTextures.size();++i) {
 		REF_PTR_RELEASE(m_modernOpticalTextures[i].texture);
+		REF_PTR_RELEASE(m_modernOpticalTextures[i].heading);
 		REF_PTR_RELEASE(m_modernOpticalTextures[i].waveCage);
 	}
 	m_modernOpticalTextures.clear();
@@ -1529,6 +1915,14 @@ void WaterRenderObjClass::refreshModernWaterOpticalPolygons(void)
 TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 {
 #if ZH_MODERN_WATER
+    const Bool supported=TheGlobalData && !TheGlobalData->m_classicGraphics
+        && TheGlobalData->m_waterStyle!=0 && WaterWaveHeading::Supported();
+    const Bool cleanWanted=supported && TheGlobalData->m_cleanFftWater;
+    const Bool headingWanted=supported && TheGlobalData->m_mapAwareWaveHeading;
+    if(headingWanted!=m_modernHeadingEnabled || cleanWanted!=m_modernCleanEnabled) {
+        invalidateModernWaterShore();clearModernWaterOpticalTextures();
+        m_modernHeadingEnabled=headingWanted;m_modernCleanEnabled=cleanWanted;
+    }
 	if (!m_modernOpticalPolygonsValid) return NULL;
 	for (size_t i=0;i<m_modernOpticalTextures.size();++i)
 		if (m_modernOpticalTextures[i].level==level) return m_modernOpticalTextures[i].texture;
@@ -1539,7 +1933,7 @@ TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 	WaterOpticalContext::Field field;
 	if (!WaterOpticalContext::Build(m_modernHeights.empty()?NULL:m_modernHeights.data(),
 		m_modernHeightWidth,m_modernHeightHeight,m_modernHeightBorder,MAP_XY_FACTOR,MAP_HEIGHT_SCALE,
-		level,m_modernOpticalPolygons,field)) return NULL;
+		level,m_modernOpticalPolygons,field,m_modernHeadingEnabled || m_modernCleanEnabled)) return NULL;
 	m_modernOpticalTextures.back().shoreContext=field;
 	TextureClass *texture=NEW_REF(TextureClass,(m_modernHeightSide,m_modernHeightSide,WW3D_FORMAT_A8R8G8B8,MIP_LEVELS_1));
 	SurfaceClass *surface=texture->Get_Surface_Level();
@@ -1555,6 +1949,47 @@ TextureClass *WaterRenderObjClass::modernWaterOpticalTexture(Real level)
 	if (!bits) { REF_PTR_RELEASE(texture); return NULL; }
 	ModernOpticalTexture &cached=m_modernOpticalTextures.back();
 	cached.texture=texture;
+#if defined(__linux__)
+    try {
+	if(m_modernHeadingEnabled || m_modernCleanEnabled) {
+		WaterWaveHeading::Field heading;
+		if(WaterWaveHeading::Build(field.wet.data(),field.exposure.data(),
+			m_modernHeightWidth,m_modernHeightHeight,m_modernHeightBorder,MAP_XY_FACTOR,heading,field.links.data())) {
+            // An empty field has no clean medium. Valid inland lakes still use clean
+            // depth even when no wet cell reaches the playable boundary.
+            const Bool cleanLevel=m_modernCleanEnabled && std::any_of(field.wet.begin(),field.wet.end(),[](uint8_t wet){return wet!=0;});
+            if(cleanLevel) {
+                WaterMediumDepth::Field depth;
+                if(WaterMediumDepth::Build(m_modernHeights.data(),field.wet.data(),field.shore.data(),
+                    m_modernHeightWidth,m_modernHeightHeight,MAP_XY_FACTOR,MAP_HEIGHT_SCALE,level,depth)
+                    && WaterCleanShore::Build(depth,field.wet.data(),MAP_XY_FACTOR))
+                    WaterCleanPrecompute::BuildAtlas(depth,heading,m_modernHeightSide,m_modernHeightBorder,MAP_XY_FACTOR,m_modernHeadingEnabled,cached.cleanAtlas);
+            }
+            if(m_modernHeadingEnabled && !cached.cleanAtlas.image.revision) {
+			TextureClass *headingTexture=NEW_REF(TextureClass,(2*m_modernHeightSide,m_modernHeightSide,WW3D_FORMAT_A8R8G8B8,MIP_LEVELS_1));
+			SurfaceClass *headingSurface=headingTexture?headingTexture->Get_Surface_Level():NULL;
+			Int headingPitch=0;void *headingBits=headingSurface?headingSurface->Lock(&headingPitch):NULL;
+			const Bool uploaded=headingBits && headingPitch>=m_modernHeightSide*8;
+			if(uploaded)
+				for(Int y=0;y<m_modernHeightSide;++y) for(Int x=0;x<m_modernHeightSide;++x) {
+					const size_t n=size_t(min(y,m_modernHeightHeight-1))*m_modernHeightWidth+min(x,m_modernHeightWidth-1);
+					((UnsignedInt*)((char*)headingBits+y*headingPitch))[2*x]=heading.texels[2*n];
+					((UnsignedInt*)((char*)headingBits+y*headingPitch))[2*x+1]=heading.texels[2*n+1];
+				}
+			if(headingBits)headingSurface->Unlock();
+			REF_PTR_RELEASE(headingSurface);
+			if(uploaded){cached.heading=headingTexture;cached.prevailingRotation=WaterWaveHeading::Rotation(heading.prevailing);cached.swellStep=heading.uStep;}
+			else REF_PTR_RELEASE(headingTexture);
+            }
+		}
+	}
+    } catch(const std::bad_alloc &) {
+        // Optional steering/depth caches may fail independently of optical water.
+        // A missing clean atlas selects the complete analytic picture for this level.
+        cached.cleanAtlas=WaterCleanPrecompute::Atlas{};
+    }
+#endif
+
 	{
 		WaterWaveCage::Field cage;
 		if(WaterWaveCage::Build(m_modernHeights.data(),m_modernHeightWidth,m_modernHeightHeight,
@@ -2165,6 +2600,10 @@ void WaterRenderObjClass::ReleaseResources(void)
 
 	REF_PTR_RELEASE(m_pReflectionTexture);
 	m_reflectionTargetRequestSize = 0;
+	if (m_skyBlendTexture != NULL && m_settings[TIME_OF_DAY_INVALID].skyTexture == m_skyBlendTexture)
+		REF_PTR_SET(m_settings[TIME_OF_DAY_INVALID].skyTexture, m_settings[m_skyBlendDay].skyTexture);	// until the next step makes a new one
+	REF_PTR_RELEASE(m_skyBlendTexture);
+	m_skyBlendDirty = FALSE;
 	SAFE_RELEASE(m_vertexBufferD3D);
 	SAFE_RELEASE(m_indexBufferD3D);
 	releaseWaterTwins();
@@ -2384,6 +2823,8 @@ void WaterRenderObjClass::ReAcquireResources(void)
 		surface->DrawPixel(0,0,0xffffffff);
 		REF_PTR_RELEASE(surface);
 	}
+	if (m_tod == TIME_OF_DAY_INVALID)
+		setTimeOfDayBlend(m_skyBlendDay, m_skyBlendNight);	// a reset mid-handover: the sky mix again
 }
 
 void WaterRenderObjClass::load(void)
@@ -2524,6 +2965,36 @@ Int WaterRenderObjClass::init(Real waterLevel, Real dx, Real dy, SceneClass *par
 		}
 
 		REF_PTR_RELEASE(material);
+
+		// The sky writes no depth: it stands for the infinitely far, and its faces are only a box round
+		// the camera.  Written, every Direct3D 11 pass that reads the scene's depth took the box for a
+		// wall; the chain's ambient occlusion shaded a grey triangle into the sky round a corner of it
+		// whenever a cinematic looked up (the Baikonur launch, USA01).  The box still tests depth, so
+		// the world in front hides it as before; only a draw further off than its walls (8.4 times 750
+		// units) could now land on it.
+		MeshModelClass *model = mesh->Get_Model();
+		if (model)
+		{
+			for (Int pass = 0; pass < model->Get_Pass_Count(); ++pass)
+			{
+				if (model->Has_Shader_Array(pass))
+				{
+					for (Int poly = 0; poly < model->Get_Polygon_Count(); ++poly)
+					{
+						ShaderClass shader = model->Get_Shader(poly, pass);
+						shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+						model->Set_Shader(poly, shader, pass);
+					}
+				}
+				else
+				{
+					ShaderClass shader = model->Get_Single_Shader(pass);
+					shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+					model->Set_Single_Shader(shader, pass);
+				}
+			}
+			REF_PTR_RELEASE(model);
+		}
 	}
 
 	m_riverTexture=WW3DAssetManager::Get_Instance()->Get_Texture(TheWaterTransparency->m_standingWaterTexture.str()); 
@@ -2778,6 +3249,79 @@ void WaterRenderObjClass::setTimeOfDay(TimeOfDay tod)
 		generateVertexBuffer(PATCH_SIZE,PATCH_SIZE,sizeof(SEA_PATCH_VERTEX),true);	//update the water mesh with new lighting/alpha
 }
 
+static UnsignedInt blendColor(UnsignedInt a, UnsignedInt b, Real t)
+{
+	UnsignedInt out = 0;
+	for (Int shift = 0; shift < 32; shift += 8)
+	{
+		const Real ca = (Real)((a >> shift) & 0xff), cb = (Real)((b >> shift) & 0xff);
+		out |= ((UnsignedInt)(ca + (cb - ca) * t + 0.5f) & 0xff) << shift;
+	}
+	return out;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The day and night cycle's water: at the turn of the dusk and the dawn it moves from the day's
+	setting to the night's over a few seconds instead of in one picture.  The blend is built in the
+	setting slot no hour uses (TIME_OF_DAY_INVALID) and drawn from there, the colours mixed, the sky
+	the two skies mixed into a texture of its own (renderSkyBlend) and the scroll the day's; at either
+	end it is the plain hour again.  The sky plane, the moon and the Atmosphere option's sky all read
+	the mix, so none of them changes in one picture. */
+//-------------------------------------------------------------------------------------------------
+void WaterRenderObjClass::setTimeOfDayBlend(TimeOfDay day, Real night)
+{
+	if (night <= 0.0f || day == TIME_OF_DAY_NIGHT)
+	{
+		setTimeOfDay(night >= 1.0f ? TIME_OF_DAY_NIGHT : day);
+		return;
+	}
+	if (night >= 1.0f)
+	{
+		setTimeOfDay(TIME_OF_DAY_NIGHT);
+		return;
+	}
+	const Setting &a = m_settings[day];
+	const Setting &b = m_settings[TIME_OF_DAY_NIGHT];
+	const Setting &nearer = a;
+	Setting &mix = m_settings[TIME_OF_DAY_INVALID];
+	TextureClass *sky = nearer.skyTexture;
+	m_skyBlendNight = night;	// the moon's fade too
+	if (a.skyTexture != NULL && b.skyTexture != NULL && a.skyTexture != b.skyTexture)
+	{
+		if (m_skyBlendTexture == NULL)
+		{	// no larger than 512 nor the screen: under -d3d9 the target shares the screen's depth buffer
+			SurfaceClass::SurfaceDescription desc;
+			a.skyTexture->Get_Level_Description(desc, 0);
+			Int size = (desc.Width >= 512) ? 512 : 256;
+			int screenWidth = 0, screenHeight = 0, screenBits = 0;
+			bool screenWindowed = true;
+			WW3D::Get_Device_Resolution(screenWidth, screenHeight, screenBits, screenWindowed);
+			while (size > 64 && size > screenHeight)
+				size /= 2;
+			m_skyBlendTexture = DX8Wrapper::Create_Render_Target(size, size);
+		}
+		if (m_skyBlendTexture != NULL)
+		{	// with no device for a target (headless) the day's sky stays until the night's, as it was
+			sky = m_skyBlendTexture;
+			m_skyBlendDay = day;
+			m_skyBlendDirty = TRUE;
+		}
+	}
+	REF_PTR_SET(mix.skyTexture, sky);
+	REF_PTR_SET(mix.waterTexture, nearer.waterTexture);
+	mix.waterRepeatCount = nearer.waterRepeatCount;
+	mix.skyTexelsPerUnit = nearer.skyTexelsPerUnit;
+	mix.uScrollPerMs = nearer.uScrollPerMs;
+	mix.vScrollPerMs = nearer.vScrollPerMs;
+	mix.vertex00Diffuse = blendColor(a.vertex00Diffuse, b.vertex00Diffuse, night);
+	mix.vertex10Diffuse = blendColor(a.vertex10Diffuse, b.vertex10Diffuse, night);
+	mix.vertex11Diffuse = blendColor(a.vertex11Diffuse, b.vertex11Diffuse, night);
+	mix.vertex01Diffuse = blendColor(a.vertex01Diffuse, b.vertex01Diffuse, night);
+	mix.waterDiffuse = blendColor(a.waterDiffuse, b.waterDiffuse, night);
+	mix.transparentWaterDiffuse = blendColor(a.transparentWaterDiffuse, b.transparentWaterDiffuse, night);
+	setTimeOfDay(TIME_OF_DAY_INVALID);
+}
+
 //-------------------------------------------------------------------------------------------------
 /**Copies GDF settings dealing with a particular time of day into our own
 	* structures.  Also allocates any required W3D assets (textures). */
@@ -2921,6 +3465,8 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 #if ZH_MODERN_WATER
 	synchronizeWaterReflection();
 #endif
+	if (m_skyBlendDirty)
+		renderSkyBlend();	// before the mirror below and the frame read the mix
 	if (!cam || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
 		return;
 
@@ -3130,8 +3676,8 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 	if (m_waterType == WATER_TYPE_2_PVSHADER)
 	{
 		renderSky();
-		if (m_tod == TIME_OF_DAY_NIGHT)
-			renderSkyBody(&reflectedTransform);
+		if (m_tod == TIME_OF_DAY_NIGHT || (m_tod == TIME_OF_DAY_INVALID && m_skyBlendNight > 0.0f))
+			renderSkyBody(&reflectedTransform);	// the moon fades in with the handover (its diffuse's alpha)
 	}
 
 	// The mirrored camera sits under the water, so everything under the water is in front of it.
@@ -3209,6 +3755,18 @@ void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 		Direct3D11_Take_Scene_Depth();
 
 #if ZH_MODERN_WATER
+	// A rule's WindResistance calms the CPU mesh too; a change throws the cached heights away.
+	Real windGain = 1.0f;
+	if (m_useModernWater && WaterScreenReflection::Supported()) {
+		Real color[4], parameters[4], surface[4];
+		getModernWaterMaterial(color, parameters, surface);
+		windGain = ModernWaterMaterial::WindGain(surface[3]);
+	}
+	if (windGain != m_modernWindGain) {
+		clearModernWaterRenderCaches();
+		m_modernProjectedSamples.clear();
+		m_modernWindGain = windGain;
+	}
 	WaterShoreOverlay::Scope shoreScope(DX8Wrapper::_Get_D3D_Device(),
 		m_useModernWater && m_waterType==WATER_TYPE_0_TRANSLUCENT && m_trapezoidWaterPixelShader &&
 		!TheGlobalData->m_isWorldBuilder && !TheGlobalData->m_usingWaterTrackEditor);
@@ -3217,6 +3775,9 @@ void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 	unsigned oldModernBaseCoordIndex=0,oldModernBaseTransformFlags=0;
 	Bool oldModernStagesKnown=FALSE;
 	IDirect3DBaseTexture9 *oldModernBed=NULL,*oldModernOptical=NULL,*oldModernFoam=NULL;
+#if defined(__linux__)
+	IDirect3DBaseTexture9 *oldModernHeading=NULL;
+#endif
 	if (m_useModernWater) {
 		// The wrapper's own record: under Direct3D 11 the Direct3D 9 device is behind it (Defer_D3D9_State).
 		// Stage 14 is past the wrapper's stages and is set on the device at once.
@@ -3229,6 +3790,9 @@ void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 		oldModernOptical=DX8Wrapper::Get_DX8_Texture(4);
 		if (oldModernOptical) oldModernOptical->AddRef();
 		DX8Wrapper::_Get_D3D_Device()->GetTexture(14,&oldModernFoam);
+#if defined(__linux__)
+		DX8Wrapper::_Get_D3D_Device()->GetTexture(WaterWaveHeading::PixelTextureSlot,&oldModernHeading);
+#endif
 		updateModernWaterTextures();
 		refreshModernWaterOpticalPolygons();
 		m_modernRenderCamera=&rinfo.Camera;
@@ -3473,11 +4037,19 @@ void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 		if (oldModernOptical) oldModernOptical->Release();
 		DX8Wrapper::Set_DX8_Texture(14,oldModernFoam);
 		if(oldModernFoam) oldModernFoam->Release();
+#if defined(__linux__)
+		DX8Wrapper::Set_DX8_Texture(WaterWaveHeading::PixelTextureSlot,oldModernHeading);
+		if(oldModernHeading) oldModernHeading->Release();
+#endif
 		m_modernBowAdmissions.End();
 
 		m_modernRenderCamera=NULL;
 	}
 #endif
+
+	// the land past the map into the rim's colour, over any sea drawn on it
+	if (TheTerrainRenderObject)
+		TheTerrainRenderObject->drawSkirtFade();
 
 	// A mod whose art has no new_skybox model still turns the sky box on (DrawSkyBox, or a map
 	// script), and the draw called through a null model at match start (crash report 4123).
@@ -3964,6 +4536,9 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 
 	DX8Wrapper::Set_Texture(0,m_alphaClippingTexture);
 
+	const Real fade = (m_tod == TIME_OF_DAY_INVALID) ? m_skyBlendNight : 1.0f;
+	const UnsignedInt diffuse = ((UnsignedInt)(fade * 255.0f + 0.5f) << 24) | 0x00ffffff;
+
 	//draw an infinite sky plane
 	DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,4);
 	{
@@ -3976,28 +4551,28 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 			verts[0].z=0;
 			verts[0].u2=0;
 			verts[0].v2=1;
-			verts[0].diffuse=0xffffffff;
+			verts[0].diffuse=diffuse;
 
 			verts[1].x=SKYBODY_SIZE;
 			verts[1].y=SKYBODY_SIZE;
 			verts[1].z=0;
 			verts[1].u2=1;
 			verts[1].v2=1;
-			verts[1].diffuse=0xffffffff;
+			verts[1].diffuse=diffuse;
 
 			verts[2].x=SKYBODY_SIZE;
 			verts[2].y=-SKYBODY_SIZE;
 			verts[2].z=0;
 			verts[2].u2=1;
 			verts[2].v2=0;
-			verts[2].diffuse=0xffffffff;
+			verts[2].diffuse=diffuse;
 
 			verts[3].x=-SKYBODY_SIZE;
 			verts[3].y=-SKYBODY_SIZE;
 			verts[3].z=0;
 			verts[3].u2=0;
 			verts[3].v2=0;
-			verts[3].diffuse=0xffffffff;
+			verts[3].diffuse=diffuse;
 		}
 	}
 
@@ -4005,6 +4580,87 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 	DX8Wrapper::Set_Vertex_Buffer(vb_access);
 
 	DX8Wrapper::Draw_Triangles(	0,2, 0,	4);	//draw a quad, 2 triangles, 4 verts
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The handover's sky: the day's sky times (1 - night) drawn opaque into m_skyBlendTexture, the
+	night's times night added over it, so the mix is a plain cross fade and neither texture's alpha
+	counts.  Drawn once per step of the night look (setTimeOfDayBlend), before any view reads it.
+	The target has one level, so the Atmosphere option's blurred horizon reads it sharp until the
+	handover ends. */
+//-------------------------------------------------------------------------------------------------
+void WaterRenderObjClass::renderSkyBlend(void)
+{
+	m_skyBlendDirty = FALSE;
+	TextureClass *day = m_settings[m_skyBlendDay].skyTexture;
+	TextureClass *night = m_settings[TIME_OF_DAY_NIGHT].skyTexture;
+	if (m_skyBlendTexture == NULL || day == NULL || night == NULL)
+		return;
+
+	Matrix4x4 oldView, oldProjection;
+	DX8Wrapper::Get_Transform(D3DTS_VIEW, oldView);
+	DX8Wrapper::Get_Transform(D3DTS_PROJECTION, oldProjection);
+
+	DX8Wrapper::Set_Render_Target_With_Z(m_skyBlendTexture);
+	WW3D::Begin_Render(true, false, Vector3(0,0,0));
+
+	// clip space straight through: the quad is the whole target
+	const Matrix3D identity(1);
+	DX8Wrapper::Set_Transform(D3DTS_WORLD, identity);
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, identity);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, Matrix4x4(true));
+
+	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+	DX8Wrapper::Set_Material(vmat);
+	REF_PTR_RELEASE(vmat);
+
+	for (Int pass = 0; pass < 2; ++pass)
+	{
+		ShaderClass shader = (pass == 0) ? ShaderClass::_PresetOpaqueShader : ShaderClass::_PresetAdditiveShader;
+		shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
+		shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
+		shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+		DX8Wrapper::Set_Shader(shader);
+		DX8Wrapper::Set_Texture(0, (pass == 0) ? day : night);
+
+		const Real weight = (pass == 0) ? 1.0f - m_skyBlendNight : m_skyBlendNight;
+		const UnsignedInt grey = (UnsignedInt)(weight * 255.0f + 0.5f);
+		const UnsignedInt diffuse = 0xff000000 | (grey << 16) | (grey << 8) | grey;
+
+		DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,4);
+		{
+			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
+			VertexFormatXYZNDUV2* verts=lock.Get_Formatted_Vertex_Array();
+			if (verts)
+			{
+				static const Real corner[4][4] = {	// x, y, u, v
+					{ -1.0f,  1.0f, 0.0f, 0.0f }, { 1.0f,  1.0f, 1.0f, 0.0f },
+					{  1.0f, -1.0f, 1.0f, 1.0f }, { -1.0f, -1.0f, 0.0f, 1.0f } };
+				for (Int i = 0; i < 4; ++i)
+				{
+					verts[i].x = corner[i][0];
+					verts[i].y = corner[i][1];
+					verts[i].z = 0.5f;
+					verts[i].u1 = corner[i][2];
+					verts[i].v1 = corner[i][3];
+					verts[i].diffuse = diffuse;
+				}
+			}
+		}
+		DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+		DX8Wrapper::Set_Vertex_Buffer(vb_access);
+		DX8Wrapper::Draw_Triangles(0,2, 0,4);
+	}
+
+	WW3D::End_Render(false);
+	DX8Wrapper::Set_Render_Target((IDirect3DSurface9 *)NULL);
+	DX8Wrapper::Set_Texture(0, NULL);
+	DEBUG_LOG(("WATER SKY BLEND night %.4f, %s %.4f with %s %.4f into %d\n", m_skyBlendNight,
+		day->Get_Texture_Name().Peek_Buffer(), 1.0f - m_skyBlendNight, night->Get_Texture_Name().Peek_Buffer(), m_skyBlendNight,
+		m_skyBlendTexture->Get_Width()));
+	ShaderClass::Invalidate();
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, oldView);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, oldProjection);
 }
 
 //Defines for procedural water animation.
@@ -4323,16 +4979,18 @@ Real WaterRenderObjClass::modernWaterDamping(Real x, Real y, Real z, Real offsho
 	// Early zero returns remain zero for both the complete CPU fallback and the FFT envelope.
 	if (hullFreeDamping) *hullFreeDamping=0.0f;
 	WorldHeightMap *map=TheTerrainRenderObject?TheTerrainRenderObject->getMap():NULL;
-	Real damping=1.0f;
+	Real damping=1.0f,cleanObstacle=1.0f;
+	// The clean FFT envelope ignores terrain damping, so a dry-damped point still owes it its obstacles.
+	const Bool clean=hullFreeDamping && cleanWaterApplies(z);
 	if (cachedTerrain) {
 		if (terrainDepth) *terrainDepth=cachedTerrain[0];
 		damping=cachedTerrain[1];
-		if (damping<=0.0f && !hullFreeObstacle) return 0.0f;
+		if (damping<=0.0f && !hullFreeObstacle && !clean) return 0.0f;
 	} else if (map && map->getXExtent()>1 && map->getYExtent()>1) {
 		const Real depth=WaterTerrainDepth(map,x,y,z);
 		if (terrainDepth) *terrainDepth=depth;
 		damping=WaterSurfaceModel::TerrainDamping(depth,offshore);
-		if (damping<=0.0f && !hullFreeObstacle) return 0.0f;
+		if (damping<=0.0f && !hullFreeObstacle && !clean) return 0.0f;
 	}
 	// The broad phase only omits objects whose exact narrow phase returns one. River points
 	// and failed/oversized index builds retain the original ordered full list.
@@ -4357,6 +5015,7 @@ Real WaterRenderObjClass::modernWaterDamping(Real x, Real y, Real z, Real offsho
 				obstacleDamping=legacy+(obstacleDamping-legacy)*offshore;
 			}
 		} else obstacleDamping=WaterSurfaceModel::ShoreDamping(sqrtf(dx*dx+dy*dy)-o.radius);
+		if(!o.hasHull)cleanObstacle=min(cleanObstacle,obstacleDamping);
 		// Cage displacement applies the exact rendered hull in the shader, including R0.
 		// Its independent object envelope must not inherit the legacy circular hull proxy.
 		if (hullFreeObstacle && !o.hasHull) *hullFreeObstacle=min(*hullFreeObstacle,obstacleDamping);
@@ -4366,9 +5025,9 @@ Real WaterRenderObjClass::modernWaterDamping(Real x, Real y, Real z, Real offsho
 			if (obstacleAttenuation) *obstacleAttenuation=min(*obstacleAttenuation,obstacleDamping);
 			damping=min(damping,obstacleDamping);
 		}
-		if (damping<=0.0f && !hullFreeObstacle) return 0.0f;
+		if (damping<=0.0f && !hullFreeObstacle && !clean) return 0.0f;
 	}
-	if (hullFreeDamping) *hullFreeDamping=damping;
+	if (hullFreeDamping) *hullFreeDamping=clean?cleanObstacle:damping;
 	if (offshore>0.0f && damping>0.0f) {
 		const Real hull=1.0f+(modernHullDamping(x,y,z)-1.0f)*offshore;
 		damping=min(damping,hull);
@@ -4720,7 +5379,7 @@ void WaterRenderObjClass::drawModernWaterPatch(const Vector3 points[4], Bool riv
 						p.y / MAP_XY_FACTOR + m_modernHeightBorder, MAP_XY_FACTOR).height;
 					sample.fftDamping = WaterFftGeometry::SafeDamping(hullFreeDamping, terrainDepth);
 					sample.height = sample.damping > 0 ? WaterSurfaceModel::EvaluateBlendedHeight(p.x, p.y, m_modernWaveTime,
-						offshore) * sample.damping : 0;
+						offshore) * sample.damping * m_modernWindGain : 0;
 					if (share) {
 						if (reuseWater) m_modernRenderCaches.samples.Store(key,sample);
 						else if (m_modernProjectedSamples.size()<WaterSurfaceModel::VertexBudget) m_modernProjectedSamples.emplace(key,sample);
@@ -4880,6 +5539,7 @@ void WaterRenderObjClass::drawModernWaterPatch(const Vector3 points[4], Bool riv
 				}
 				vertex->x = p.x;
 				vertex->y = p.y;
+				ModernWaterMaterial::ApplyWindGain(wave, m_modernWindGain);
 				vertex->z = p.z + damping * wave.height;
 				// The flat modern shader uses only alpha for colour/shroud. PRELIT_DIFFUSE passes RGB
 				// through unchanged, so red carries the obstacle profile independently of terrain.
@@ -5026,7 +5686,7 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 		Int inner=pTrig->getRiverStart(),outer=inner+1;
 		if (inner<0 || inner>=pTrig->getNumPoints()-1) return;
 		Vector3 previous[2];
-		Real along=0;
+		Real along=pTrig->riverAlong;
 		for (Int row=0;row<=rectangleCount;++row) {
 			const ICoord3D &a=*pTrig->getPoint(outer),&b=*pTrig->getPoint(inner);
 			Vector3 next[2]={Vector3(a.x,a.y,a.z),Vector3(b.x,b.y,b.z)};
@@ -5143,6 +5803,13 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 	Real repeatCount = lengthOfRiver / (endLen); 
 
 	Real vScale=(Real)repeatCount/(Real)rectangleCount;
+	Real vStart=0.0f;
+#if ZH_MODERN_WATER
+	if (pTrig->riverRepeat > 0.0f) {	// a river carried past the edge goes on from the end of its own (addSkirtRivers)
+		vScale = pTrig->riverRepeat;
+		vStart = pTrig->riverClassicAlong;
+	}
+#endif
 
 #define HEIGHT_TO_USE (0.5f)
 	if (innerNdx >= pTrig->getNumPoints()-1) return;
@@ -5178,7 +5845,8 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 			vb->z=innerPt.z;
 			vb->diffuse= applyShroudToRiverDiffuse( shroud, x, y, diffuse );
 
-			Real wobbleConst=-m_riverVOrigin+vScale*(Real)i + WWMath::Fast_Sin(2*PI*(vScale*(Real)i) - constA)/22.0f;
+			const Real alongV=vStart+vScale*(Real)i;
+			Real wobbleConst=-m_riverVOrigin+alongV + WWMath::Fast_Sin(2*PI*alongV - constA)/22.0f;
  			//old slower version
 			//vb->v1=-m_riverVOrigin+vScale*(Real)i + wobble(vScale*i, m_riverVOrigin, doWobble);
 			vb->v1=wobbleConst;
@@ -5862,3 +6530,33 @@ void WaterRenderObjClass::renderSkyBody(Matrix3D *mat)
 /* The save's grid data (the snapshot that was here) is WaterGrid::xfer's; W3DTerrainVisual::xfer
 	 still writes it in the same place. */
 
+
+namespace WaterWaveHeading {
+bool Supported()
+{
+#if defined(__linux__)
+	return PosixWaterGpuAvailable(DX8Wrapper::_Get_D3D_Device());
+#else
+	return false;
+#endif
+}
+}
+
+namespace WaterUnderwaterClarity {
+bool Supported()
+{
+#if defined(_WIN32)
+	return false;
+#else
+	return PosixWaterGpuAvailable(DX8Wrapper::_Get_D3D_Device());
+#endif
+}
+}
+
+Bool WaterRenderObjClass::cleanWaterApplies(Real level) const
+{
+    if(!m_modernCleanEnabled)return FALSE;
+    for(const auto &field:m_modernOpticalTextures)
+        if(field.level==level)return field.cleanAtlas.image.revision!=0;
+    return FALSE;
+}

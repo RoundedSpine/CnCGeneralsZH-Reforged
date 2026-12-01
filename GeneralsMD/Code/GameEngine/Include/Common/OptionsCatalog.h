@@ -137,17 +137,33 @@ enum { BLOOM_LEVEL_COUNT = 5 };						///< off, low, medium, high, ultra
 
 // Texture filtering is a mode too - bilinear, trilinear, anisotropic - and the combo box offers it
 // by those names.  The number in Options.ini is the same 0..2 it was when the key had no control.
-enum { TEXTURE_FILTER_MODE_COUNT = 3 };
+enum { TEXTURE_FILTER_MODE_COUNT = 3, TEXTURE_FILTER_ANISOTROPIC = 2 };
 
-// Smoke is the -smoke switch's thickness offered as original, thick and very thick.  Options.ini
-// stores the level; the thickness each level stands for is in OptionsCatalog.cpp.
-enum { SMOKE_LEVEL_COUNT = 3 };
+// The options screen shows the filter and its anisotropy as one list (menu package 8): Bilinear,
+// Trilinear, Anisotropic 4x, 8x and 16x.  Options.ini keeps its two rows, TextureFilter and
+// Anisotropy, so the list is a view: an entry read off the two, and the two set from an entry.
+// Anisotropy 0 is the card's own choice, which a recent card makes 16x, and shows as 16x.
+enum { TEXTURE_FILTERING_ENTRY_COUNT = 5 };
+extern Int textureFilteringEntry( Int filter, Int anisotropy );
+/// Bilinear and Trilinear leave the anisotropy as it is, so a picked anisotropic level survives a look at another filter.
+extern void textureFilteringRows( Int entry, Int *filter, Int *anisotropy );
+
+// Smoke is the -smoke switch's thickness offered as original, thick and very thick, and Off as level 3
+// (GitHub #278), which the box lists first.  Options.ini stores the level, and a level never moves; the
+// thickness each level stands for is in OptionsCatalog.cpp.
+enum { SMOKE_LEVEL_COUNT = 4, SMOKE_LEVEL_OFF = 3 };
 
 // Classic is the original surface; Modern is the SDL wave and optical surface.
 enum { WATER_STYLE_COUNT = 2 };
 
 // SDL Modern water reflection modes.
 enum { WATER_REFLECTION_COUNT = 3 };
+
+// The screen's one Reflections list: Off, then the three modes.  The rows stay two,
+// WaterReflectionEnabled and WaterReflection; Off leaves the mode as it is.
+enum { WATER_REFLECTIONS_ENTRY_COUNT = WATER_REFLECTION_COUNT + 1 };
+extern Int waterReflectionsEntry( Int enabled, Int mode );
+extern void waterReflectionsRows( Int entry, Int *enabled, Int *mode );
 
 // SDL Modern water performance choices. Stored indices are independent of reflection mode.
 enum { WATER_FFT_RESOLUTION_COUNT = 2 }; // Low (128), High (256)
@@ -162,7 +178,14 @@ enum { CLOUD_STYLE_COUNT = 2 };
 
 // Shadow quality is the size of the sun's depth map, low, medium and high: 1024, 2048 and 4096
 // texels a side (W3DVolumetricShadow.cpp, renderShadowMap).  Medium is the size the map always had.
-enum { SHADOW_QUALITY_COUNT = 3 };
+// Ray Traced is the High map with the opaque scene's sun shadows traced one ray a pixel, what
+// -rtShadows forces; only Direct3D 11 on Windows traces, so elsewhere the menu leaves it out and a
+// stored Ray Traced draws High.
+enum { SHADOW_QUALITY_HIGH = 2, SHADOW_QUALITY_RAY_TRACED = 3, SHADOW_QUALITY_COUNT = 4 };
+
+// The sun shafts: off, Low (6 steps a ray) or High (12), half size either way (W3DShaderManager.cpp,
+// pushSunShafts).  Strings: GUI:SunShafts, GUI:SunShafts0..2, TOOLTIP:SunShafts.
+enum { SUN_SHAFTS_LEVEL_COUNT = 3 };
 
 // What colours a health bar: 0 the health, green through red, 1 the owner's player colour.
 enum { HEALTH_BAR_COLORS_COUNT = 2 };
@@ -172,7 +195,23 @@ enum { HEALTH_BAR_COLORS_COUNT = 2 };
 // bottom (docs/plans/HUD-SIDEBAR-LAYOUT.md).  HudLayoutForScreen (GameClient/Display.h) places it.
 // Strings: GUI:HudLayout, GUI:HudLayout0, GUI:HudLayout1, TOOLTIP:HudLayout; the sidebar's own
 // GUI:SidebarTab0..3 (Bina, Yükseltmeler ve güçler, Piyade, Araç), GUI:SidebarAll, later GUI:SidebarSell, GUI:SidebarRepair.
-enum { HUD_LAYOUT_CLASSIC, HUD_LAYOUT_SIDEBAR, HUD_LAYOUT_COUNT };
+// The owner's two looks of the bottom bar (2026-11-20, TODO "HUD Design and Features" 5): 0, the code's
+// HUD_LAYOUT_CLASSIC since it is the Classic bar's geometry, is shown as "Reforged", the bar with
+// everything the fork added; 2 HUD_LAYOUT_RETAIL, shown as "Classic", stands on the same rectangles, so
+// everything that places windows reads it as 0, and leaves off the command tabs and their socket, the
+// signal keys over the radar, the production list, the hero cell, the squad list and its build tray,
+// writes EA's own superweapon countdowns and stands the general's powers in one column up from the
+// bottom.  A third, plain Reforged, came and went the same day; a stored value past the range reads as 0
+// (OptionsCatalog.cpp, parseOptionValue).  GUI:HudLayout2.
+// 3 HUD_LAYOUT_GRID, shown as "Key Grid" (the owner's of 2026-11-27): the Reforged bar's right half with
+// a console of its own on the left, the commands in three staggered keyboard rows of six beside a radar
+// box cut to the map's shape (GameClient/ControlBarKeyGrid.h).  Everything that places windows reads it
+// as 0 first, then ControlBar::layoutKeyGrid moves the left half.  The plain layout held 3 only on
+// 2026-11-20 between v4.2.0 and v4.3.0, never in a release, so a dev machine that picked it that
+// afternoon is the only one that opens on Key Grid.  GUI:HudLayout3.
+enum { HUD_LAYOUT_CLASSIC, HUD_LAYOUT_SIDEBAR, HUD_LAYOUT_RETAIL, HUD_LAYOUT_GRID, HUD_LAYOUT_COUNT };
+/// the bottom bar's Buildings, Ground and Aircraft tabs and their painted socket: Reforged's alone (the sidebar has its own)
+inline Bool hudLayoutHasCommandTabs( Int layout ) { return layout != HUD_LAYOUT_RETAIL && layout != HUD_LAYOUT_GRID; }
 
 // How wide the in-game interface may spread ("HudWidth", GlobalData m_hudWidth), for either layout: 0 the
 // whole screen, the default; 1 a centred 21:9 area, 2 a centred 16:9 one, so a player on a wider screen
@@ -181,20 +220,41 @@ enum { HUD_LAYOUT_CLASSIC, HUD_LAYOUT_SIDEBAR, HUD_LAYOUT_COUNT };
 // Strings: GUI:HudWidth, GUI:HudWidth0..2, TOOLTIP:HudWidth.
 enum { HUD_WIDTH_FULL, HUD_WIDTH_21_9, HUD_WIDTH_16_9, HUD_WIDTH_COUNT };
 
+// The income beside the money on the command bar ("IncomeReadout", GlobalData m_incomeReadout): 0 none,
+// the default, 1 "+40/s", 2 "+2400/min", over the last half minute (IncomeReadings, ScoreScreenLayout.h).
+// Client only: it reads the score keeper's money earned and nothing reads it back.
+// Strings: GUI:IncomeReadout, GUI:IncomeReadout0..2, GUI:IncomeReadoutSecond, GUI:IncomeReadoutMinute.
+enum { INCOME_READOUT_OFF, INCOME_READOUT_PER_SECOND, INCOME_READOUT_PER_MINUTE, INCOME_READOUT_COUNT };
+
 // The keyboard scheme (GlobalData m_hotkeyScheme): 0 Classic, today's keys, the default; 1 Red Alert,
 // Red Alert 2's defaults fitted to this game, kept in its own HotkeysRedAlert.ini
 // (docs/plans/HOTKEY-SCHEME-RA.md).  The table is GameClient/HotkeyScheme.h.  It has no Options.ini key
 // or control of its own: the layout picks it, the Red Alert style sidebar the Red Alert keys and Classic
 // the Classic ones.  HudLayout's catalog setter keeps the field on it, and the Hotkeys page follows the
-// HudLayout combo through it.
-enum { HOTKEY_SCHEME_CLASSIC, HOTKEY_SCHEME_RED_ALERT, HOTKEY_SCHEME_COUNT };
-inline Int hotkeySchemeForHudLayout( Int layout ) { return layout == HUD_LAYOUT_SIDEBAR ? HOTKEY_SCHEME_RED_ALERT : HOTKEY_SCHEME_CLASSIC; }
+// HudLayout combo through it.  2 Key Grid, the Key Grid layout's with its Grid Keys box ticked
+// ("GridKeys", GlobalData m_gridKeys): the eighteen places on their letters bare and the commands Classic
+// had on them moved to U J M I, kept in HotkeysGrid.ini.  Key Grid with the box clear plays Classic's keys.
+// Both setters, HudLayout's and GridKeys', put the pair's scheme in force.
+enum { HOTKEY_SCHEME_CLASSIC, HOTKEY_SCHEME_RED_ALERT, HOTKEY_SCHEME_GRID, HOTKEY_SCHEME_COUNT };
+inline Int hotkeySchemeFor( Int layout, Bool gridKeys )
+{
+	if( layout == HUD_LAYOUT_SIDEBAR )
+		return HOTKEY_SCHEME_RED_ALERT;
+	return layout == HUD_LAYOUT_GRID && gridKeys ? HOTKEY_SCHEME_GRID : HOTKEY_SCHEME_CLASSIC;
+}
 
-// The picture cap: off, 240, 144, 120 or 60 pictures a second.  Options.ini stores the level.
-enum { FRAME_RATE_LIMIT_COUNT = 5 };
+// The picture cap: off, 240, 180, 165, 144, 120 or 60 pictures a second, in that order in the combo
+// box.  Options.ini stores the level, and a level never moves: 180 and 165 came later as levels 5 and 6.
+enum { FRAME_RATE_LIMIT_COUNT = 7 };
 
 /** Pictures a second for a stored FrameRateLimit level.  0 is no cap. */
 extern Int frameRateLimitForLevel( Int level );
+
+/** A catalog combo box's entry for a stored value and back: value minus lo, except FrameRateLimit,
+	 whose box lists the rates fastest first while its levels keep the order they were added in, and
+	 Smoke, whose box lists Off first. */
+extern Int optionEntryForValue( const OptionDef& def, Int value );
+extern Int optionValueForEntry( const OptionDef& def, Int entry );
 
 // The missions' game speed: 1.0x, 1.25x, 1.5x or 2.0x.  Options.ini stores the level, GlobalData the
 // percent (m_missionGameSpeedPercent).
@@ -233,6 +293,40 @@ extern const GraphicsQualityRow *findGraphicsQualityRow( const char *control );
 /** A row the fork added to the picture, as against one of EA's detail settings.  While Classic
 	* Graphics is ticked the slider and the presets move only EA's, and unticking it fills these in. */
 extern Bool graphicsQualityRowIsReforged( const GraphicsQualityRow &row );
+
+//-----------------------------------------------------------------------------
+// One page of the options screen laid out down its column (menu package 8): group heads and rows one
+// under the other, a gap before every head but the first, Audio's faders taking what the rest leave.
+// A head whose rows are all gone (not on this machine) goes with them.  When the page is taller than
+// the body it scrolls, and an item that would cross the body's top or foot is not drawn.  Pure, so the
+// test can hold it.
+//-----------------------------------------------------------------------------
+enum OptionsFlowKind { OPTIONS_FLOW_HEAD, OPTIONS_FLOW_ROW, OPTIONS_FLOW_FADER };
+
+struct OptionsFlowItem
+{
+	Int		kind;			///< OptionsFlowKind
+	Int		height;		///< a fader's is ignored: the faders share what is left
+	Bool	shown;		///< a row on this machine; a head's is worked out
+	Int		top;			///< out: where it stands, or -1 when it is not drawn
+	Int		drawnHeight;	///< out: a fader's height; the item's own otherwise
+};
+
+struct OptionsFlowMetrics
+{
+	Int top, bottom;					///< the body
+	Int groupGap;
+	Int faderMin;
+};
+
+struct OptionsFlowResult
+{
+	Int contentHeight;				///< every shown item, unscrolled
+	Int maxScroll;						///< 0 when the page fits
+	Int end;									///< the foot of what is drawn: the last item's, or the body's when it scrolls
+};
+
+extern OptionsFlowResult optionsFlow( OptionsFlowItem *items, Int count, const OptionsFlowMetrics &m, Int scroll );
 
 /** Options.ini -> TheWritableGlobalData, for every row.  A key that is absent leaves the field at
 	* whatever GlobalData's constructor put there, which is off for everything the fork added: a detail

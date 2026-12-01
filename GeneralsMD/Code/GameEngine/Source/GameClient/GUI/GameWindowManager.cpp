@@ -278,7 +278,9 @@ void GameWindowManager::update( void )
 void GameWindowManager::linkWindow( GameWindow *window )
 {
 	GameWindow *lastModalWindow = NULL;
-	GameWindow *tmp = m_windowList;
+	// a new window files in behind every modal one, but not the modal head itself: a box made modal over a
+	// modal screen (Save/Load's overwrite question) stayed under the screen it asks about, unseen
+	GameWindow *tmp = m_modalHead && m_modalHead->window == window ? NULL : m_windowList;
 	while (tmp)
 	{
 		const ModalWindow *modal = m_modalHead;
@@ -319,6 +321,11 @@ void GameWindowManager::linkWindow( GameWindow *window )
 		if (window->m_next)
 		{
 			window->m_next->m_prev = window;
+		}
+		else
+		{
+			// behind the tail is the new tail, or the list's walks from the tail never reach it
+			m_windowTail = window;
 		}
 	}
 
@@ -576,9 +583,9 @@ void GameWindowManager::windowHiding( GameWindow *window )
 	if( m_keyboardFocus == window )
 		m_keyboardFocus = NULL;
 
-	// if this is the modal head, unset it
-	if( m_modalHead && m_modalHead->window == window )
-		winUnsetModal( window );
+	// off the modal stack wherever it sits: a box's answer that hides the screen under the box (Save/Load's
+	// overwrite Yes) hid a window that was not the head, and the hidden screen went on taking every click
+	m_modalHead = ModalStack_removeWindow( m_modalHead, window );
 
 	// if this is the captor, it shall no longer be
 	if( m_mouseCaptor == window )
@@ -867,6 +874,24 @@ WinInputReturnCode GameWindowManager::winProcessKey( UnsignedByte key,
 //-------------------------------------------------------------------------------------------------
 Bool OpenWindowOwnsPoint( Bool isOpen, Int originX, Int originY, Int width, Int height, Int x, Int y );
 
+/* The lone window is asked for a point before the windows over it only while it has something
+	 open.  A combo box stays the lone window after a pick from its list, closed, until a press lands
+	 elsewhere; asked first all that time, it took the wheel and the clicks over its box from whatever
+	 had come up over it since (the skirmish room's presets list over a seat's colour box scrolled
+	 nothing: the wheel went to the closed box under it).  A closed combo is found by the plain
+	 search like any window, when nothing covers it. */
+static Bool loneWindowOpen( GameWindow *lone )
+{
+	if( lone == NULL || lone->winIsHidden() )
+		return FALSE;
+	if( BitTest( lone->winGetStyle(), GWS_COMBO_BOX ) )
+	{
+		GameWindow *list = GadgetComboBoxGetListBox( lone );
+		return list != NULL && !list->winIsHidden();
+	}
+	return TRUE;
+}
+
 WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage msg,
 																														ICoord2D *mousePos,
 																														void *data )
@@ -1052,7 +1077,7 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 				ICoord2D origin, size;
 				m_loneWindow->winGetScreenPosition( &origin.x, &origin.y );
 				m_loneWindow->winGetSize( &size.x, &size.y );
-				if( OpenWindowOwnsPoint( !m_loneWindow->winIsHidden(), origin.x, origin.y,
+				if( OpenWindowOwnsPoint( loneWindowOpen( m_loneWindow ), origin.x, origin.y,
 																 size.x, size.y, mousePos->x, mousePos->y ) )
 					window = m_loneWindow->winPointInChild( mousePos->x, mousePos->y, FALSE, FALSE, allowDisabledCancel );
 			}
@@ -1199,7 +1224,15 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 					if( m_loneWindow && m_loneWindow == oldLoneWindow 
 					&&( msg == GWM_LEFT_UP || msg == GWM_MIDDLE_UP || msg == GWM_RIGHT_UP || tempWin))
 					{
-						if(!m_loneWindow->winIsChild(tempWin))
+						/* A combo box stays the lone window after a pick from its list (that pick's release
+							 goes the grab window's way and never comes here).  A press on its field then
+							 opens the list again, the box itself takes the release, and winIsChild is FALSE
+							 for the window itself: the lone was let go with a GGM_CLOSE that shut the list
+							 the same release had opened, so the second open of any combo took two clicks.
+							 The box that took the release is its own; only another window closes it. */
+						const Bool ownRelease = tempWin == m_loneWindow
+							&& BitTest( m_loneWindow->winGetStyle(), GWS_COMBO_BOX );
+						if( !ownRelease && !m_loneWindow->winIsChild(tempWin) )
 							winSetLoneWindow( NULL );
 						/*
 								ComboBoxData *cData = (ComboBoxData *)m_comboBoxOpen->winGetUserData();
@@ -1340,7 +1373,15 @@ Int GameWindowManager::drawWindow( GameWindow *window )
 	{
 
 		if( !BitTest( window->m_status, WIN_STATUS_SEE_THRU ) && window->m_draw )
+		{
+			/* A copy, so the crash report never reads a freed window's name.  Not cleared when the
+				 draw faults: the exception leaves through here, and ReleaseCrash prints it */
+			static char drawingName[ 256 ];
+			strlcpy( drawingName, window->m_instData.m_decoratedNameString.str(), sizeof( drawingName ) );
+			TheReleaseCrashDrawingWindow = drawingName;
 			window->m_draw( window, &window->m_instData );
+			TheReleaseCrashDrawingWindow = NULL;
+		}
 
 		/// @todo visit list boxes and borders, this is stupid!
 		// for list boxes only draw the borders BEFORE the children
@@ -1540,6 +1581,12 @@ Int GameWindowManager::winDestroy( GameWindow *window )
 	if( m_grabWindow == window )
 		m_grabWindow = NULL;
 
+	// An open combo box is the lone window, and nothing else let go of it when its menu went: Options'
+	// Accept straight after a pick left the pointer on a freed box, which the next press hit-tested and
+	// sent GGM_CLOSE to.  No GGM_CLOSE here, the box is going anyway
+	if( m_loneWindow == window )
+		m_loneWindow = NULL;
+
 	// a menu closed mid-transition: the transition must not run on the window once it is freed
 	if( TheTransitionHandler )
 		TheTransitionHandler->forgetWindow( window );
@@ -1669,6 +1716,7 @@ Int GameWindowManager::winSetModal( GameWindow *window )
 			existing->next = m_modalHead;
 			m_modalHead = existing;
 		}
+		window->winBringToTop();
 		return WIN_ERR_OK;
 	}
 
@@ -1684,6 +1732,9 @@ Int GameWindowManager::winSetModal( GameWindow *window )
 	modal->window = window;
 	modal->next = m_modalHead;
 	m_modalHead = modal;
+
+	// the window taking every input is the one in front
+	window->winBringToTop();
 
 	return WIN_ERR_OK;
 
@@ -3805,7 +3856,7 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 		ICoord2D origin, size;
 		m_loneWindow->winGetScreenPosition( &origin.x, &origin.y );
 		m_loneWindow->winGetSize( &size.x, &size.y );
-		if( OpenWindowOwnsPoint( !m_loneWindow->winIsHidden(), origin.x, origin.y,
+		if( OpenWindowOwnsPoint( loneWindowOpen( m_loneWindow ), origin.x, origin.y,
 														 size.x, size.y, x, y ) )
 			return m_loneWindow->winPointInChild( x, y, ignoreEnabled );
 	}

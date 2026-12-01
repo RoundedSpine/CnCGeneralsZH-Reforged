@@ -31,6 +31,9 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 #include "Lib/Clock.h"
+#include <string>
+#include <errno.h>
+#include <limits.h>
 
 #include "Lib/WideCharFns.h"
 
@@ -71,12 +74,16 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/ApocalypseDirector.h"
+#include "GameLogic/AodDirector.h"
+#include "GameLogic/DirectStrikeDirector.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/DeliverPayloadAIUpdate.h"
+#include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/TransportContain.h"
@@ -144,6 +151,22 @@ static void noteView( Bool applies, LogicThread::ViewEffect effect )
 {
 	if( applies && LogicThread::defersView() )
 		LogicThread::noteViewEffect( effect );
+}
+
+/** Apocalypse has no defeat (the owner, 2026-11-23).  Once the local seat has fallen, or every seat for
+	* someone watching, the multiplayer scripts' defeat voice and failure music stay quiet.  Those scripts
+	* follow the local player.  Only the sound and the subtitle are skipped: the script engine's own
+	* state (the speech it is testing, the current track) is set as before on every machine. */
+/// Apocalypse and Art of Defense (the owner, 2026-11-28): no winner and no defeat, only how long the seats held
+static Bool noDefeatMode( void )
+{
+	return ( TheApocalypseDirector != NULL && TheApocalypseDirector->isActive() ) || ( TheAodDirector != NULL && TheAodDirector->isActive() );
+}
+
+static Bool apocalypseLocalFallen( void )
+{
+	return noDefeatMode() && TheVictoryConditions != NULL
+		&& ( TheVictoryConditions->isLocalDefeat() || TheVictoryConditions->isLocalAlliedDefeat() );
 }
 
 // GLOBALS ////////////////////////////////////////////////////////////////////////////////////////
@@ -240,6 +263,10 @@ void ScriptActions::doSetInfantryLightingOverride(Real setting)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doVictory( void )
 {
+	// Direct Strike ends on its own screen (DirectStrikeStats, DirectStrikeEndScreen): no stock window, no input
+	// taken away, no timer to the score screen
+	if (TheDirectStrikeDirector->isActive())
+		return;
 	closeWindows(FALSE);
 	TheGameLogic->closeWindows();
 	doDisableInput();
@@ -261,13 +288,19 @@ void ScriptActions::doVictory( void )
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDefeat( void )
 {
+	// as doVictory
+	if (TheDirectStrikeDirector->isActive())
+		return;
+	DEBUG_LOG(("SCRIPT END: frame %u doDefeat, the end window and the end timer\n", TheGameLogic->getFrame()));
 	closeWindows(FALSE);
 	TheGameLogic->closeWindows();
 	doDisableInput();
 	if (!m_suppressNewWindows)
 	{
 		const Player *localPlayer = ThePlayerList->getLocalPlayer();
-		Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
+		// Apocalypse and Art of Defense have no defeat: their end is Game Over for every seat
+		Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow()
+			|| noDefeatMode();
 		LogicThread::callAfterTick( [showObserverWindow]{
 			m_messageWindow = TheWindowManager->winCreateFromScript(showObserverWindow ? "Menus/ObserverQuit.wnd" : "Menus/Defeat.wnd");
 		} );
@@ -287,7 +320,8 @@ void ScriptActions::doLocalDefeat( void )
 	TheGameLogic->closeWindows();
 	if (!m_suppressNewWindows)
 	{
-		if(!TheVictoryConditions->amIObserver())
+		// a seat fallen in Apocalypse or Art of Defense gets no Defeated window: the message line says how long it held
+		if(!TheVictoryConditions->amIObserver() && !noDefeatMode())
 			LogicThread::callAfterTick( []{ m_messageWindow = TheWindowManager->winCreateFromScript("Menus/LocalDefeat.wnd"); } );
 	}
 	if(TheCampaignManager)
@@ -2646,6 +2680,32 @@ void ScriptActions::doInGamePopupMessage( const AsciiString& message, Int x, Int
 //-------------------------------------------------------------------------------------------------
 /** doDisplayCinematicText */
 //-------------------------------------------------------------------------------------------------
+// WorldBuilder writes: <family> - Size: <points> [Bold]. Parse within the string,
+// including multi-word font families, before asking the font library to allocate anything.
+Bool ScriptActions_parseCinematicFont(const AsciiString &description, AsciiString &name, Int &size, Bool &bold)
+{
+	const std::string text(description.str());
+	const std::string marker(" - Size:");
+	if (text.size() > 1024) return FALSE;
+	const size_t split = text.rfind(marker);
+	if (split == std::string::npos || split == 0 || split > 255) return FALSE;
+	std::string number = text.substr(split + marker.size());
+	const std::string suffix(" [Bold]");
+	const bool isBold = number.size() >= suffix.size()
+		&& number.compare(number.size() - suffix.size(), suffix.size(), suffix) == 0;
+	if (isBold) number.erase(number.size() - suffix.size());
+	char *end = NULL;
+	errno = 0;
+	const long points = strtol(number.c_str(), &end, 10);
+	if (end == number.c_str() || errno == ERANGE || points < 1 || points > 512) return FALSE;
+	while (*end == ' ' || *end == '\t') ++end;
+	if (*end != 0) return FALSE;
+	name = text.substr(0, split).c_str();
+	size = (Int)points;
+	bold = isBold;
+	return TRUE;
+}
+
 void ScriptActions::doDisplayCinematicText(const AsciiString& displayText, const AsciiString& fontType, Int timeInSeconds)
 {
 	VIEW_AFTER_TICK( [=]() { doDisplayCinematicText( displayText, fontType, timeInSeconds ); } );
@@ -2655,56 +2715,20 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText, const
 	aStr.translate( uStr );
 	TheDisplay->setCinematicText( aStr );
 
-	// Gets the font info from parsing through fontType
-
-	// get the font name
-	AsciiString fontName = AsciiString::TheEmptyString;
-	char buf[256];
-	char *c;
-	strcpy(buf, fontType.str());
-	/* KNOWN DEFECT, kept on purpose (port defect 8, found in the shipping game): this
-		 compared the pointer with '\0', which MSVC read as a null pointer constant, so the test is
-		 `c != NULL` and always true.  The loop ends only on a ' ' or '-'; without one it reads past
-		 the string, and it advances c twice a pass.  Spelled as MSVC compiled it, so every platform
-		 behaves as Windows does; the rewrite needs its own test. */
-	for( c = buf; c != NULL; *c++ )
-	{
-		if( *c != ' ' && *c++ != '-' ) 
-			fontName.concat(c);
-		else
-			break;
-	}
-	while( *c != ':' )
-		*c++;
-	*c++;  // eat through " - Size:"
-
-	// get font size
-	AsciiString fontSize = AsciiString::TheEmptyString;
-	for( ; *c != '\0'; *c++ )
-	{
-		if( *c != '\0' && *c != ' ' )
-		{
-			fontSize.concat( *c );
-		}
-		else
-		{
-			break;
-		}
-	}
-	Int size = atoi( fontSize.str() );
-
-	// get font fold
+	// A font the parser refuses leaves the font null, and the drawn string keeps the default
+	// display string font it was made with; the text still shows for its time.
+	AsciiString fontName;
+	Int size = 0;
 	Bool bold = FALSE;
-	if( fontType.endsWith( "[Bold]" ) )
-		bold = TRUE;
-
-	// phew, now set as new font
-	GameFont *font = TheFontLibrary->getFont( fontName, 
-		TheGlobalLanguageData->adjustFontSize(size), bold );
+	GameFont *font = NULL;
+	if (ScriptActions_parseCinematicFont(fontType, fontName, size, bold))
+		font = TheFontLibrary->getFont( fontName, TheGlobalLanguageData->adjustFontSize(size), bold );
 	TheDisplay->setCinematicFont( font );
 
-	// set time
-	Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;	// wall time: counted down per render pass
+	// set time; wall time, counted down per render pass
+	Int frames = timeInSeconds > 0
+		? (timeInSeconds > INT_MAX / LOGICFRAMES_PER_SECOND ? INT_MAX : LOGICFRAMES_PER_SECOND * timeInSeconds)
+		: 0;
 	TheDisplay->setCinematicTextFrames( frames );
 }
 //-------------------------------------------------------------------------------------------------
@@ -2823,6 +2847,13 @@ void ScriptActions::doTeamFlash(const AsciiString& teamName, Int timeInSeconds, 
 void ScriptActions::doMoviePlayFullScreen(const AsciiString& movieName)
 {
 	VIEW_AFTER_TICK( [=]() { doMoviePlayFullScreen( movieName ); } );
+	// Options > Skip Cutscenes.  Past the deferral, on the view side: the movie is the display's alone and
+	// its end tells the logic nothing (Display::stopMovie), so skipping it is Escape pressed at once.
+	if( TheGlobalData->m_skipCutscenes )
+	{
+		DEBUG_LOG(("ScriptActions - Skip Cutscenes: no full-screen movie %s\n", movieName.str()));
+		return;
+	}
 	TheDisplay->playMovie(movieName);
 }
 
@@ -2858,7 +2889,11 @@ enum
 	SUBTITLE_DURATION = 8000
 };
 void ScriptActions::doSpeechPlay(const AsciiString& speechName, Bool allowOverlap)
-{	
+{
+	// the script engine hears of the request on every machine alike; only the sound and subtitle are skipped
+	TheScriptEngine->notifySpeechRequested(speechName);
+	if (apocalypseLocalFallen())
+		return;
 	AudioEventRTS speech(speechName);
 	speech.setIsLogicalAudio(true);
 	speech.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
@@ -3403,6 +3438,10 @@ void ScriptActions::doAmbientSoundsPause(Bool pausing)	// if true, then pause, i
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doMusicTrackChange(const AsciiString& newTrackName, Bool fadeout, Bool fadein)
 {
+	// the script engine's track changes on every machine alike; only the music itself is skipped
+	TheScriptEngine->setCurrentTrackName(newTrackName);
+	if (apocalypseLocalFallen())
+		return;
 	// Stop playing the music
 	if (fadeout) {
 		TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
@@ -3414,8 +3453,6 @@ void ScriptActions::doMusicTrackChange(const AsciiString& newTrackName, Bool fad
 	event.setShouldFade(fadein);
 	event.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
 	TheAudio->addAudioEvent(&event);
-
-	TheScriptEngine->setCurrentTrackName(newTrackName);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4336,7 +4373,9 @@ void ScriptActions::doSkirmishFireSpecialPowerAtMostCost( const AsciiString &pla
 						}
 					}
 
-          DEBUG_ASSERTCRASH( locationFound, ("ScriptActions::doSkirmishFireSpecialPowerAtMostCost() could not find a valid (costly) location.") );
+          // a skirmish AI holds a troop drop while every spot is under a gun it knows (computeSuperweaponTarget)
+          if( !locationFound )
+            DEBUG_LOG(("ScriptActions::doSkirmishFireSpecialPowerAtMostCost() found no spot for '%s'\n", power->getName().str()));
 
 					if( locationFound && location.lengthSqr() > 0.0f )
 					{
@@ -6195,7 +6234,11 @@ void ScriptActions::doSetOcclusionMode(Bool setEnabled)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSetDrawIconUIMode(Bool setEnabled)
 {
+	const Bool changed = TheGameLogic->getDrawIconUI() != setEnabled;
 	TheGameLogic->setDrawIconUI(setEnabled);
+	// a vehicle's horde decal follows the icon UI and its HordeUpdate sleeps between refreshes
+	if (changed)
+		HordeUpdate::wakeVehiclesForIconUI();
 }
 
 //-------------------------------------------------------------------------------------------------

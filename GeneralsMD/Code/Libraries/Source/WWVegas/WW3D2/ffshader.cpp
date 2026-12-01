@@ -252,14 +252,14 @@ bool CombinerShader_Generate(const CombinerDescription & description, CombinerSh
 	// Its cloak caster needs only ordered coverage, without cosmetic scene resources.
 	if (target == COMBINER_SHADER_TARGET_SDL3_GPU) {
 		CombinerDescription supported = description;
+		// Sorted native billboards now supply the original width/age payload
+		// and an independently validated pretransparent depth snapshot.
+		// Ordinary model looks now have native immutable draw state and a color-only cloak copy.
 		// SDL has no heights at t4; its ground keeps the vertex light.
 		supported.PixelPipeline.TerrainRelight = false;
-		if(!generate_combiners(supported,target,hlsl,true))return false;
-        for(const auto &pair:{std::pair<const char*,const char*>("position.x * ShadowViewport.x","(position.x - ShadowViewport.z) * ShadowViewport.x"),
-            {"position.y * ShadowViewport.y","(position.y - ShadowViewport.w) * ShadowViewport.y"}}) {
-            size_t at=0;while((at=hlsl.find(pair.first,at))!=std::string::npos){hlsl.replace(at,strlen(pair.first),pair.second);at+=strlen(pair.second);}
-        }
-        return SDL3_Shader_Retarget(hlsl,false);
+		supported.PixelPipeline.TerrainRelief = false;
+		return generate_combiners(supported, target, hlsl, true)
+			&& SDL3_Shader_Retarget(hlsl, false);
 	}
 	return generate_combiners(description, target, hlsl, target == COMBINER_SHADER_TARGET_D3D11);
 }
@@ -269,16 +269,19 @@ static bool generate_combiners(const CombinerDescription & description,
 {
 	const bool sdl = target == COMBINER_SHADER_TARGET_SDL3_GPU;
 	if (sdl) target = COMBINER_SHADER_TARGET_D3D11;
-	// Native SDL and Windows supply an independent scene-depth snapshot at t7.
+	// Native sorted billboards bind the phase-owned scene depth at t7.
 	const bool soft = volumetric && description.SoftParticle != SOFT_PARTICLE_NONE;
-	// The native SDL path and Windows both supply the supported cosmetic scene effects.
+	// Both providers consume the existing cosmetic arithmetic; caster coverage remains separate.
 	const unsigned effect = (volumetric && description.DrawEffect < DRAW_EFFECT_COUNT)
 		? description.DrawEffect : DRAW_EFFECT_NONE;
 	// The fire look reads no constant, but the vertex half that feeds it is the D3D11 one's.
 	const unsigned fire = volumetric ? description.FireLook : FIRE_LOOK_NONE;
 	// The ground's sun per pixel, which needs WorldFromClip and the heights whether or not a shadow lands.
 	const bool relight = volumetric && description.PixelPipeline.TerrainRelight;
-	volumetric = volumetric && description.ShadowReceiving;
+	// The Ground Relief option over a draw whose stage 0 is the atlas (the 3-way tiles).
+	const bool relief = relight && description.PixelPipeline.TerrainRelief && description.StageCount > 0
+		&& description.Stages[0].TextureBound;
+	volumetric =volumetric && description.ShadowReceiving;
 	if (description.StageCount == 0 || description.StageCount > MAXIMUM_COMBINER_STAGES) {
 		return false;
 	}
@@ -430,14 +433,20 @@ static bool generate_combiners(const CombinerDescription & description,
 			hlsl += SOFT_PARTICLE_SAMPLING;
 		}
 		if (effect != DRAW_EFFECT_NONE) {
-			// SDL admits only the cloak caster. The complete cosmetic helper declares
-			// SceneColour at t8 even when unused, exceeding its eight-slot draw layout.
-			hlsl += effect==DRAW_EFFECT_CLOAK_SHADOW ? CLOAK_SHADOW_SAMPLING : DRAW_EFFECT_SAMPLING;
+			// Caster coverage has no scene resource; ordinary cosmetic looks share the
+			// Windows arithmetic and the native color-only copy at t8.
+			hlsl += sdl && effect == DRAW_EFFECT_CLOAK_SHADOW ? CLOAK_SHADOW_SAMPLING : DRAW_EFFECT_SAMPLING;
+			if (effect == DRAW_EFFECT_DISSOLVE || effect == DRAW_EFFECT_DISSOLVE_CLIP) {
+				hlsl += DISSOLVE_SAMPLING;
+			}
 		}
 		if (fire != FIRE_LOOK_NONE) {
 			hlsl += FIRE_LOOK_SAMPLING;
 		}
-		if (relight) {
+		if (relief) {
+			hlsl += TERRAIN_RELIEF_SAMPLING;
+		}
+		else if (relight) {
 			hlsl += TERRAIN_RELIGHT_SAMPLING;
 		}
 	}
@@ -485,7 +494,10 @@ static bool generate_combiners(const CombinerDescription & description,
 	hlsl +=
 		"{\n"
 		"    float4 texel;\n";
-	if (relight) {
+	if (relief) {
+		hlsl += TERRAIN_RELIEF_APPLY_ONE_LAYER;
+	}
+	else if (relight) {
 		hlsl += TERRAIN_RELIGHT_APPLY;
 	}
 	hlsl += "    float4 current = input.Diffuse;\n";
@@ -551,7 +563,9 @@ static bool generate_combiners(const CombinerDescription & description,
 		"    current = effect_emp(current, input.Position);\n",
 		"    current = effect_cloak(current, input.Position);\n",
 		"    current = effect_revealed(current, input.Position);\n",
-		"    current = effect_cloak_shadow(current, input.Position);\n"
+		"    current = effect_cloak_shadow(current, input.Position);\n",
+		"    current = effect_dissolve(current, input.Position, 1.0);\n",
+		"    current = effect_dissolve(current, input.Position, 0.0);\n"
 	};
 	hlsl += effect_calls[effect];
 
@@ -604,12 +618,13 @@ bool CombinerShader_Append_Pixel_Pipeline(const PixelPipelineDescription & pipel
 std::string CombinerShader_Pipeline_Key(const PixelPipelineDescription & pipeline)
 {
 	char field[32];
-	snprintf(field, sizeof(field), ":A%u,%lu,F%u%s%s",
+	snprintf(field, sizeof(field), ":A%u,%lu,F%u%s%s%s",
 		pipeline.AlphaTestEnabled ? 1u : 0u,
 		pipeline.AlphaTestEnabled ? pipeline.AlphaFunction : 0ul,
 		pipeline.FogEnabled ? 1u : 0u,
 		alpha_to_coverage(pipeline) ? ",C" : "",
-		pipeline.TerrainRelight ? ",T" : "");
+		pipeline.TerrainRelight ? ",T" : "",
+		pipeline.TerrainRelight && pipeline.TerrainRelief ? ",N" : "");
 	return field;
 }
 
