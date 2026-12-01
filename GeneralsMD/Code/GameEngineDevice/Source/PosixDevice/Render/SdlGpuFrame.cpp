@@ -996,7 +996,7 @@ bool SdlGpuFrame::Capture_Scene_Colour(const SdlTarget &source, SDL_GPUTexture *
 	return SerializeSubmits ? Submit(commands) : Submit_Flush(commands);
 }
 
-bool SdlGpuFrame::Resize(unsigned int width, unsigned int height, ResizeFailure *failure)
+bool SdlGpuFrame::Resize(unsigned int width, unsigned int height, ResizeFailure *failure, unsigned int renderScale)
 {
 	if (failure) *failure = RESIZE_NONE;
 	if (!width || !height) {
