@@ -1,0 +1,27 @@
+[1530/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ww3d.cpp.o
+[1531/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/ww3dformat.cpp.o
+[1532/1711] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp.o
+FAILED: [code=1] CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp.o 
+/opt/homebrew/bin/ccache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++ -D_CRT_NONSTDC_NO_WARNINGS -D_CRT_SECURE_NO_WARNINGS -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2 -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Include/Platform/PosixD3D9 -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWLib -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWMath -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWDebug -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWSaveLoad -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Wwutil -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/wwshade -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WWAudio -I/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/Miles6/include -O3 -DNDEBUG -std=gnu++17 -arch arm64 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=13.0 -fno-delete-null-pointer-checks -fexceptions -ffp-contract=off -fno-strict-aliasing -fsigned-char -Wno-unknown-pragmas -Wno-backslash-newline-escape -Wno-comment -Wno-dangling-else -Wno-dangling-gsl -Wno-delete-incomplete -Wno-deprecated-declarations -Wno-deprecated-non-prototype -Wno-dynamic-class-memaccess -Wno-enum-compare -Wno-enum-compare-switch -Wno-extern-initializer -Wno-extra-tokens -Wno-format-extra-args -Wno-inconsistent-missing-override -Wno-invalid-offsetof -Wno-macro-redefined -Wno-null-arithmetic -Wno-null-conversion -Wno-parentheses -Wno-parentheses-equality -Wno-pointer-bool-conversion "-Wno-#pragma-messages" -Wno-self-assign-field -Wno-shift-negative-value -Wno-sizeof-pointer-memaccess -Wno-switch -Wno-tautological-compare -Wno-tautological-constant-out-of-range-compare -Wno-tautological-pointer-compare -Wno-tautological-undefined-compare -Wno-trigraphs -Wno-undefined-bool-conversion -Wno-undefined-var-template -Wno-unused-result -Wno-unused-value -Wno-writable-strings -g -Werror=unguarded-availability-new -MD -MT CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp.o -MF CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp.o.d -o CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp.o -c /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp:84:6: error: redefinition of 'Direct3D11_Set_Soft_Particles'
+   84 | void Direct3D11_Set_Soft_Particles(bool) {}
+      |      ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp:74:6: note: previous definition is here
+   74 | void Direct3D11_Set_Soft_Particles(bool value) { SceneEffects::SetParticleFlag(DX8Wrapper::_Get_D3D_Device(),SceneEffects::SoftParticles,value); }
+      |      ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp:85:6: error: redefinition of 'Direct3D11_Take_Scene_Depth'
+   85 | void Direct3D11_Take_Scene_Depth() {}
+      |      ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp:75:6: note: previous definition is here
+   75 | void Direct3D11_Take_Scene_Depth() { SceneEffects::TakeParticleDepth(DX8Wrapper::_Get_D3D_Device()); }
+      |      ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp:86:6: error: redefinition of 'Direct3D11_Allow_Soft_Particles'
+   86 | void Direct3D11_Allow_Soft_Particles(bool) {}
+      |      ^
+/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dx11runtime_posix.cpp:76:6: note: previous definition is here
+   76 | void Direct3D11_Allow_Soft_Particles(bool value) { SceneEffects::AllowEffects(DX8Wrapper::_Get_D3D_Device(),value); }
+      |      ^
+3 errors generated.
+[1533/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/SdlIOSTouch.cpp.o
+[1534/1711] Building CXX object CMakeFiles/sdlinput.dir/GameEngineDevice/Source/SdlDevice/GameClient/AniCursor.cpp.o
+ninja: build stopped: subcommand failed.
