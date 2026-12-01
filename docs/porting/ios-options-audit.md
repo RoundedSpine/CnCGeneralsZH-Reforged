@@ -1,12 +1,12 @@
 # iOS options audit
 
 Static audit of every setting on the Options screen, done without a device. Method:
-1. `Tools/optionsmenu_layout.py selfcheck` (every catalog row has its widget in `OptionsMenuClassic.wnd` and its label in `Patch.str`): 97 rows agree.
-2. For each of the 97 catalog rows, the GlobalData field it reads and writes was searched for a consumer outside the catalog, the menu, `GlobalData` and `GameLOD`. Rows read by key before GlobalData exists (`DetailedModels`, `HDTextures`, read by `Win32BIGFileSystem` through `getEarlyOptionBool`) and `GraphicsQuality` (read by `GameLOD`) have one; every row has a live reader.
+1. `Tools/optionsmenu_layout.py selfcheck` (every catalog row has its widget in `OptionsMenuClassic.wnd` and its label in `Patch.str`): 96 rows agree.
+2. For each of the 96 catalog rows, the GlobalData field it reads and writes was searched for a consumer outside the catalog, the menu, `GlobalData` and `GameLOD`. Rows read by key before GlobalData exists (`DetailedModels`, `HDTextures`, read by `Win32BIGFileSystem` through `getEarlyOptionBool`) and `GraphicsQuality` (read by `GameLOD`) have one; every row has a live reader.
 3. Each consumer line was evaluated under the iOS preprocessor configuration (`__APPLE__`, `ZH_PLATFORM_IOS`; no `_WIN32`, `__linux__`, `ZH_MODERN_WATER`) to find options whose every reader is compiled out.
 4. Consumers that call Direct3D 11 queries (`Direct3D11_Present_Is_Enabled()` is `false` on the posix runtime) were read by hand.
 
-Result: all 97 options are wired to a setting, to Options.ini and to the menu. Some have no reader when built for iOS; others are read only through a Direct3D 11 call. Upstream already hides or greys most of them; the rest were greyed here (`OptionsMenu.cpp`, guarded):
+Result: all 96 options are wired to a setting, to Options.ini and to the menu. Some have no reader when built for iOS; others are read only through a Direct3D 11 call. Upstream already hides or greys most of them; the rest were greyed here (`OptionsMenu.cpp`, guarded):
 
 | Option | State on iOS | Why |
 |---|---|---|
@@ -46,10 +46,10 @@ Everything else is `APPLY_LIVE`, `APPLY_NEXT_MAP`, `APPLY_RESTART` or `APPLY_SHE
 - Capability pass: `rendererSupportsOption()` now shares one predicate between the greys, the Look layer and Accept. A row the renderer cannot draw is normalized to the `GameData.ini` default on Accept instead of preserving an impossible saved value; POSIX MSAA goes to Off and a hidden Ray Traced value goes to High. StructureCollapse follows `RenderEffects::WorldEffectsAvailable()` and is no longer tagged Direct3D 11-only, which also stops the Look layer from re-greying an iOS-supported row.
 - Diagnostics pass: `[IOS_OPTIONS]` includes the saved shadow, post and effects keys on every load and write. `[IOS_GRAPHICS] phase=active` logs the effective values once the display is ready. `[SDL_SHADOW] capture_ready` and `receivers_ready` log accepted sun-map sizes once each, and `receivers_mapped` reports the first per-scene receiver counts after the map was used. `[IOS_SHADOW_STATE]` reports the capture decision; `[IOS_AO_STATE]` reports begin/world/final AO decisions; `[IOS_DEPTH_FORMAT]` reports the selected depth format and capabilities; `[IOS_POST_SAMPLES]` reports the post chain's actual sample count and formats. All fire only on state changes. Backend failures keep their existing unconditional lines.
 
-## Sync with `main` (v4.5.2)
+## Source-branch sync history with `main` (v4.5.2)
 - `origin/main` `07b153931` merged into `main-ios-ipa` `01e037ba4` (merge base `0be466cae4ceba8b1d50863f6c63aed1ccef6ce1`) with `-Xours` only for the two files below.
 - Three conflicts: the fingerprint manifest was regenerated from the merged tracked tree; `DisconnectMenu.cpp` took upstream wholesale (its only iOS edits were `%lld` `snprintf` casts in code upstream rewrote); `OptionsMenu.cpp` kept the iOS greys ahead of the new upstream `lookBuildLocked(); lookShowViews(); lookRefreshRows();` call and gained the two fixes above.
-- Verified locally: `optionsmenu_layout.py selfcheck` (97 rows / 126 settings), eight other layout selfchecks, `test_ios_network_permissions.py`, `test_ios_symbols.py`, and `fingerprint-manifest.sh --check` (6194 files). C++ helpers, shader/GPU tests and the IPA still need the macOS CI run.
+- Verified on `integrate-main-into-stable-ios`: `optionsmenu_layout.py selfcheck` (96 rows / 126 settings), `test_ios_network_permissions.py`, `test_ios_symbols.py`, and `fingerprint-manifest.sh --check` (6250 files). C++ helpers, shader/GPU tests and the IPA build were not run here: this host lacks a C++ toolchain and iOS requires macOS/Xcode; run them through the macOS Actions workflow.
 
 ## Needs a device
 These are enabled and read through code that compiles on iOS, but whether they draw depends on the GPU path: Atmosphere, Map Light, Heat Haze (`RenderPost::DistortionAvailable()`), Internal HDR, Cloud Style, Bloom, VSync (iOS presents on the display link; an immediate mode is not available), Anisotropy, Texture Filter, Smoke, Shadow Quality (Ray Traced is hidden off Windows). Ambient Occlusion has its own capability query; Atmosphere, Map Light and Weather share the environment query. MSAA is greyed because POSIX multisampling is inert. Toggle each in a match and look for an effect; one that does nothing wants either a greyed row like the above or a capability query.

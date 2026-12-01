@@ -1,6 +1,7 @@
 # Experimental iOS port
 
-Branch: `experiment/ios-port`. This port builds Reforged's existing POSIX engine
+Branch: `integrate-main-into-stable-ios`, based on `Stable_4.2_iOS` and merged with `main`.
+This port builds Reforged's existing POSIX engine
 with its native SDL GPU Metal backend. It does not use DXVK or require CPU JIT.
 The first device build and real-device validation are still in progress.
 
@@ -11,7 +12,8 @@ GeneralsMD/Code/Tools/build-ios.sh
 ```
 
 The result is `build/ios/Reforged-iOS-unsigned.ipa`. GitHub Actions runs the same
-script on `macos-15` when this branch is pushed. Install with a sideloading tool;
+script on `macos-15` when this branch is pushed, or from the workflow's manual
+dispatch form. Install with a sideloading tool;
 the IPA's ad-hoc signature is not an installation signature. Increased-memory-limit
 and extended-virtual-addressing entitlements are requested. Their grant depends
 on the signing tool and provisioning profile.
@@ -50,7 +52,7 @@ pinch to zoom. Lift both fingers before switching between panning and pinching.
 The gesture begins over the map; menus and command-bar panels do not initiate a
 camera pan. A three-finger tap sends Escape for the menu. Hardware mouse and keyboard
 input and the minimap remain available. Touch controls and background/resume behavior still need device validation. Some Windows Direct3D 11 effects remain outside the SDL renderer's capabilities;
-see `docs/porting/ios-feature-audit.md` at the repository root.
+see `docs/porting/ios-feature-audit.md`.
 
 The build publishes a bounded compiler report to `ci/ios-port-logs` in addition
 to the Actions artifacts, allowing debugging through Git without Actions API
