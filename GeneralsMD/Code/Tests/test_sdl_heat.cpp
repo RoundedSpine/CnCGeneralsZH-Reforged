@@ -29,6 +29,8 @@ static void cpu()
         std::string body=PostShader_Pixel_Body(id);
         const std::string from="Extra.Sample(Sampler,";size_t at=0;
         while((at=body.find(from,at))!=std::string::npos){body.replace(at,from.size(),"Extra.Sample(Extra_Sampler,");at+=27;}
+        const std::string load="Extra.Load(";
+        at=0;while((at=body.find(load,at))!=std::string::npos){body.replace(at,load.size(),"SDLLoad_Extra(");at+=14;}
         const auto start=body.find(id==POST_SHADER_HEAT_SPLAT ? "static const float HEAT_FREQUENCY" : "{");
         CHECK(source.find(body.substr(start))!=std::string::npos);
         CHECK(SDL3_Compile_HLSL_To_SPIRV(source,false,spirv,error));
