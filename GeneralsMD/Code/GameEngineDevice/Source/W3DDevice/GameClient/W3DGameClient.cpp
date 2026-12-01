@@ -217,7 +217,7 @@ void W3DGameClient::structureFell(const Coord3D *pos, Real radius)
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::splashInWater(const Coord3D *pos, Real radius)
 {
-	if (!TheGlobalData->m_waterSplashes || TheGlobalData->m_classicGraphics || TheGlobalData->m_waterStyle != 0 || !RenderEffects::WorldEffectsAvailable())
+	if (!TheGlobalData->m_waterSplashes || TheGlobalData->m_classicGraphics || !RenderEffects::WorldEffectsAvailable())
 		return;
 	const Coord3D at = *pos;
 	LOGIC_AFTER_TICK( [=]() { splashInWater( &at, radius ); } );

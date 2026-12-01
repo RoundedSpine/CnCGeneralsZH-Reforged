@@ -309,7 +309,7 @@ int main() {
 '''
         # Define Windows after standard headers so host libc retains its real ABI.
         program = program.replace('#include <cstring>', '#include <cstring>\n#include <initializer_list>')
-        for platform in ('#undef _WIN32', '#define _WIN32 1'):
+        for platform in ('#undef _WIN32', '#undef __APPLE__\n#define _WIN32 1'):
             compile_run(program.replace('// PLATFORM', platform).replace('// METHOD', method))
 
     def test_ao_dispatch_accepts_the_main_scene_texture(self):
