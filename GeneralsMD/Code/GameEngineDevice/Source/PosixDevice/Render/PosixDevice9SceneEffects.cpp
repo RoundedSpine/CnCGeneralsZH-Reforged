@@ -115,12 +115,23 @@ bool PosixDevice9::Scene_Effects_Lights_Per_Pixel() const
 }
 void PosixDevice9::Set_Particle_Flag(unsigned flag,bool enabled)
 {
-    if(enabled)ParticleFlags|=flag;else ParticleFlags&=~flag;
+    const unsigned supported=flag&(SceneEffects::SoftParticles|SceneEffects::FireParticles|SceneEffects::EmissiveParticles);
+    if(enabled)ParticleFlags|=supported;else ParticleFlags&=~supported;
+    SoftParticlesDraw=EffectsAllowed&&(ParticleFlags&SceneEffects::SoftParticles);
+    FireLookDraw=EffectsAllowed&&(ParticleFlags&SceneEffects::FireParticles);
+    SmokeGlow=EffectsAllowed&&(ParticleFlags&SceneEffects::EmissiveParticles);
 }
 void PosixDevice9::Allow_Effects(bool enabled)
 {
     EffectsAllowed=enabled;
-    if(!enabled){ParticleFlags=RequestedEffect=0;ParticleDepth=CloakSnapshot=nullptr;}
+    if(!enabled){
+        ParticleFlags=RequestedEffect=0;ParticleDepth=CloakSnapshot=nullptr;
+        std::fill(EffectParameters,EffectParameters+4,0.0f);
+        Set_Model_Effect(DRAW_EFFECT_NONE,nullptr);
+    }
+    SoftParticlesDraw=enabled&&(ParticleFlags&SceneEffects::SoftParticles);
+    FireLookDraw=enabled&&(ParticleFlags&SceneEffects::FireParticles);
+    SmokeGlow=enabled&&(ParticleFlags&SceneEffects::EmissiveParticles);
 }
 bool PosixDevice9::Supports_Object_Effects() const
 {
@@ -134,11 +145,13 @@ bool PosixDevice9::Takes_Object_Effect(unsigned effect)
 void PosixDevice9::Set_Object_Effect(unsigned effect,const float *parameters)
 {
     RequestedEffect=effect<DRAW_EFFECT_COUNT?effect:DRAW_EFFECT_NONE;
+    if(!EffectsAllowed)RequestedEffect=DRAW_EFFECT_NONE;
     std::fill(EffectParameters,EffectParameters+4,0.0f);
     if(parameters)for(unsigned i=0;i<4;++i) {
         if(!std::isfinite(parameters[i])){RequestedEffect=0;break;}
         EffectParameters[i]=parameters[i];
     }
+    Set_Model_Effect(RequestedEffect,RequestedEffect?EffectParameters:nullptr);
 }
 unsigned PosixDevice9::Requested_Object_Effect(float *parameters) const
 {
