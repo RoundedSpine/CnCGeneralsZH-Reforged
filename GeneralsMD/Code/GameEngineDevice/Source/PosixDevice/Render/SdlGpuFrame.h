@@ -145,6 +145,23 @@ struct SdlNativeDrawPacket { SdlTarget Target; SdlRecordedDraw Draw; const SdlNa
 class SdlGpuFrame
 {
 public:
+	enum FlushCause
+	{
+		FlushUnclassified,
+		FlushBatchLimit,
+		FlushOcean,
+		FlushSceneDepth,
+		FlushAmbientOcclusion,
+		FlushAtmosphere,
+		FlushHeat,
+		FlushMsaa,
+		FlushNativeParticles,
+		FlushSmoke,
+		FlushSunShadow,
+		FlushMaintenance,
+		FlushCauseCount
+	};
+
 	/// A byte the batch's arenas grow by without clearing it: whatever is staged is written in full at
 	/// once, so std::vector<uint8_t>'s value-initialising resize cleared every byte only for it to be
 	/// overwritten (PERF1 measured the memset at about 1% of the main thread).  Alignment gaps between
@@ -197,8 +214,18 @@ public:
 	/// buffer when the post chain did not run, so no scaler ever receives raw HDR.
 	bool Tone_Scene_To_Back();
 	unsigned int Target_Depth_Format(const SdlTarget &target) const;
-	/// Sampleable sun depth, retired only after previously recorded readers are submitted.
+	bool Supports_Ambient_Occlusion() const;
 	bool Ambient_Occlusion(const SdlTarget &target, const SdlAo::Constants &constants, SDL_GPUTexture *shroud);
+	bool Supports_Atmosphere() const;
+	bool Supports_Firelight() const;
+	bool Firelight(const SdlTarget &target, const SdlFirelight::Constants &constants);
+	bool Atmosphere(const SdlTarget &target, const SdlAtmosphere::Constants &constants,
+		SDL_GPUTexture *sky, SDL_GPUTexture *shroud);
+	bool Supports_Heat_Haze() const;
+	void Set_Heat_Splats(const float *splats, unsigned count);
+	bool Heat_Haze_Scene(const SdlTarget &target);
+	SDL_GPUTexture *Capture_Distortion_Background(const SdlTarget &target, std::string &error);
+	/// Sampleable sun depth, retired only after previously recorded readers are submitted.
 	bool Sun_Shadow_Target(unsigned int size, SdlTarget &target, std::string &error);
 	bool Fill_Sun_Smoke(const float *sun, const float *casters, unsigned count);
 	SDL_GPUTexture *Sun_Smoke_Texture() const;
@@ -224,7 +251,7 @@ public:
 		uint32_t stencil_value);
 
 	/// Runs what is recorded into the back buffer.  False when the GPU refused the work.
-	bool Flush();
+	bool Flush(FlushCause cause = FlushUnclassified);
 	bool Has_Pending_Work() const;
 	using OwnerReleaseHook = bool (*)(SdlGpuFrame *);
 	bool Register_Owner_Release_Hook(OwnerReleaseHook);
