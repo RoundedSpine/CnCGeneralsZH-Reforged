@@ -358,6 +358,8 @@ SDL_GPUShader * SDL3_Create_Shader(SDL_GPUDevice * device, const std::vector<uns
 		create.entrypoint = "main0"; create.format = SDL_GPU_SHADERFORMAT_MSL;
 		create.stage = vertex_stage ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
 		create.num_samplers = resources.num_samplers;
+		create.num_storage_textures = resources.num_storage_textures;
+		create.num_storage_buffers = resources.num_storage_buffers;
 		create.num_uniform_buffers = resources.num_uniform_buffers;
 		shader = SDL_CreateGPUShader(device, &create);
 	} else {
