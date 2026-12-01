@@ -344,11 +344,6 @@ bool SdlGpuFrame::Configure_Presentation(bool vsync)
 	return true;
 }
 
-bool SdlGpuFrame::Configure_VSync(bool enabled)
-{
-	return Configure_Presentation(enabled);
-}
-
 SdlGpuFrame::~SdlGpuFrame()
 {
 	Release_Owner_Hooks_For_Teardown();
