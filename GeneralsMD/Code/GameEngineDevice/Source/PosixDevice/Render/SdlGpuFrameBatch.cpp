@@ -520,7 +520,7 @@ SdlTarget SdlGpuFrame::Back_Buffer_Target() const
 		SdlTarget scene = { SceneBuffer, SceneDepth, SceneWidth, SceneHeight, DepthFormat, Scene_Format() };
 		return scene;
 	}
-	SdlTarget target = { BackBuffer, DepthStencil, BackWidth, BackHeight, DepthFormat };
+	SdlTarget target = { BackBuffer, DepthStencil, BackWidth, BackHeight, DepthFormat, Scene_Format() };
 	return target;
 }
 
