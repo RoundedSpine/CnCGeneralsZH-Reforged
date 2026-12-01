@@ -40,12 +40,18 @@ int main(){
         state();d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL,0xff000000,1,0);triangle(0xffff0000);
         std::vector<uint8_t> pixels;CHECK(frame->Read_Back(frame->Back_Buffer(),64,48,pixels));CHECK(edgePixels(pixels,2)>10);
         std::vector<float> depth;CHECK(frame->Read_Depth(frame->Back_Buffer_Target().Depth,64,48,depth));
-        if(!depth.empty()){CHECK(std::abs(depth[14*64+12]-.4f)<.001f);CHECK(depth[0]>.99f);}
+        if(!depth.empty()){
+            if(std::abs(depth[14*64+12]-.4f)>=.001f)
+                fprintf(stderr,"MSAA depth hdr=%d opaque (12,14)=%.6f (12,33)=%.6f clear=%.6f\n",int(hdr),depth[14*64+12],depth[33*64+12],depth[0]);
+            CHECK(std::abs(depth[14*64+12]-.4f)<.001f);CHECK(depth[0]>.99f);}
         IDirect3DTexture9 *alpha=nullptr;CHECK(d->CreateTexture(2,1,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&alpha,nullptr)==D3D_OK);
         D3DLOCKED_RECT lock={};CHECK(alpha->LockRect(0,&lock,nullptr,0)==D3D_OK);((uint32_t*)lock.pBits)[0]=0x0000ff00;((uint32_t*)lock.pBits)[1]=0xff00ff00;alpha->UnlockRect(0);
         d->SetTexture(0,alpha);d->SetRenderState(D3DRS_ALPHATESTENABLE,1);d->SetRenderState(D3DRS_ALPHAFUNC,D3DCMP_GREATER);d->SetRenderState(D3DRS_ALPHAREF,128);
         quad(64,48,.2f);CHECK(frame->Read_Depth(frame->Back_Buffer_Target().Depth,64,48,depth));
-        if(!depth.empty()){CHECK(std::abs(depth[14*64+12]-.4f)<.001f);CHECK(std::abs(depth[14*64+40]-.2f)<.001f);}
+        if(!depth.empty()){
+            if(std::abs(depth[14*64+12]-.4f)>=.001f||std::abs(depth[14*64+40]-.2f)>=.001f)
+                fprintf(stderr,"MSAA depth hdr=%d alpha (12,14)=%.6f (40,14)=%.6f clear=%.6f\n",int(hdr),depth[14*64+12],depth[14*64+40],depth[0]);
+            CHECK(std::abs(depth[14*64+12]-.4f)<.001f);CHECK(std::abs(depth[14*64+40]-.2f)<.001f);}
         // A second-stage alpha mask exercises independently compacted replay bindings.
         d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL,0xff000000,1,0);
         // Keep stage zero active: an unbound COLORARG1 texture ends D3D9's cascade.
@@ -57,7 +63,10 @@ int main(){
         d->SetTextureStageState(1,D3DTSS_COLOROP,D3DTOP_SELECTARG1);d->SetTextureStageState(1,D3DTSS_COLORARG1,D3DTA_CURRENT);
         d->SetTextureStageState(1,D3DTSS_ALPHAOP,D3DTOP_SELECTARG1);d->SetTextureStageState(1,D3DTSS_ALPHAARG1,D3DTA_TEXTURE);
         quad(64,48,.2f);CHECK(frame->Read_Depth(frame->Back_Buffer_Target().Depth,64,48,depth));
-        if(!depth.empty()){CHECK(depth[14*64+12]>.99f);CHECK(std::abs(depth[14*64+40]-.2f)<.001f);}
+        if(!depth.empty()){
+            if(depth[14*64+12]<=.99f||std::abs(depth[14*64+40]-.2f)>=.001f)
+                fprintf(stderr,"MSAA depth hdr=%d alpha-stage2 (12,14)=%.6f (40,14)=%.6f clear=%.6f\n",int(hdr),depth[14*64+12],depth[14*64+40],depth[0]);
+            CHECK(depth[14*64+12]>.99f);CHECK(std::abs(depth[14*64+40]-.2f)<.001f);}
         d->SetTexture(1,nullptr);d->SetTexture(0,nullptr);white->Release();
         IDirect3DSurface9 *back=nullptr,*surface=nullptr,*cpu=nullptr;IDirect3DTexture9 *scene=nullptr;
         CHECK(d->GetRenderTarget(0,&back)==D3D_OK);CHECK(d->CreateTexture(64,48,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&scene,nullptr)==D3D_OK);
