@@ -18,7 +18,7 @@ class IOSGlobalNew(unittest.TestCase):
         source = (CODE / 'GameEngine/Source/Common/System/GameMemory.cpp').read_text()
         start = source.index('#if defined(ZH_SANITIZER_BUILD) || defined(__linux__)')
         guard = source[start:source.index('#ifndef ZH_SYSTEM_GLOBAL_NEW', start)]
-        begin = source.index('// A sanitizer build or Linux: every form from calloc', start)
+        begin = source.index('static void *systemAllocate(size_t size)', start)
         body = source[begin:source.index('#endif // ZH_SYSTEM_GLOBAL_NEW', begin)]
         fixture = r'''
 #include <cstdlib>
