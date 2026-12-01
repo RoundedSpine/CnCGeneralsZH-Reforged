@@ -911,6 +911,25 @@ static void fillBillboards( Int index, void *context )
 	const ParticleSystemInfo::ParticleShaderType shaderType = fill.system->getShaderType();
 	const UnsignedInt flipbookLog2 = fill.system->getTemplate()->getFlipbookGridLog2();
 	const RGBColor tint = smokeTintFor( fill.system );
+	const bool protect = fill.system->getPriority() == ALWAYS_RENDER;
+	float minKeepSize = 0.0f;
+	if (job->budget && job->smokeKeep < 1.0f && !protect && !fill.fire
+			&& shaderType == ParticleSystemInfo::ALPHA)
+	{
+		float maxSize = 0.0f;
+		for (Particle *p = fill.system->getFirstParticle(); p; p = p->m_systemNext)
+		{
+			const Coord3D *pos = p->getPosition();
+			const Real psize = p->getSize();
+			if (WWMath::Fabs(pos->x - job->centerX) > (job->extentX + psize)
+					|| WWMath::Fabs(pos->y - job->centerY) > (job->extentY + psize)
+					|| WWMath::Fabs(pos->z - job->centerZ) > (job->extentZ + psize))
+				continue;
+			if (psize > maxSize)
+				maxSize = psize;
+		}
+		minKeepSize = maxSize * (1.0f - job->smokeKeep);
+	}
 
 	for (Particle *p = fill.system->getFirstParticle(); p; p = p->m_systemNext)
 	{
@@ -2827,6 +2846,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		s_firelightCount = 0;
 		if (TheGlobalData->m_firelight && RenderLighting::LightsPerPixel())
 			gatherFirelights( bbox, m_lastLogicFrameUpdate, m_frameFires, m_frameFireFades );
+		const auto perfHeatStart = perf ? ParticlePerfClock::now() : ParticlePerfClock::time_point();
 		if (TheGlobalData->m_heatHaze && !TheGlobalData->m_classicGraphics && RenderPost::DistortionAvailable())
 			gatherHeatHaze( rinfo.Camera, m_frameFires, m_frameFireFades, m_frameExhausts, m_frameExhaustFades );
 		else
@@ -3032,9 +3052,25 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		SmokeLight lights[ SMOKE_LIGHTS_PER_SYSTEM ];
 		const Int lightCount = pickSmokeLights( sys, fillJob.lights, fillJob.lightCount, lights );
 		const RGBColor tint = smokeTintFor( sys );
-
-
-
+		const bool serialProtect = sys->getPriority() == ALWAYS_RENDER;
+		float serialMinKeep = 0.0f;
+		if (fillJob.budget && fillJob.smokeKeep < 1.0f && !serialProtect
+				&& !sys->getTemplate()->isFireLook() && sys->getShaderType() == ParticleSystemInfo::ALPHA)
+		{
+			float maxSize = 0.0f;
+			for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
+			{
+				const Coord3D *at = p->getPosition();
+				const Real size = p->getSize();
+				if (WWMath::Fabs(at->x - bcX) > (beX + size)
+						|| WWMath::Fabs(at->y - bcY) > (beY + size)
+						|| WWMath::Fabs(at->z - bcZ) > (beZ + size))
+					continue;
+				if (size > maxSize)
+					maxSize = size;
+			}
+			serialMinKeep = maxSize * (1.0f - fillJob.smokeKeep);
+		}
 
 		//set-up all the per-particle
 		for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
