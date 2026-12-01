@@ -238,6 +238,29 @@ size_t SdlResourceMirrors::Live_Copies() const
 	return Copies.size();
 }
 
+SdlMirrorMemory SdlResourceMirrors::Memory_Usage() const
+{
+	std::lock_guard<std::mutex> guard(Lock);
+	SdlMirrorMemory result;
+	for (const auto &entry : Copies) {
+		const Copy &copy = entry.second;
+		if (copy.Texture) {
+			++result.Textures;
+			result.GpuTextureBytes += copy.TextureBytes;
+			result.SourceImageBytes += copy.SourceImageBytes;
+			if (copy.ExpandedCompression) {
+				++result.ExpandedTextures;
+				result.ExpandedTextureBytes += copy.TextureBytes;
+			}
+		} else if (copy.Buffer) {
+			++result.Buffers;
+			result.GpuBufferBytes += copy.Size;
+		}
+	}
+	result.PendingRetirements = Dead.size();
+	return result;
+}
+
 void SdlResourceMirrors::Prepare_Update(Copy & copy)
 {
 	if (copy.UsedBatch == Frame->Batch()) {
