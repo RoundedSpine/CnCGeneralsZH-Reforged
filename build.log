@@ -1,155 +1,3 @@
-[1301/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp.o
-[1302/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AIUpdate/SupplyTruckAIUpdate.cpp.o
-[1303/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AIUpdate/TransportAIUpdate.cpp.o
-[1304/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AIUpdate/WanderAIUpdate.cpp.o
-[1305/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AIUpdate/WorkerAIUpdate.cpp.o
-[1306/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AnimationSteeringUpdate.cpp.o
-[1307/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ArmorAuraUpdate.cpp.o
-[1308/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AssistedTargetingUpdate.cpp.o
-[1309/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AutoDepositUpdate.cpp.o
-[1310/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/BaseRenerateUpdate.cpp.o
-[1311/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/AutoFindHealingUpdate.cpp.o
-[1312/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/BattlePlanUpdate.cpp.o
-[1313/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/BoneFXUpdate.cpp.o
-[1314/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/CheckpointUpdate.cpp.o
-[1315/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/CleanupHazardUpdate.cpp.o
-[1316/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/CommandButtonHuntUpdate.cpp.o
-[1317/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DeletionUpdate.cpp.o
-[1318/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DemoTrapUpdate.cpp.o
-[1319/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DockUpdate/DockUpdate.cpp.o
-[1320/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DockUpdate/PrisonDockUpdate.cpp.o
-[1321/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DockUpdate/RailedTransportDockUpdate.cpp.o
-[1322/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp.o
-[1323/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DockUpdate/SupplyCenterDockUpdate.cpp.o
-[1324/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp.o
-[1325/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DynamicGeometryInfoUpdate.cpp.o
-[1326/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/EMPUpdate.cpp.o
-[1327/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/DynamicShroudClearingRangeUpdate.cpp.o
-[1328/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/EntrenchUpdate.cpp.o
-[1329/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/EnemyNearUpdate.cpp.o
-[1330/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ExportCaravanUpdate.cpp.o
-[1331/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/FireOCLAfterWeaponCooldownUpdate.cpp.o
-[1332/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/FireSpreadUpdate.cpp.o
-[1333/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/FireWeaponUpdate.cpp.o
-[1334/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/FirestormDynamicGeometryInfoUpdate.cpp.o
-[1335/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/FlammableUpdate.cpp.o
-[1336/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/FloatUpdate.cpp.o
-[1337/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/HeightDieUpdate.cpp.o
-[1338/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/HelicopterSlowDeathUpdate.cpp.o
-[1339/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/HijackerUpdate.cpp.o
-[1340/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/HordeUpdate.cpp.o
-[1341/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/IdleHackerUpdate.cpp.o
-[1342/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/JammerUpdate.cpp.o
-[1343/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/LaserUpdate.cpp.o
-[1344/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/LifetimeUpdate.cpp.o
-[1345/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp.o
-[1346/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/MobMemberSlavedUpdate.cpp.o
-[1347/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/NeutronMissileSlowDeathUpdate.cpp.o
-[1348/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/OCLUpdate.cpp.o
-[1349/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/NeutronMissileUpdate.cpp.o
-[1350/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ParticleUplinkCannonUpdate.cpp.o
-[1351/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/PhysicsUpdate.cpp.o
-[1352/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp.o
-[1353/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/PointDefenseLaserUpdate.cpp.o
-[1354/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProductionExitUpdate/DefaultProductionExitUpdate.cpp.o
-[1355/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/PowerPlantUpdate.cpp.o
-[1356/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProductionExitUpdate/QueueProductionExitUpdate.cpp.o
-[1357/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProductionExitUpdate/SpawnPointProductionExitUpdate.cpp.o
-[1358/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProductionExitUpdate/SupplyCenterProductionExitUpdate.cpp.o
-[1359/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProductionUpdate.cpp.o
-[1360/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProjectileStreamUpdate.cpp.o
-[1361/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ProneUpdate.cpp.o
-[1362/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/RadarUpdate.cpp.o
-[1363/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/RadiusDecalUpdate.cpp.o
-[1364/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SmartBombTargetHomingUpdate.cpp.o
-[1365/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SlavedUpdate.cpp.o
-[1366/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SpecialPowerUpdateModule.cpp.o
-[1367/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SpecialAbilityUpdate.cpp.o
-[1368/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SpectreGunshipDeploymentUpdate.cpp.o
-[1369/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SpectreGunshipUpdate.cpp.o
-[1370/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/StealthDetectorUpdate.cpp.o
-[1371/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/SpyVisionUpdate.cpp.o
-[1372/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/StickyBombUpdate.cpp.o
-[1373/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/StealthUpdate.cpp.o
-[1374/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/StructureToppleUpdate.cpp.o
-[1375/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/StructureCollapseUpdate.cpp.o
-[1376/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/TensileFormationUpdate.cpp.o
-[1377/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/ToppleUpdate.cpp.o
-[1378/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/UpdateModule.cpp.o
-[1379/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/WaveGuideUpdate.cpp.o
-[1380/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/ActiveShroudUpgrade.cpp.o
-[1381/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Update/WeaponBonusUpdate.cpp.o
-[1382/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/ArmorUpgrade.cpp.o
-[1383/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/CommandSetUpgrade.cpp.o
-[1384/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/CostModifierUpgrade.cpp.o
-[1385/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/ExperienceScalarUpgrade.cpp.o
-[1386/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/LocomotorSetUpgrade.cpp.o
-[1387/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/GrantScienceUpgrade.cpp.o
-[1388/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/MaxHealthUpgrade.cpp.o
-[1389/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/ModelConditionUpgrade.cpp.o
-[1390/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/ObjectCreationUpgrade.cpp.o
-[1391/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/PassengersFireUpgrade.cpp.o
-[1392/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/PowerPlantUpgrade.cpp.o
-[1393/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/RadarUpgrade.cpp.o
-[1394/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/ReplaceObjectUpgrade.cpp.o
-[1395/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/SightUpgrade.cpp.o
-[1396/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/StatusBitsUpgrade.cpp.o
-[1397/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/StealthUpgrade.cpp.o
-[1398/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/SubObjectsUpgrade.cpp.o
-[1399/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/UnpauseSpecialPowerUpgrade.cpp.o
-[1400/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/UpgradeModule.cpp.o
-[1401/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/WeaponBonusUpgrade.cpp.o
-[1402/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Upgrade/WeaponSetUpgrade.cpp.o
-[1403/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/Weapon.cpp.o
-[1404/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/Object/WeaponSet.cpp.o
-[1405/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/ScriptEngine/ScriptActions.cpp.o
-[1406/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/ScriptEngine/ScriptConditions.cpp.o
-[1407/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/ScriptEngine/ScriptEngine.cpp.o
-[1408/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/ScriptEngine/Scripts.cpp.o
-[1409/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/ScriptEngine/VictoryConditions.cpp.o
-[1410/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/AodDirector.cpp.o
-[1411/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/ApocalypseDirector.cpp.o
-[1412/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/CRCSnapshotRing.cpp.o
-[1413/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/CaveSystem.cpp.o
-[1414/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/CrateSystem.cpp.o
-[1415/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/Damage.cpp.o
-[1416/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/DayNightCycle.cpp.o
-[1417/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/DirectStrikeBot.cpp.o
-[1418/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/DirectStrikeDirector.cpp.o
-[1419/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/DirectStrikeStats.cpp.o
-[1420/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/FPUControl.cpp.o
-[1421/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/GameLogic.cpp.o
-/Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/GeneralsMD/Code/GameEngine/Source/GameLogic/System/GameLogic.cpp:3517:4: warning: format specifies type 'int' but the argument has type 'size_t' (aka 'unsigned long') [-Wformat]
- 3516 |                 fprintf( fp, "%6d %8d 0x%8.8X %12.4f %12.4f %12.4f %10.3f %10.4f %10.4f %10.4f %7d  %s\n",
-      |                               ~~~
-      |                               %6zu
- 3517 |                         i, e.m_id, e.m_runningCRC, e.m_x, e.m_y, e.m_z, e.m_health, e.m_vx, e.m_vy, e.m_vz, e.m_payloadState, templateName );
-      |                         ^
-1 warning generated.
-[1422/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/GameLogicDispatch.cpp.o
-[1423/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/RankInfo.cpp.o
-[1424/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/System/ScenarioDrill.cpp.o
-[1425/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/Connection.cpp.o
-[1426/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/ConnectionManager.cpp.o
-[1427/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/CushionMetrics.cpp.o
-[1428/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/DisconnectManager.cpp.o
-[1429/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/DownloadManagerPosix.cpp.o
-[1430/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FileTransfer.cpp.o
-[1431/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FirewallHelper.cpp.o
-[1432/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameData.cpp.o
-[1433/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameDataManager.cpp.o
-[1434/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameMetrics.cpp.o
-[1435/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/FrameResendPolicy.cpp.o
-[1436/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GUIUtil.cpp.o
-[1437/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameDataMatch.cpp.o
-[1438/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameInfo.cpp.o
-[1439/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameMessageParser.cpp.o
-[1440/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/GSConfig.cpp.o
-[1441/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Chat.cpp.o
-[1442/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/LadderDefs.cpp.o
-[1443/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/LobbyUtils.cpp.o
-[1444/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/MainMenuUtils.cpp.o
-[1445/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/PeerDefs.cpp.o
 [1446/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/BuddyThread.cpp.o
 [1447/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/StagingRoomGameInfo.cpp.o
 [1448/1710] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameNetwork/GameSpy/Thread/PeerThread.cpp.o
@@ -298,3 +146,155 @@ ld: warning: ignoring duplicate libraries: 'SDL3/libSDL3.a'
 [1583/1710] Linking CXX static library libgameengine.a
 [1584/1710] Linking CXX static library libsdlinput.a
 [1585/1710] Linking CXX static library libposixdevice.a
+[1586/1710] Building FFmpeg 8.1.2's Bink decoders for the movies (V1)
+ffmpeg-build-posix: FFmpeg 8.1.2 installed into /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/build/ios/host-graphics/ffmpeg
+[1587/1710] Building CXX object CMakeFiles/binkvideo.dir/Libraries/Source/WWVegas/Bink/ffmpeg/bink_ffmpeg.cpp.o
+[1588/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp.o
+[1589/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/System/W3DRadar.cpp.o
+[1590/1710] Linking CXX static library libbinkvideo.a
+[1591/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/Thing/W3DModuleFactory.cpp.o
+[1592/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/Thing/W3DThingFactory.cpp.o
+[1593/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/Common/W3DConvert.cpp.o
+[1594/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DDebrisDraw.cpp.o
+[1595/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/BaseHeightMap.cpp.o
+[1596/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DDefaultDraw.cpp.o
+[1597/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DDependencyModelDraw.cpp.o
+[1598/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DLaserDraw.cpp.o
+[1599/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DFractureDraw.cpp.o
+[1600/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DModelDraw.cpp.o
+[1601/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DOverlordAircraftDraw.cpp.o
+[1602/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DOverlordTankDraw.cpp.o
+[1603/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DOverlordTruckDraw.cpp.o
+[1604/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DPoliceCarDraw.cpp.o
+[1605/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DProjectileStreamDraw.cpp.o
+[1606/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DPropDraw.cpp.o
+[1607/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DRopeDraw.cpp.o
+[1608/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DRagdoll.cpp.o
+[1609/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DScienceModelDraw.cpp.o
+[1610/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DSupplyDraw.cpp.o
+[1611/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTankDraw.cpp.o
+[1612/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTankTruckDraw.cpp.o
+[1613/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTracerDraw.cpp.o
+[1614/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTreeDraw.cpp.o
+[1615/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Drawable/Draw/W3DTruckDraw.cpp.o
+[1616/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/FlatHeightMap.cpp.o
+[1617/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/GUICallbacks/W3DControlBar.cpp.o
+[1618/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/GUICallbacks/W3DMOTD.cpp.o
+[1619/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/GUICallbacks/W3DMainMenu.cpp.o
+[1620/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DCheckBox.cpp.o
+[1621/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DComboBox.cpp.o
+[1622/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DListBox.cpp.o
+[1623/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DHorizontalSlider.cpp.o
+[1624/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DProgressBar.cpp.o
+[1625/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DPushButton.cpp.o
+[1626/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DRadioButton.cpp.o
+[1627/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DStaticText.cpp.o
+[1628/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DTabControl.cpp.o
+[1629/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DTextEntry.cpp.o
+[1630/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DVerticalSlider.cpp.o
+[1631/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/W3DGameFont.cpp.o
+[1632/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/W3DGameWindow.cpp.o
+[1633/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/GUI/W3DGameWindowManager.cpp.o
+[1634/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloud.cpp.o
+[1635/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudCore.cpp.o
+[1636/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudFlow.cpp.o
+[1637/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudShader.cpp.o
+[1638/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HazardCloudSharedModel.cpp.o
+[1639/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/HeightMap.cpp.o
+[1640/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/SdlGpuParticlesAdapter.cpp.o
+[1641/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DBufferManager.cpp.o
+[1642/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp.o
+[1643/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp.o
+[1644/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp.o
+[1645/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/StructureCollapse.cpp.o
+[1646/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/TerrainTex.cpp.o
+[1647/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DAssetManager.cpp.o
+[1648/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/TileData.cpp.o
+[1649/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DAssetManagerExposed.cpp.o
+[1650/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DBibBuffer.cpp.o
+[1651/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DCustomEdging.cpp.o
+[1652/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DBridgeBuffer.cpp.o
+[1653/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDebugDisplay.cpp.o
+[1654/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDebugIcons.cpp.o
+[1655/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplay.cpp.o
+[1656/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplayString.cpp.o
+[1657/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDisplayStringManager.cpp.o
+[1658/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DDynamicLight.cpp.o
+[1659/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DFileSystem.cpp.o
+[1660/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGranny.cpp.o
+[1661/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGameClient.cpp.o
+[1662/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGroundMarkers.cpp.o
+[1663/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DGrassBuffer.cpp.o
+[1664/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DInGameUI.cpp.o
+[1665/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DModelPreview.cpp.o
+[1666/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DMouse.cpp.o
+[1667/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DParticleSys.cpp.o
+[1668/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DPoly.cpp.o
+[1669/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DPropBuffer.cpp.o
+[1670/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DRallyMarkers.cpp.o
+[1671/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DReachOverlay.cpp.o
+[1672/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DRoadBuffer.cpp.o
+[1673/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DScene.cpp.o
+[1674/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShaderManager.cpp.o
+[1675/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DShroud.cpp.o
+[1676/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DSmudge.cpp.o
+[1677/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DSnow.cpp.o
+[1678/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DStatusCircle.cpp.o
+[1679/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainBackground.cpp.o
+[1680/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainTracks.cpp.o
+[1681/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTerrainVisual.cpp.o
+[1682/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DTreeBuffer.cpp.o
+[1683/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DVideoBuffer.cpp.o
+[1684/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3DView.cpp.o
+[1685/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/W3dWaypointBuffer.cpp.o
+[1686/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Water/W3DWater.cpp.o
+[1687/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/Water/W3DWaterTracks.cpp.o
+[1688/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/WorldHeightMap.cpp.o
+[1689/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameLogic/W3DGameLogic.cpp.o
+[1690/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameClient/camerashakesystem.cpp.o
+[1691/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameLogic/W3DTerrainLogic.cpp.o
+[1692/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/W3DDevice/GameLogic/W3DGhostObject.cpp.o
+[1693/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/VideoDevice/Bink/BinkVideoPlayer.cpp.o
+[1694/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloud.cpp.o
+[1695/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudEmbers.cpp.o
+[1696/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudShared.cpp.o
+[1697/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlHazardCloudSharedShader.cpp.o
+[1698/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlayShader.cpp.o
+[1699/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlay.cpp.o
+[1700/1710] Building CXX object CMakeFiles/w3ddevice.dir/GameEngineDevice/Source/PosixDevice/Render/SdlReachOverlayAdapter.cpp.o
+[1701/1710] Building CXX object CMakeFiles/test_online.dir/Tests/test_gameengine_stubs.cpp.o
+[1702/1710] Building CXX object CMakeFiles/test_online.dir/Tests/test_online.cpp.o
+[1703/1710] Building CXX object CMakeFiles/test_online.dir/Tests/test_user_data_guard.cpp.o
+[1704/1710] Building CXX object CMakeFiles/test_gameengine.dir/Tests/test_gameengine_stubs.cpp.o
+[1705/1710] Building CXX object CMakeFiles/test_gameengine.dir/Tests/test_user_data_guard.cpp.o
+[1706/1710] Building CXX object CMakeFiles/test_gameengine.dir/Tests/test_gameengine.cpp.o
+[1707/1710] Linking CXX static library libw3ddevice.a
+[1708/1710] Linking CXX executable test_online
+ld: warning: ignoring duplicate libraries: 'libgameengine.a', 'libmbedtls.a', 'libonlineconnection.a'
+[1709/1710] Linking CXX executable test_gameengine
+ld: warning: ignoring duplicate libraries: 'libgameengine.a'
+4 tests, 44 checks, 0 failed
+  FFT bands: height RMS 1.5/0.75/0.18; slope RMS 0.025095042/0.067304427/0.086043521; long power >512 38.311%
+  FFT unresolved slope power: independent discrete box error 1.42108547e-14; per-cascade zero-LOD and bounded mip hierarchy checked
+  SKIPPED spirv-val: ZH_SPIRV_VAL is not set (CMake found no spirv-val; install spirv-tools)
+  reference set    46 programs: generated 46, compiled 46, spirv-val SKIPPED, MSL 46 (slots kept 46), Metal 46/46
+  beyond it        23 programs: generated 23, compiled 23, spirv-val SKIPPED, MSL 23 (slots kept 23), Metal 23/23
+  23 vertex x 46 pixel programs: 1034 pairs the game can form, 1034 linked on Metal
+  foam environment constant/linear maximum finite-bin losses 0.0626234/0.0518354
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+SKIPPED shared cloud spirv-val: validator unavailable
+34 tests, 687516 checks, 0 failed
+Test project /Users/runner/work/CnCGeneralsZH-Reforged/CnCGeneralsZH-Reforged/build/ios/host-graphics
+    Start  98: test_hazard_cloud_bake
+1/4 Test  #98: test_hazard_cloud_bake ...........   Passed    0.00 sec
+    Start  99: test_hazard_cloud_shared
+2/4 Test  #99: test_hazard_cloud_shared .........   Passed    0.00 sec
+    Start 111: test_online
+3/4 Test #111: test_online ......................   Passed    0.49 sec
+    Start 114: test_gameengine
