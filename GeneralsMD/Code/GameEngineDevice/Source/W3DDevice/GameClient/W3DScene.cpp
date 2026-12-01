@@ -36,6 +36,7 @@
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include "Platform/RenderPost.h"
 #include "Platform/RenderEffects.h"
+#include "Platform/SceneEffects.h"
 #include "Platform/SunShadow.h"
 #include "Platform/RenderLighting.h"
 #include <stdlib.h>

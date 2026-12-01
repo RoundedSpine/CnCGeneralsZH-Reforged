@@ -744,6 +744,8 @@ static void pushSunShafts(Bool denserDust)
 }
 #endif
 
+#endif
+
 #if (defined(__linux__) || defined(ZH_PLATFORM_IOS))
 void W3DShaderManager::invalidateNativePostEnvironment(void)
 {
