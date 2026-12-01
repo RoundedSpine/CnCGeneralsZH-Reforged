@@ -30,6 +30,7 @@ void PosixDevice9::Set_Lighting_Mode(bool modern,bool hemisphere)
     if(ModernLighting!=modern||HemisphereAmbient!=hemisphere)
         fprintf(stderr,"[SDL_LIGHTING] modern=%d hemisphere=%d\n",int(modern),int(hemisphere));
     ModernLighting=modern;HemisphereAmbient=hemisphere;
+    HemiAmbient=hemisphere;
     if(!SunActive&&!Sun_Scene_Excluded()) {
         std::memcpy(EffectSceneView,&Transforms[D3DTS_VIEW],sizeof(EffectSceneView));
         CloakSnapshot=CloakSource=nullptr;CloakFrame=~uint64_t(0);
@@ -108,30 +109,9 @@ void PosixDevice9::Finish_Scene(){
     if(renderScaleActive&&!Gpu->Finish_Scene())
         reportSceneFailure("SDL_RENDER_SCALE","scene composition",nullptr);
 }
-bool PosixDevice9::Lights_Per_Pixel() const
+bool PosixDevice9::Scene_Effects_Lights_Per_Pixel() const
 {
     return Gpu&&EffectsAllowed&&ModernLighting&&!SunActive&&!Sun_Scene_Excluded()&&Gpu->Supports_Firelight();
-}
-void PosixDevice9::Set_Blast_Lights(const float *lights,unsigned count)
-{
-    BlastCount=0;if(!lights)return;
-    for(unsigned i=0;i<std::min(count,32u);++i) {
-        const float *p=lights+i*12;bool valid=p[3]>0&&p[7]>=0;
-        for(unsigned j=0;j<12;++j)valid=valid&&std::isfinite(p[j]);
-        for(unsigned j:{4u,5u,6u,8u,9u,10u})valid=valid&&p[j]>=0;
-        if(valid)std::memcpy(BlastLights[BlastCount++],p,12*sizeof(float));
-    }
-}
-void PosixDevice9::Set_Headlights(const float *lights,unsigned count,const float *gain)
-{
-    HeadlightCount=0;if(!lights||!gain)return;
-    for(unsigned c=0;c<3;++c)if(!std::isfinite(gain[c])||gain[c]<0)return;
-    std::memcpy(HeadlightGain,gain,3*sizeof(float));
-    for(unsigned i=0;i<std::min(count,16u);++i) {
-        const float *p=lights+i*8;bool valid=p[3]>0&&p[7]>=-1&&p[7]<1;
-        for(unsigned j=0;j<8;++j)valid=valid&&std::isfinite(p[j]);
-        if(valid)std::memcpy(Headlights[HeadlightCount++],p,8*sizeof(float));
-    }
 }
 void PosixDevice9::Set_Particle_Flag(unsigned flag,bool enabled)
 {
@@ -177,22 +157,14 @@ unsigned PosixDevice9::Object_Effect() const
     if(RequestedEffect==DRAW_EFFECT_CLOAK&&(!CloakSnapshot||CloakFrame!=PresentCount))return DRAW_EFFECT_NONE;
     return RequestedEffect;
 }
-void PosixDevice9::Take_Particle_Depth()
-{
-    ParticleDepth=ParticleDepthSource=nullptr;
-    if(!Supports_Object_Effects()||!Gpu->Supports_Scene_Depth())return;
-    SdlTarget target;std::string error;if(!Resolve_Target(target,error)||!target.Depth)return;
-    ParticleDepth=Gpu->Scene_Depth(target);
-    if(ParticleDepth){ParticleDepthSource=target.Depth;ParticleWidth=target.Width;ParticleHeight=target.Height;}
-}
 bool PosixDevice9::Supports_Atmosphere() const {return Gpu&&Gpu->Supports_Atmosphere();}
 bool PosixDevice9::Supports_Firelight() const {return Gpu&&Gpu->Supports_Firelight();}
 bool PosixDevice9::Firelight(const SceneEffects::PointLight *lights,unsigned count)
 {
     if(!Gpu||SunActive||Sun_Scene_Excluded()||!ModernLighting
         ||count>SceneEffects::MaxFirelights||(count&&!lights)||!Viewport.Width||!Viewport.Height)return false;
-    const bool full=Lights_Per_Pixel();
-    if(!count&&(!full||(!BlastCount&&!HeadlightCount)))return false;
+    const bool full=Scene_Effects_Lights_Per_Pixel();
+    if(!count&&(!full||(!BlastLightCount&&!HeadlightCount)))return false;
     for(unsigned i=0;i<count;++i) {
         float values[12];std::memcpy(values,lights+i,sizeof(values));
         for(float value:values)if(!std::isfinite(value))return false;
@@ -210,8 +182,8 @@ bool PosixDevice9::Firelight(const SceneEffects::PointLight *lights,unsigned cou
     constants.Viewport[2]=float(Viewport.Width);constants.Viewport[3]=float(Viewport.Height);
     constants.DepthInfo[2]=Viewport.MinZ;constants.DepthInfo[3]=1/range;
     if(full) {
-        constants.Count[0]=float(BlastCount);constants.Count[1]=float(HeadlightCount);
-        std::memcpy(constants.Lights,BlastLights,BlastCount*sizeof(BlastLights[0]));
+        constants.Count[0]=float(BlastLightCount);constants.Count[1]=float(HeadlightCount);
+        std::memcpy(constants.Lights,BlastLights,BlastLightCount*sizeof(BlastLights[0]));
         std::memcpy(constants.HeadlightGain,HeadlightGain,sizeof(HeadlightGain));
         for(unsigned i=0;i<HeadlightCount;++i) {
             std::memcpy(constants.HeadlightPosition[i],Headlights[i],4*sizeof(float));
@@ -314,7 +286,7 @@ void SetPostGrade(IDirect3DDevice9*d,float amount){if(d)static_cast<PosixDevice9
 bool CopyScene(IDirect3DDevice9*d,IDirect3DBaseTexture9*t,int x,int y,int w,int h){return d&&static_cast<PosixDevice9*>(d)->Copy_Scene(t,x,y,w,h);}
 void FinishScene(IDirect3DDevice9*d){if(d)static_cast<PosixDevice9*>(d)->Finish_Scene();}
 
-bool LightsPerPixel(IDirect3DDevice9*d){return d&&static_cast<PosixDevice9*>(d)->Lights_Per_Pixel();}
+bool LightsPerPixel(IDirect3DDevice9*d){return d&&static_cast<PosixDevice9*>(d)->Scene_Effects_Lights_Per_Pixel();}
 void SetBlastLights(IDirect3DDevice9*d,const float*p,unsigned n){if(d)static_cast<PosixDevice9*>(d)->Set_Blast_Lights(p,n);}
 void SetHeadlights(IDirect3DDevice9*d,const float*p,unsigned n,const float*g){if(d)static_cast<PosixDevice9*>(d)->Set_Headlights(p,n,g);}
 

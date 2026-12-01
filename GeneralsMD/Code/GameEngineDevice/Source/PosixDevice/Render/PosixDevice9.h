@@ -206,17 +206,13 @@ public:
     void Set_Post_Grade(float amount);
     void Finish_Scene();
     bool Copy_Scene(IDirect3DBaseTexture9*,int,int,int,int);
-    bool Lights_Per_Pixel() const;
-    void Set_Blast_Lights(const float*,unsigned);
-    void Set_Headlights(const float*,unsigned,const float*);
+    bool Scene_Effects_Lights_Per_Pixel() const;
     void Allow_Effects(bool enabled);
-    void Take_Particle_Depth();
     bool Supports_Object_Effects() const;
     bool Takes_Object_Effect(unsigned effect);
     void Set_Object_Effect(unsigned effect,const float *parameters);
     unsigned Requested_Object_Effect(float *parameters) const;
     unsigned Object_Effect() const;
-	void Set_Team_Glow(bool enabled) { TeamGlow = enabled; }
 	bool Begin_Sun_Shadow(unsigned size);
 	// Optional submission status is independent of whether the shadow image can be used.
 	bool End_Sun_Shadow(bool *submission_ok = NULL);
@@ -482,6 +478,18 @@ protected:
 	bool Read_Model_View(ModelView &);
 	bool TeamGlowDraw = false, TeamGlowAllowed = false;
 	unsigned TeamGlowRefusalForTest = 0;
+	float PostGrade = 0.0f, PostRect[4] = {};
+	uint64_t SceneSerial = 0, FinishedSceneSerial = ~uint64_t(0);
+	unsigned ParticleFlags = 0, RequestedEffect = 0;
+	bool EffectsAllowed = true, ModernLighting = false, HemisphereAmbient = false;
+	float EffectParameters[4] = {}, EffectSceneView[16] = {};
+	SDL_GPUTexture *ParticleDepth = nullptr, *ParticleDepthSource = nullptr;
+	SDL_GPUTexture *CloakSnapshot = nullptr, *CloakSource = nullptr;
+	unsigned ParticleWidth = 0, ParticleHeight = 0;
+	uint64_t CloakFrame = ~uint64_t(0);
+	SDL_GPUTexture *HeatSourceTexture = nullptr, *HeatSnapshot = nullptr;
+	IDirect3DSurface9 *StandInSurface = nullptr;
+	bool StandInAliased = false, StandInScaled = false;
 	struct PostSession;
 	std::shared_ptr<PostSession> Post;
 	unsigned SunCasterEffect = 0;

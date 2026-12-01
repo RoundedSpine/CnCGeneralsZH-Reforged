@@ -243,7 +243,7 @@ void PosixDevice9::Build_Combiner_Description(CombinerDescription &description) 
 	}
 	description.PixelPipeline.FogEnabled = RenderStates[D3DRS_FOGENABLE] != 0;
 	description.SpecularAdd = RenderStates[D3DRS_SPECULARENABLE] != 0;
-	description.TeamGlow = ModernLighting && TeamGlow && !SunActive && !Sun_Scene_Excluded()
+	description.TeamGlow = TeamGlowDraw && TeamGlowAllowed && !SunActive && !Sun_Scene_Excluded()
 		&& !VertexShader && !PixelShader && (FVF & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW
 		&& !RenderStates[D3DRS_ALPHABLENDENABLE];
 
@@ -308,8 +308,6 @@ bool PosixDevice9::Build_Vertex_Description(VertexPipelineDescription &descripti
 	description.LightingEnabled = RenderStates[D3DRS_LIGHTING] != 0 && (FVF & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW;
 	description.HemiAmbient = HemiAmbient && !SunActive && description.LightingEnabled;
 	description.SpecularEnabled = RenderStates[D3DRS_SPECULARENABLE] != 0;
-	description.HemiAmbient = ModernLighting && HemisphereAmbient && !SunActive
-		&& description.LightingEnabled;
 	description.LocalViewer = RenderStates[D3DRS_LOCALVIEWER] != 0;
 	description.ColourVertexEnabled = RenderStates[D3DRS_COLORVERTEX] != 0;
 	const bool colour_vertex = description.ColourVertexEnabled;

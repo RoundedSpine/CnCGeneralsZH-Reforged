@@ -3,20 +3,36 @@
 #include "SdlConstants.h"
 #include "ffshader.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 void PosixDevice9::Set_Headlights(const float *lights, unsigned count, const float gain[3])
 {
-    HeadlightCount = lights && gain ? std::min(count, unsigned(HEADLIGHT_SLOTS)) : 0;
-    if (HeadlightCount) {
-        std::memcpy(Headlights, lights, HeadlightCount * sizeof(Headlights[0]));
-        std::memcpy(HeadlightGain, gain, sizeof(HeadlightGain));
-    } else std::memset(HeadlightGain, 0, sizeof(HeadlightGain));
+    HeadlightCount = 0;
+    std::memset(HeadlightGain, 0, sizeof(HeadlightGain));
+    if (!lights || !gain) return;
+    for (unsigned i = 0; i < 3; ++i) {
+        if (!std::isfinite(gain[i]) || gain[i] < 0.0f) return;
+    }
+    std::memcpy(HeadlightGain, gain, sizeof(HeadlightGain));
+    for (unsigned i = 0; i < std::min(count, unsigned(HEADLIGHT_SLOTS)); ++i) {
+        const float *source = lights + i * 8;
+        bool valid = source[3] > 0.0f && source[7] >= -1.0f && source[7] < 1.0f;
+        for (unsigned j = 0; j < 8; ++j) valid = valid && std::isfinite(source[j]);
+        if (valid) std::memcpy(Headlights[HeadlightCount++], source, sizeof(Headlights[0]));
+    }
 }
 void PosixDevice9::Set_Blast_Lights(const float *lights, unsigned count)
 {
-    BlastLightCount = lights ? std::min(count, unsigned(BLAST_LIGHT_SLOTS)) : 0;
-    if (BlastLightCount) std::memcpy(BlastLights, lights, BlastLightCount * sizeof(BlastLights[0]));
+    BlastLightCount = 0;
+    if (!lights) return;
+    for (unsigned i = 0; i < std::min(count, unsigned(BLAST_LIGHT_SLOTS)); ++i) {
+        const float *source = lights + i * 12;
+        bool valid = source[3] > 0.0f && source[7] >= 0.0f;
+        for (unsigned j = 0; j < 12; ++j) valid = valid && std::isfinite(source[j]);
+        for (unsigned j : {4u, 5u, 6u, 8u, 9u, 10u}) valid = valid && source[j] >= 0.0f;
+        if (valid) std::memcpy(BlastLights[BlastLightCount++], source, sizeof(BlastLights[0]));
+    }
 }
 bool PosixDevice9::Lights_Per_Pixel()
 {

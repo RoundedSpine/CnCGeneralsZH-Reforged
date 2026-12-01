@@ -545,6 +545,18 @@ void PosixDevice9::Allow_Particle_Enhancements(bool allowed)
 }
 void PosixDevice9::Take_Particle_Depth()
 {
+    ParticleDepth=ParticleDepthSource=nullptr;
+    if (Supports_Object_Effects() && Gpu->Supports_Scene_Depth()) {
+        SdlTarget target;std::string error;
+        if (Resolve_Target(target,error) && target.Depth) {
+            ParticleDepth=Gpu->Scene_Depth(target);
+            if (ParticleDepth) {
+                ParticleDepthSource=target.Depth;
+                ParticleWidth=target.Width;
+                ParticleHeight=target.Height;
+            }
+        }
+    }
     if (!Post || !ParticlesAllowed) return;
     Post->SoftRequested=true;
     SdlMainViewSnapshot view;
