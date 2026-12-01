@@ -1907,8 +1907,8 @@ if(ZH_PLATFORM_POSIX)
   # POSIX factory below; the no-backend factory is compiled only without it, and
   # the Direct3D 11 backend only on Windows.
   list(FILTER W3DDEVICE_SOURCES EXCLUDE REGEX "/(HazardCloudUnsupported|DX11HazardCloud)\\.cpp$")
-  # Native SDL supplies the manager API; shader storage is in the low-level native library.
-  list(FILTER W3DDEVICE_SOURCES EXCLUDE REGEX "/(GpuParticlesUnsupported|ParticleGpuShader)\\.cpp$")
+  # Native SDL adapter replaces the older direct-frame wrapper; shader storage is in the low-level native library.
+  list(FILTER W3DDEVICE_SOURCES EXCLUDE REGEX "/(GpuParticlesUnsupported|ParticleGpuShader|SdlGpuParticles)\\.cpp$")
   set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/GameEngineDevice/Source/W3DDevice/GameClient/SdlGpuParticlesAdapter.cpp
     PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/GameEngineDevice/Source/PosixDevice/Render")
   list(FILTER W3DDEVICE_SOURCES EXCLUDE REGEX "/DX11GpuParticles\\.cpp$")
