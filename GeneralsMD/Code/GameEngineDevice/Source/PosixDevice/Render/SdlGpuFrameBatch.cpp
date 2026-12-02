@@ -20,6 +20,7 @@
 // as one copy pass and then the render passes.  See SdlGpuFrame.h.
 
 #include "SdlGpuFrame.h"
+#include "SdlMetalFx.h"
 #include "sdl3shadercompile.h"
 #include "Platform/ParticlePerfToggle.h"
 

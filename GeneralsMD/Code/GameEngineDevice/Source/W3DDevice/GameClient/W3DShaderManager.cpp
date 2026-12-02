@@ -502,7 +502,7 @@ static void buildProtoHazeFrame(SceneEffects::AtmosphereParameters &parameters)
 // The fog the terrain draws, through the terrain's own mapping (ShroudTextureShader::set): the
 // texture starts a cell before the draw origin, a texel to a cell.  The haze and the Ambient Occlusion
 // option read it.
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__linux__) || defined(ZH_PLATFORM_IOS)
 static void pushShroudFrame(void)
 {
 	W3DShroud *shroud = (TheTerrainRenderObject != NULL) ? TheTerrainRenderObject->getShroud() : NULL;
@@ -781,9 +781,9 @@ void W3DShaderManager::pushProtoHaze(void)
 		&& TheSnowManager->isVisible();
 	SceneEffects::AtmosphereParameters parameters;
 	if (weatherHaze)
-		pushWeatherHaze();
+		buildWeatherHaze(parameters);
 	else if (TheGlobalData->m_mapLight && Direct3D11_Is_Active())
-		pushProtoHazeFrame();
+		buildProtoHazeFrame(parameters);
 	else if (s_hazed)
 	{
 		const float none[3] = { 0.0f, 0.0f, 0.0f };
@@ -812,8 +812,9 @@ void W3DShaderManager::pushProtoHaze(void)
 	const Bool weatherVisible = TheSnowManager != NULL && TheSnowManager->isVisible();
 	const auto haze = NativePostEnvironmentPolicy::chooseHaze(true, false, true,
 		TheGlobalData->m_mapLight, weatherActive, weatherVisible);
-	if (haze == NativePostEnvironmentPolicy::Weather) pushWeatherHaze();
-	else if (haze == NativePostEnvironmentPolicy::WarmLight) pushProtoHazeFrame();
+	SceneEffects::AtmosphereParameters parameters;
+	if (haze == NativePostEnvironmentPolicy::Weather) buildWeatherHaze(parameters);
+	else if (haze == NativePostEnvironmentPolicy::WarmLight) buildProtoHazeFrame(parameters);
 	pushAtmosphere(haze == NativePostEnvironmentPolicy::Weather);
 	// AO can need shroud even when neither atmosphere nor haze is enabled.
 	if (TheGlobalData->m_ambientOcclusion || haze != NativePostEnvironmentPolicy::None || s_nativeEnvironment.Atmosphere.Strength > 0)
@@ -847,22 +848,30 @@ void W3DShaderManager::beginMainPostScene(void)
 void W3DShaderManager::renderNativeAtmosphere(void)
 {
 #if defined(__linux__) || defined(ZH_PLATFORM_IOS)
-	if(TheGlobalData->m_classicGraphics||!SceneEffects::SupportsAtmosphere())return;
-	const Bool weatherHaze=TheSnowManager&&TheSnowManager->getWeatherKind()!=WEATHER_KIND_NONE&&TheSnowManager->isVisible();
-	if(!TheGlobalData->m_mapLight&&!TheGlobalData->m_atmosphere&&!weatherHaze)return;
+	if(TheGlobalData == NULL || TheGlobalData->m_classicGraphics || !SceneEffects::SupportsAtmosphere())return;
+	const RenderPost::Environment &environment = s_nativeEnvironment;
 	SceneEffects::AtmosphereParameters parameters;
-	if(weatherHaze)buildWeatherHaze(parameters);
-	else if(TheGlobalData->m_mapLight)buildProtoHazeFrame(parameters);
-	IDirect3DBaseTexture9 *sky=buildAtmosphere(parameters,weatherHaze,TRUE);
-	W3DShroud *shroud=TheTerrainRenderObject?TheTerrainRenderObject->getShroud():NULL;
-	IDirect3DBaseTexture9 *shroudTexture=NULL;float rect[4]={};
-	if(shroud&&shroud->getShroudTexture()) {
-		shroudTexture=shroud->getShroudTexture()->Peek_D3D_Base_Texture();
-		rect[0]=shroud->getDrawOriginX()-shroud->getCellWidth();rect[1]=shroud->getDrawOriginY()-shroud->getCellHeight();
-		rect[2]=1.0f/(shroud->getCellWidth()*shroud->getTextureWidth());rect[3]=1.0f/(shroud->getCellHeight()*shroud->getTextureHeight());
+	for (unsigned i = 0; i < 3; ++i) {
+		parameters.HazeColour[i] = environment.Haze.Colour[i];
+		parameters.HazeSun[i] = environment.Haze.TowardSun[i];
+		parameters.Horizon[i] = environment.Atmosphere.Horizon[i];
+		parameters.Tint[i] = environment.Atmosphere.Tint[i];
 	}
+	parameters.Haze[0] = environment.Haze.Top;
+	parameters.Haze[1] = environment.Haze.Thickness;
+	parameters.Haze[2] = environment.Haze.Strength;
+	parameters.Haze[3] = environment.Haze.Reach;
+	parameters.HazeColour[3] = environment.Haze.WaterHeight;
+	parameters.HazeSun[3] = environment.Haze.Warmth;
+	parameters.Fade[0] = environment.Atmosphere.Start;
+	parameters.Fade[1] = environment.Atmosphere.Scale;
+	parameters.Fade[2] = environment.Atmosphere.Strength;
+	parameters.Fade[3] = environment.Atmosphere.Ground;
+	parameters.MapSize[0] = environment.Atmosphere.MapSize[0];
+	parameters.MapSize[1] = environment.Atmosphere.MapSize[1];
 	DX8Wrapper::Flush_Deferred_D3D9_State();
-	SceneEffects::Atmosphere(DX8Wrapper::_Get_D3D_Device(),parameters,sky,shroudTexture,rect);
+	SceneEffects::Atmosphere(DX8Wrapper::_Get_D3D_Device(), parameters, environment.Sky,
+		environment.Shroud, environment.ShroudRect);
 #endif
 }
 
