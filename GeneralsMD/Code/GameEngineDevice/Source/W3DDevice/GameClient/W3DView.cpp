@@ -3245,6 +3245,46 @@ void W3DView::scrollBy( Coord2D *delta )
 
 }  // end scrollBy
 
+#if defined(ZH_PLATFORM_IOS)
+void W3DView::panByScreenPoints(Real fromX, Real fromY, Real toX, Real toY)
+{
+	if (m_3DCamera == NULL)
+		return;
+
+	Bool projectionValid = TRUE;
+	const auto projectToGround = [this, &projectionValid](ScreenPan::Point point) {
+		Vector2 device;
+		device.X = point.x;
+		device.Y = point.y;
+		Vector3 nearPoint;
+		m_3DCamera->Device_To_World_Space(device, &nearPoint);
+		const Vector3 eye = m_3DCamera->Get_Position();
+		const Real depth = nearPoint.Z - eye.Z;
+		if (!std::isfinite(depth) || fabs(depth) <= 0.0001f)
+		{
+			projectionValid = FALSE;
+			return ScreenPan::Point{};
+		}
+		const Real distance = (m_groundLevel - eye.Z) / depth;
+		return ScreenPan::Point{
+			eye.X + (nearPoint.X - eye.X) * distance,
+			eye.Y + (nearPoint.Y - eye.Y) * distance
+		};
+	};
+	ScreenPan::Point worldDelta;
+	if (!ScreenPan::worldDelta({{fromX, fromY}, {toX, toY}}, projectToGround, worldDelta)
+		|| !projectionValid)
+		return;
+
+	Coord3D pos = *getPosition();
+	pos.x += worldDelta.x;
+	pos.y += worldDelta.y;
+	setPosition(&pos);
+	m_doingRotateCamera = false;
+	m_recalcCamera = true;
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void W3DView::forceRedraw()
