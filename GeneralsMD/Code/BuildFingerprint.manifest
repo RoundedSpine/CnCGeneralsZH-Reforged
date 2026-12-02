@@ -3816,6 +3816,7 @@ Libraries/Include/Platform/HazardCloudPolicy.h
 Libraries/Include/Platform/HazardCloudShared.h
 Libraries/Include/Platform/HazardCloudSharedModel.h
 Libraries/Include/Platform/IOSAudioSession.h
+Libraries/Include/Platform/IOSAudioSessionPolicy.h
 Libraries/Include/Platform/IOSLifecycle.h
 Libraries/Include/Platform/IOSMemoryDiagnostics.h
 Libraries/Include/Platform/IOSStartup.h
@@ -5079,6 +5080,7 @@ Tests/test_hotkey_scheme_map.inc
 Tests/test_install_guard.sh
 Tests/test_install_root.cpp
 Tests/test_install_textures.cpp
+Tests/test_ios_audio_session_policy.cpp
 Tests/test_ios_camera_pan.cpp
 Tests/test_ios_global_new.py
 Tests/test_ios_graphics_startup.py
