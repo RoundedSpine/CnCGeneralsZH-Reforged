@@ -47,6 +47,8 @@ for activation timing and scene/hardware conditions.
 - Audio interruption/session recovery is worker-owned and permission-gated.
   Media-service resets invalidate a generation and rebuild device/context while
   retaining voice/stream/decoder state. Stale callbacks cannot change a new session.
+  A cold start grants resume permission when watching begins, because it is not an
+  interruption; otherwise the first recovery pass stops the device startup just opened.
 - The saved VSync request now reaches SDL swapchain configuration at device creation
   and successful reset. Off prefers immediate presentation, then mailbox where
   supported; otherwise synchronized presentation remains active. `[SDL_PRESENT]`

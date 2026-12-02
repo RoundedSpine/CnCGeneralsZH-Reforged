@@ -1351,8 +1351,11 @@ S32 AILCALL AIL_quick_startup(S32 use_digital, S32, U32, S32, S32)
 	// from the device type. Avoid its default PlayAndRecord trial sequence.
 	contextConfig.coreaudio.sessionCategory = ma_ios_session_category_playback;
 #endif
-	if (ma_context_init(useNullBackend() ? nullBackend : NULL, useNullBackend() ? 1 : 0, &contextConfig,
-			&g_engine.context) != MA_SUCCESS) {
+	const ma_result contextResult = ma_context_init(useNullBackend() ? nullBackend : NULL,
+		useNullBackend() ? 1 : 0, &contextConfig, &g_engine.context);
+	if (contextResult != MA_SUCCESS) {
+		fprintf(stderr, "[AUDIO_STARTUP] context_init failed result=%d null_backend=%d\n",
+			(int)contextResult, (int)useNullBackend());
 		return 0;
 	}
 	g_engine.contextReady = true;
@@ -1365,7 +1368,9 @@ S32 AILCALL AIL_quick_startup(S32 use_digital, S32, U32, S32, S32)
 	config.sampleRate = 0;
 	config.dataCallback = dataCallback;
 	config.notificationCallback = deviceNotification;
-	if (ma_device_init(&g_engine.context, &config, &g_engine.device) != MA_SUCCESS) {
+	const ma_result deviceResult = ma_device_init(&g_engine.context, &config, &g_engine.device);
+	if (deviceResult != MA_SUCCESS) {
+		fprintf(stderr, "[AUDIO_STARTUP] device_init failed result=%d\n", (int)deviceResult);
 		ZH_IOS_AudioSessionWatch(false);
 		ma_context_uninit(&g_engine.context);
 		g_engine.contextReady = false;
@@ -1374,7 +1379,9 @@ S32 AILCALL AIL_quick_startup(S32 use_digital, S32, U32, S32, S32)
 	g_engine.deviceRate = g_engine.device.sampleRate;
 	AIL_ex_limiter_init(&g_engine.limiter, OUTPUT_CHANNELS, (float)g_engine.deviceRate);
 	g_engine.deviceReady = true;
-	if (!g_engine.offline && ma_device_start(&g_engine.device) != MA_SUCCESS) {
+	const ma_result startResult = g_engine.offline ? MA_SUCCESS : ma_device_start(&g_engine.device);
+	if (!g_engine.offline && startResult != MA_SUCCESS) {
+		fprintf(stderr, "[AUDIO_STARTUP] device_start failed result=%d\n", (int)startResult);
 		ZH_IOS_AudioSessionWatch(false);
 		ma_device_uninit(&g_engine.device);
 		ma_context_uninit(&g_engine.context);
@@ -1383,6 +1390,9 @@ S32 AILCALL AIL_quick_startup(S32 use_digital, S32, U32, S32, S32)
 		return 0;
 	}
 
+	fprintf(stderr, "[AUDIO_STARTUP] device_ready rate=%u channels=%u null_backend=%d offline=%d\n",
+		(unsigned)g_engine.deviceRate, (unsigned)OUTPUT_CHANNELS, (int)useNullBackend(),
+		(int)g_engine.offline);
 	g_engine.serviceRunning.store(true);
 	g_engine.serviceThread = std::thread(serviceThreadMain);
 	return 1;

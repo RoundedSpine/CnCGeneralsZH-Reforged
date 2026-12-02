@@ -107,12 +107,16 @@ Audio uses an explicit playback-only iOS session category (Playback, including
 when the silent switch is on). Interruption notifications request recovery on
 the audio service thread. Recovery waits for foreground activation and Apple's
 `ShouldResume` option, reactivates the session, and retries failed device starts
-at most once per second. A newer interruption cancels an in-flight recovery;
-shutdown joins the worker before uninitializing the device. Offline audio never
-starts a realtime device. `[IOS_AUDIO_SESSION]` and `[AUDIO_RECOVERY]` records
-show resume permission, activation failures and restart results. Host tests use
-the real null device with a native-session shim; calls, Siri, lock/unlock and
-headphone/Bluetooth changes still need device validation.
+at most once per second. A cold start grants resume permission when watching
+begins, because it is not an interruption; without that grant the first
+recovery pass would stop the device startup just opened. A newer interruption
+cancels an in-flight recovery; shutdown joins the worker before uninitializing
+the device. Offline audio never starts a realtime device.
+`[IOS_AUDIO_SESSION]`, `[AUDIO_STARTUP]`, `[AUDIO]` and `[AUDIO_RECOVERY]`
+records show resume permission, device-open results, activation failures and
+restart results. Host tests use the real null device with a native-session
+shim; calls, Siri, lock/unlock and headphone/Bluetooth changes still need
+device validation.
 
 Window diagnostics write `[IOS_WINDOW]` before/after window creation, sizing,
 GPU claim/release and destruction, plus native window visibility/key changes.

@@ -46,7 +46,20 @@ std::string Sdl(Program program) {
         replace(text,"StructuredBuffer<Particle> Particles : register(t0)","StructuredBuffer<Particle> Particles : register(t0, space0)");
         replace(text,"Texture2DArray Sprites : register(t0)","Texture2DArray Sprites : register(t0, space2)");
         replace(text,"SamplerState Linear : register(s0)","SamplerState Linear : register(s0, space2)");
-        replace(text,"Texture2D SceneDepth : register(t7)","Texture2D SceneDepth : register(t1, space2)");
+        if(program==Program::DrawPixel) {
+            // SDL_shadercross puts a Load-only image in a separate MSL texture class, where slot
+            // zero collides with the sampled Sprites array. A point sample at the texel centre
+            // returns Load's value from the sampled slot SDL already binds (s1/Point at slot 1),
+            // as SdlHazardCloudSharedShader.cpp does for the same collision.
+            replace(text,"Texture2D SceneDepth : register(t7)",
+                "Texture2D SceneDepth : register(t1, space2)\n"
+                "SamplerState Point : register(s1, space2)");
+            replace(text,"    float scene = SceneDepth.Load(int3(position.xy, 0)).r;",
+                "    uint scene_width, scene_height;\n"
+                "    SceneDepth.GetDimensions(scene_width, scene_height);\n"
+                "    float scene = SceneDepth.SampleLevel(Point,\n"
+                "        (floor(position.xy) + 0.5) / float2(scene_width, scene_height), 0).r;");
+        }
     } else if(program==Program::BlitPixel) {
         replace(text,"cbuffer Blit : register(b0)","cbuffer Blit : register(b0, space3)");
         replace(text,"Texture2D Source : register(t0)","Texture2D Source : register(t0, space2)");

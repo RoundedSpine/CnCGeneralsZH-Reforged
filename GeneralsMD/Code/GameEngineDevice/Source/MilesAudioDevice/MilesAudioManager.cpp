@@ -1838,6 +1838,7 @@ AsciiString MilesAudioManager::getMusicTrackName( void ) const
 void MilesAudioManager::openDevice( void )
 {
 	if (!TheGlobalData->m_audioOn) {
+		fprintf(stderr, "[AUDIO] open_device skipped audio_on=0\n");
 		return;
 	}
 	
@@ -1859,6 +1860,9 @@ void MilesAudioManager::openDevice( void )
 	m_selectedSpeakerType = TheAudio->translateSpeakerTypeToUnsignedInt(m_prefSpeaker);
 
 	retval = AIL_quick_startup(audioSettings->m_useDigital, audioSettings->m_useMidi, audioSettings->m_outputRate, audioSettings->m_outputBits, audioSettings->m_outputChannels);
+	fprintf(stderr, "[AUDIO] open_device AIL_quick_startup=%d digital=%d rate=%d bits=%d channels=%d\n",
+		retval, (int)audioSettings->m_useDigital, (int)audioSettings->m_outputRate,
+		(int)audioSettings->m_outputBits, (int)audioSettings->m_outputChannels);
 	
 	// Quick handles tells us where to store the various devices. For now, we're only interested in the digital handle.
 	AIL_quick_handles(&m_digitalHandle, NULL, NULL);
@@ -1866,7 +1870,10 @@ void MilesAudioManager::openDevice( void )
 	if (retval) {
 		buildProviderList();
 	} else {
-		// if we couldn't initialize any devices, turn sound off (fail silently)
+		// if we couldn't initialize any devices, turn sound off, and say so: the release log used
+		// to show no audio lines at all, which read the same as a device that opened and was
+		// stopped later by the recovery worker.
+		fprintf(stderr, "[AUDIO] open_device failed; sound disabled\n");
 		setOn( false, AudioAffect_All );
 	}
 

@@ -11,12 +11,24 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 #include <memory>
 static unsigned checks=0,failures=0;
 #define CHECK(x) do {++checks;if(!(x)){++failures;std::printf("FAIL line%u: %s\n",__LINE__,#x);}}while(0)
 static bool require(bool ok,const std::string &error) {if(!ok) std::printf("ERROR: %s\n",error.c_str());CHECK(ok);return ok;}
+// Every [[texture(n)]] in the generated MSL must be a distinct slot: Metal refuses a library that
+// reserves one twice. The particle pixel program's Load-only SceneDepth once collided with Sprites.
+static bool distinct_texture_slots(const std::string &msl,std::string &why) {
+    std::vector<int> slots;
+    const std::string opening="[[texture(";
+    for(size_t at=msl.find(opening);at!=std::string::npos;at=msl.find(opening,at+1))
+        slots.push_back(std::atoi(msl.c_str()+at+opening.size()));
+    for(size_t i=0;i<slots.size();++i) for(size_t j=i+1;j<slots.size();++j)
+        if(slots[i]==slots[j]) {why="two textures share MSL slot "+std::to_string(slots[i]);return false;}
+    return true;
+}
 static void cpu() {
     using Program=ParticleGpuShader::Program;
     const Program programs[]={Program::Evaluate,Program::DrawVertex,Program::DrawPixel,Program::BlitVertex,Program::BlitPixel};
@@ -26,7 +38,8 @@ static void cpu() {
         const std::string hlsl=ParticleGpuShader::Sdl(programs[i]);CHECK(!hlsl.empty());
         if(!require(SDL3_Compile_HLSL_To_SPIRV(hlsl,stages[i],spirv,error),error)) continue;
         SDL3_StorageLayout layout;if(!require(SDL3_Reflect_Storage_SPIRV(spirv,stages[i],layout,error),error)) continue;
-        require(SDL3_Translate_SPIRV_To_MSL(spirv,stages[i],msl,error),error);CHECK(msl.find("main0")!=std::string::npos);
+        const bool translated=require(SDL3_Translate_SPIRV_To_MSL(spirv,stages[i],msl,error),error);
+        CHECK(translated && msl.find("main0")!=std::string::npos);
         if(i!=3) {
             const char *name=i==0 ? "Frame" : i==4 ? "Blit" : "DrawPass";
             const std::vector<unsigned> offsets=i==0 ? std::vector<unsigned>({0,4,8,12,16,20,24,28,32})
@@ -46,7 +59,15 @@ static void cpu() {
             CHECK(spawn && system && output && fade);
         } else if(i==1) {
             CHECK(layout.ReadOnlyBuffers==1 && layout.SampledTextures==0 && layout.UniformBuffers==1);
-        } else if(i==2) CHECK(layout.SampledTextures==2 && layout.ReadOnlyBuffers==0 && layout.UniformBuffers==1);
+        } else if(i==2) {
+            CHECK(layout.SampledTextures==2 && layout.ReadOnlyBuffers==0 && layout.UniformBuffers==1);
+            // A Load-only SceneDepth previously translated to the same MSL texture slot as the
+            // sampled Sprites array, which Metal refuses when it builds the library.
+            if(translated) {
+                std::string why;
+                require(distinct_texture_slots(msl,why),why);
+            }
+        }
     }
     std::string bad=ParticleGpuShader::Sdl(Program::Evaluate);
     auto at=bad.find("register(s0, space0)");bad.replace(at,20,"register(s1, space0)");

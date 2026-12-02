@@ -2639,6 +2639,11 @@ target_include_directories(test_msvc_float_casts PRIVATE ${CMAKE_CURRENT_SOURCE_
 add_lib_test(test_audio_mix_policy)
 target_include_directories(test_audio_mix_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/GameEngineDevice/Include)
 
+# Platform/iOS/IOSAudioSessionPolicy.h: the permission bits the recovery worker reads. A cold start
+# must grant resume permission, or the first Healthy service pass stops the device it just started.
+add_lib_test(test_ios_audio_session_policy)
+target_include_directories(test_ios_audio_session_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Libraries/Include)
+
 # W3DDevice/GameClient/GroundMarks.h: the Battle Marks option's cap and fade.
 add_lib_test(test_ground_marks)
 target_include_directories(test_ground_marks PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/GameEngineDevice/Include

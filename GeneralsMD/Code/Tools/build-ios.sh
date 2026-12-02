@@ -22,7 +22,7 @@ if [ "${ZH_IOS_GRAPHICS_TESTS:-0}" = 1 ]; then
     -DCMAKE_C_COMPILER="$(xcrun --sdk macosx --find clang)" \
     -DCMAKE_CXX_COMPILER="$(xcrun --sdk macosx --find clang++)" \
     -DCMAKE_C_COMPILER_LAUNCHER="$host_launcher" -DCMAKE_CXX_COMPILER_LAUNCHER="$host_launcher"
-  cmake --build "$host" --target test_sdl_ao test_sdl_heat test_sdl_native_effects test_sdl_hdr test_sdl_msaa test_sdl_post test_sdl_particles test_shader_sdl posix_gpu_draw_selfcheck test_userfolders test_gameengine test_hazard_cloud_bake test_hazard_cloud_shared test_online --parallel "${ZH_BUILD_JOBS:-3}"
+  cmake --build "$host" --target test_sdl_ao test_sdl_heat test_sdl_native_effects test_sdl_hdr test_sdl_msaa test_sdl_post test_sdl_particles test_shader_sdl test_ios_audio_session_policy posix_gpu_draw_selfcheck test_userfolders test_gameengine test_hazard_cloud_bake test_hazard_cloud_shared test_online --parallel "${ZH_BUILD_JOBS:-3}"
   mkdir -p "$host/userfolders-scratch"
   ZH_USER_DATA_DIR="$host/userfolders-scratch" "$host/test_userfolders"
   # Validate every generated shared-cloud shader's SPIR-V/MSL texture bindings,
@@ -33,7 +33,7 @@ if [ "${ZH_IOS_GRAPHICS_TESTS:-0}" = 1 ]; then
   # TLS loopback server; it does not require an external service or iOS entitlement.
   # Name each test as it starts. A SIGSEGV before the first RUN is static init;
   # the runner prints a backtrace and still dies with the signal.
-  ZH_TEST_PROGRESS=1 ctest --test-dir "$host" -R '^(test_gameengine|test_hazard_cloud_bake|test_hazard_cloud_shared|test_online)$' --output-on-failure
+  ZH_TEST_PROGRESS=1 ctest --test-dir "$host" -R '^(test_ios_audio_session_policy|test_gameengine|test_hazard_cloud_bake|test_hazard_cloud_shared|test_online)$' --output-on-failure
   for graphics_test in test_sdl_ao test_sdl_heat test_sdl_native_effects test_sdl_hdr test_sdl_msaa test_sdl_post test_sdl_particles posix_gpu_draw_selfcheck; do
     if "$host/$graphics_test"; then
       echo "Graphics shader/GPU readback checks passed: $graphics_test."

@@ -18,15 +18,27 @@ PROGRAM = r'''
 #include <cstdlib>
 #include <chrono>
 #include <thread>
+#include "Platform/IOSAudioSessionPolicy.h"
 #include "ADAPTER_SOURCE"
 FILE *zh_fopen(const char *path, const char *mode) { return fopen(path, mode); }
-std::atomic<bool> allowed{true}, activationWorks{true}, watched{false}, beginInActivation{false};
+std::atomic<bool> activationWorks{true}, watched{false}, beginInActivation{false};
 std::atomic<bool> foregroundLostInActivation{false};
+std::atomic<unsigned long long> permissionValue{0};
 std::atomic<int> activations{0};
 std::atomic<unsigned long long> servicesGeneration{0};
 unsigned long long ZH_IOS_AudioServicesGeneration(){return servicesGeneration.load();}
-void ZH_IOS_AudioSessionWatch(bool enable) { watched=enable; }
-bool ZH_IOS_AudioCanResume() { return allowed; }
+// The real IOSAudioSession.mm's arithmetic, without AVFoundation: watching a cold start grants
+// resume permission, which is what keeps the first Healthy service pass from stopping the device.
+void ZH_IOS_AudioSessionWatch(bool enable) {
+    watched=enable;
+    const auto epoch=IOSAudioSessionPolicy::nextEpoch(permissionValue.load());
+    permissionValue=enable ? IOSAudioSessionPolicy::watchingPermission(epoch) : epoch;
+}
+bool ZH_IOS_AudioCanResume() {
+    return IOSAudioSessionPolicy::canResume(watched.load(),permissionValue.load(),true);
+}
+void allowResume() { permissionValue=permissionValue.load()|IOSAudioSessionPolicy::RESUME; }
+void denyResume() { permissionValue=permissionValue.load()&~IOSAudioSessionPolicy::RESUME; }
 void emit(ma_device_notification_type type) {
     ma_device_notification note{}; note.pDevice=&g_engine.device; note.type=type;
     assert(g_engine.device.onNotification);
@@ -35,7 +47,7 @@ void emit(ma_device_notification_type type) {
 bool ZH_IOS_ActivateAudioSession() {
     ++activations;
     if (beginInActivation) emit(ma_device_notification_type_interruption_began);
-    if (foregroundLostInActivation.exchange(false)) allowed=false;
+    if (foregroundLostInActivation.exchange(false)) denyResume();
     return activationWorks;
 }
 void stoppedForInterruption() {
@@ -62,12 +74,16 @@ int main() {
     // Deterministic checks of the same function the worker calls.
     g_engine.serviceRunning.store(false); g_engine.serviceThread.join();
     g_engine.serviceRunning.store(true);
+    // The cold-start grant must survive the first Healthy service pass: without it this call
+    // stops the device AIL_quick_startup just started.
+    serviceAudioRecovery();
+    assert(ZH_IOS_AudioCanResume() && ma_device_is_started(&g_engine.device));
     stoppedForInterruption(); serviceAudioRecovery();
     assert(!ma_device_is_started(&g_engine.device) && activations==0);
     emit(ma_device_notification_type_interruption_ended);
-    allowed=false; serviceAudioRecovery();
+    denyResume(); serviceAudioRecovery();
     assert(!ma_device_is_started(&g_engine.device) && activations==0);
-    allowed=true; activationWorks=false; tryRecovery();
+    allowResume(); activationWorks=false; tryRecovery();
     assert(!ma_device_is_started(&g_engine.device) && activations==1);
     serviceAudioRecovery(); assert(activations==1); // Retry is throttled.
     activationWorks=true; tryRecovery();
@@ -101,13 +117,13 @@ int main() {
     tryRecovery();
     assert(!ma_device_is_started(&g_engine.device));
     assert(g_engine.recovery.load()==AudioRecovery::Pending);
-    allowed=true;
+    allowResume();
     tryRecovery(); assert(ma_device_is_started(&g_engine.device));
     // A later foreground loss is also observed by the service loop while healthy.
-    allowed=false; serviceAudioRecovery();
+    denyResume(); serviceAudioRecovery();
     assert(!ma_device_is_started(&g_engine.device));
     assert(g_engine.recovery.load()==AudioRecovery::Pending);
-    allowed=true;
+    allowResume();
     tryRecovery(); assert(ma_device_is_started(&g_engine.device));
     // A media-service reset rebuilds the actual null device/context while keeping
     // the adapter's output rate and mixer-owned voices. A denied activation retries.
