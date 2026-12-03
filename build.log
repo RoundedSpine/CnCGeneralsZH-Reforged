@@ -1,55 +1,3 @@
-[752/1680] Linking CXX static library libiosstartup.a
-[753/1680] Linking OBJC static library libminiaudio.a
-[754/1680] Linking CXX static library libglyphrasteriser.a
-[755/1680] Linking CXX static library libonlineconnection.a
-[756/1680] Building CXX object CMakeFiles/d3dx9runtime.dir/Libraries/Source/WWVegas/WW3D2/d3dx9posix.cpp.o
-[757/1680] Building CXX object CMakeFiles/d3dx9runtime.dir/Libraries/Source/WWVegas/WW3D2/d3dx9posix_texture.cpp.o
-[758/1680] Building CXX object CMakeFiles/milesaudio.dir/Libraries/Source/WWVegas/Miles6/miniaudio/miles_miniaudio.cpp.o
-[759/1680] Building CXX object CMakeFiles/d3dx9runtime.dir/Libraries/Source/WWVegas/WW3D2/d3dx9portable.cpp.o
-[760/1680] Linking CXX static library libposixd3d9.a
-[761/1680] Building CXX object CMakeFiles/d3dx9runtime.dir/Libraries/Source/WWVegas/WW3D2/d3d8shadertranslate.cpp.o
-[762/1680] Linking C static library libgamespy.a
-[763/1680] Linking CXX static library libmilesaudio.a
-[764/1680] Linking CXX static library libd3dx9runtime.a
-[765/1680] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/aabtree.cpp.o
-[766/1680] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/aabtreebuilder.cpp.o
-[767/1680] Build fingerprint over the tracked sources (N1)
-[768/1680] Building CXX object CMakeFiles/ww3d2.dir/Libraries/Source/WWVegas/WW3D2/agg_def.cpp.o
-[769/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Audio/AudioEventRTS.cpp.o
-[770/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Audio/AudioRequest.cpp.o
-[771/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Audio/DynamicAudioEventInfo.cpp.o
-[772/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Audio/GameAudio.cpp.o
-[773/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Audio/GameMusic.cpp.o
-[774/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Audio/GameSounds.cpp.o
-[775/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Bezier/BezFwdIterator.cpp.o
-[776/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/BitFlags.cpp.o
-[777/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Bezier/BezierSegment.cpp.o
-[778/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/CRCDebug.cpp.o
-[779/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/CommandLine.cpp.o
-[780/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/Dict.cpp.o
-[781/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/DamageFX.cpp.o
-[782/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/DiscreteCircle.cpp.o
-[783/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/DrawnPath.cpp.o
-[784/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/GameLOD.cpp.o
-[785/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/GameMain.cpp.o
-[786/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/GameEngine.cpp.o
-[787/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/GlobalData.cpp.o
-[788/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INI.cpp.o
-[789/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIAiData.cpp.o
-[790/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIAnimation.cpp.o
-[791/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIAudioEventInfo.cpp.o
-[792/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INICommandButton.cpp.o
-[793/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INICommandSet.cpp.o
-[794/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIControlBarScheme.cpp.o
-[795/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INICrate.cpp.o
-[796/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIDamageFX.cpp.o
-[797/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIDrawGroupInfo.cpp.o
-[798/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIGameData.cpp.o
-[799/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIMapCache.cpp.o
-[800/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIMapData.cpp.o
-[801/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIMappedImage.cpp.o
-[802/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIMiscAudio.cpp.o
-[803/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIModel.cpp.o
 [804/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIMultiplayer.cpp.o
 [805/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIObject.cpp.o
 [806/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/Common/INI/INIParticleSys.cpp.o
@@ -298,3 +246,55 @@ ffmpeg-build-posix: FFmpeg 8.1.2 installed into /Users/runner/work/CnCGeneralsZH
 [1048/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Line2D.cpp.o
 [1049/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MapUtil.cpp.o
 [1050/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MatchClock.cpp.o
+[1051/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/GUICommandTranslator.cpp.o
+[1052/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/CommandXlat.cpp.o
+[1053/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/HintSpy.cpp.o
+[1054/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/HotkeyScheme.cpp.o
+[1055/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/HotKey.cpp.o
+[1056/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/InGameUI.cpp.o
+[1057/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/LookAtXlat.cpp.o
+[1058/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/MetaEvent.cpp.o
+[1059/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/PlaceEventTranslator.cpp.o
+[1060/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/WindowXlat.cpp.o
+[1061/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/MessageStream/SelectionXlat.cpp.o
+[1062/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ModeAnnouncer.cpp.o
+[1063/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ParabolicEase.cpp.o
+[1064/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/PlayerColorScheme.cpp.o
+[1065/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/RadarContactMarks.cpp.o
+[1066/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ObserverCamera.cpp.o
+[1067/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/RadiusDecal.cpp.o
+[1068/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/SelectionInfo.cpp.o
+[1069/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/ReachOverlay.cpp.o
+[1070/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Snow.cpp.o
+[1071/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Statistics.cpp.o
+[1072/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Anim2D.cpp.o
+[1073/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/CampaignManager.cpp.o
+[1074/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Debug_Displayers/AudioDebugDisplay.cpp.o
+[1075/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/DebugDisplay.cpp.o
+[1076/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Image.cpp.o
+[1077/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/RayEffect.cpp.o
+[1078/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/Smudge.cpp.o
+[1079/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/System/ParticleSys.cpp.o
+[1080/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Terrain/TerrainRoads.cpp.o
+[1081/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/TankSkin.cpp.o
+[1082/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Terrain/TerrainVisual.cpp.o
+[1083/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/VideoPlayer.cpp.o
+[1084/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/View.cpp.o
+[1085/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameClient/Water.cpp.o
+[1086/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIDock.cpp.o
+[1087/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AI.cpp.o
+[1088/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIGuard.cpp.o
+[1089/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIGroup.cpp.o
+[1090/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIGuardRetaliate.cpp.o
+[1091/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentity.cpp.o
+[1092/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityChina.cpp.o
+[1093/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityGLA.cpp.o
+[1094/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityTurkiye.cpp.o
+[1095/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIIdentityUSA.cpp.o
+[1096/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIInfluenceMap.cpp.o
+[1097/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AISkirmishPlayer.cpp.o
+[1098/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIPathfind.cpp.o
+[1099/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AIStates.cpp.o
+[1100/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/AITNGuard.cpp.o
+[1101/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/CrowdModel.cpp.o
+[1102/1680] Building CXX object CMakeFiles/gameengine.dir/GameEngine/Source/GameLogic/AI/OrderQueue.cpp.o
