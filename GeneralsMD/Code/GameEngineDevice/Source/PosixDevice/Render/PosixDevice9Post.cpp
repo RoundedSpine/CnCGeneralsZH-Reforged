@@ -14,6 +14,7 @@
 #include "Platform/RenderTeamGlow.h"
 #include "Platform/RenderWaterFoam.h"
 #include "ffshader.h"
+#include "missingtexture.h"
 #include "SdlPostAtmosphere.h"
 #include <cstring>
 #include <algorithm>
@@ -335,6 +336,25 @@ void PosixDevice9::Post_Sky(bool drawSky)
     views.MapIdentity = s.Environment.MapIdentity; views.MapGeneration = s.Environment.MapGeneration;
     std::memcpy(views.ShroudRect, s.Environment.ShroudRect, sizeof(views.ShroudRect));
     std::string error;
+    // The engine's missing-texture stand-in is 50% magenta. Sampled as the sky and multiplied by the tint it
+    // paints the whole sky pink, so a sky that failed to load gets no view and is drawn as a flat horizon colour.
+    bool skyStandIn = false;
+    if (s.Environment.Sky) {
+        IDirect3DBaseTexture9 *standIn = MissingTexture::_Get_Missing_Texture();
+        skyStandIn = standIn == s.Environment.Sky;
+        if (standIn) standIn->Release();
+    }
+#if defined(ZH_PLATFORM_IOS)
+    {
+        char line[256];
+        std::snprintf(line, sizeof(line), "[IOS_ATMOS_STATE] sky=%s horizon=%.2f,%.2f,%.2f tint=%.2f,%.2f,%.2f"
+            " strength=%.2f haze=%.2f", !s.Environment.Sky ? "null" : skyStandIn ? "missing_texture" : "ok",
+            atmosphere.Horizon[0], atmosphere.Horizon[1], atmosphere.Horizon[2],
+            atmosphere.Tint[0], atmosphere.Tint[1], atmosphere.Tint[2], atmosphere.Strength, haze.Strength);
+        static char last[256];
+        logIOSStateChange(last, line);
+    }
+#endif
     auto mirror = [&](IDirect3DBaseTexture9 *source, SdlPostBorrowedView &destination) {
         if (!source) return true;
         destination.Texture = Get_Mirrors()->Texture(source,error);
@@ -345,7 +365,7 @@ void PosixDevice9::Post_Sky(bool drawSky)
         destination.Generation = Gpu->Device_Generation();
         return true;
     };
-    if (!mirror(s.Environment.Sky, views.Sky) || !mirror(s.Environment.Shroud, views.Shroud)) return;
+    if (!(skyStandIn || mirror(s.Environment.Sky, views.Sky)) || !mirror(s.Environment.Shroud, views.Shroud)) return;
     s.EnvironmentReady = s.Atmosphere.Prepare(*Gpu, s.Processor, s.Scene, view.Capture,
         view.FullTextureWorldFromClip, haze, atmosphere, views);
     if (drawSky && s.EnvironmentReady && atmosphere.Strength > 0) s.Atmosphere.Draw_Sky(*Gpu, s.Scene);

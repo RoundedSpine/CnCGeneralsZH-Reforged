@@ -144,7 +144,9 @@ struct SdlPostAtmosphere::Impl
         draw.Scissor[2]=int(scene.Width);draw.Scissor[3]=int(scene.Height);draw.SamplerCount=p.Samplers;
         draw.Textures[0]=Black;draw.Textures[1]=depth?depth:Black;
         draw.Textures[2]=Views.Shroud.Texture?Views.Shroud.Texture:White;
-        draw.Textures[3]=Views.Sky.Texture?Views.Sky.Texture:Black;
+        // No sky view means the engine's sky texture is missing or still loading: the sky pass then
+        // samples white (below) and tints it with the horizon colour, a flat sky that matches the fade.
+        draw.Textures[3]=Views.Sky.Texture?Views.Sky.Texture:(id==Sky?White:Black);
         for(unsigned i=0;i<p.Samplers;++i) {
             if(!draw.Textures[i] || draw.Textures[i]==scene.Colour || draw.Textures[i]==scene.Depth)return fail("pass texture aliases its scene attachment");
             draw.Samplers[i]=id==Sky && i==3?Wrap:Clamp;
@@ -161,7 +163,7 @@ struct SdlPostAtmosphere::Impl
         } else {
             constants.Haze[0]=Atmosphere.Start;constants.Haze[1]=Atmosphere.Scale;constants.Haze[2]=Atmosphere.Strength;constants.Haze[3]=Atmosphere.Ground;
             std::memcpy(constants.HazeColour,Atmosphere.Horizon,sizeof(Atmosphere.Horizon));
-            std::memcpy(constants.BlurDirection,Atmosphere.Tint,sizeof(Atmosphere.Tint));
+            std::memcpy(constants.BlurDirection,id==Sky && !Views.Sky.Texture?Atmosphere.Horizon:Atmosphere.Tint,sizeof(Atmosphere.Tint));
             std::memcpy(constants.WorldAoProjection,Atmosphere.MapSize,sizeof(Atmosphere.MapSize));
         }
         const SdlNativeUniformBlock blocks[]={{1,0,&constants,sizeof(constants)},{1,1,&constants,sizeof(constants)}};
