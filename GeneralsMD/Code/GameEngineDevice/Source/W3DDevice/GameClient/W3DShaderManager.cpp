@@ -583,13 +583,20 @@ static Bool pushAtmosphere(Bool weatherHaze)
 		TextureClass *sky = TheWaterRenderObj->getSkyTexture();
 		if (!sky->Is_Initialized())
 			sky->Init();
+		IDirect3DBaseTexture9 *skyTexture = sky->Peek_D3D_Base_Texture();
+#if !defined(_WIN32)
+		// The engine's missing-texture stand-in is 50% magenta; as the sky it paints the frame pink. The native
+		// renderer gets no sky then and draws a flat horizon colour instead.
+		if (sky->Is_Missing_Texture())
+			skyTexture = NULL;
+#endif
 		// The ground under the focus, at the map's lowest: a height at the focus would pulse the fade as
 		// the camera scrolled over a ridge, and reading the logic's is a read inside the overlap window.
 		WorldHeightMap *map = TheTerrainRenderObject->getMap();
 		setAtmosphere(horizon, tint, ATMOSPHERE_START, ATMOSPHERE_SCALE, ATMOSPHERE_STRENGTH,
 			TheTerrainRenderObject->getMinHeight(),
 			(map->getXExtent() - 1 - map->getBorderSizeInline() * 2) * MAP_XY_FACTOR,
-			(map->getYExtent() - 1 - map->getBorderSizeInline() * 2) * MAP_XY_FACTOR, sky->Peek_D3D_Base_Texture());
+			(map->getYExtent() - 1 - map->getBorderSizeInline() * 2) * MAP_XY_FACTOR, skyTexture);
 #if defined(_WIN32)
 		DX11Post_Set_Atmosphere_Edge(map->getBorderSizeInline() * MAP_XY_FACTOR, TerrainSkirt::REACH);
 #endif
