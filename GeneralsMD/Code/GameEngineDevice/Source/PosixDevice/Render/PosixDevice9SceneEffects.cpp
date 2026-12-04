@@ -243,7 +243,9 @@ void PosixDevice9::End_Scene_Stand_In()
 bool PosixDevice9::Atmosphere(const SceneEffects::AtmosphereParameters &parameters,IDirect3DBaseTexture9 *sky,
     IDirect3DBaseTexture9 *shroud,const float shroudRect[4])
 {
-    if(!Gpu||SunActive||Sun_Scene_Excluded()||!Viewport.Width||!Viewport.Height
+    // This pass is the fallback: when the post chain has prepared the same sky, haze and fade it draws them
+    // itself at BeforeTransparent, and running both applied the ground haze and the horizon fade twice.
+    if(!Gpu||SunActive||Sun_Scene_Excluded()||!Viewport.Width||!Viewport.Height||Post_Handles_Atmosphere()
         ||(parameters.Haze[2]<=0&&parameters.Fade[2]<=0))return false;
     float values[sizeof(parameters)/sizeof(float)];std::memcpy(values,&parameters,sizeof(parameters));
     for(float value:values)if(!std::isfinite(value))return false;

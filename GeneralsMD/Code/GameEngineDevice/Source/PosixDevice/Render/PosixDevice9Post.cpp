@@ -447,6 +447,12 @@ bool PosixDevice9::Read_Model_View(ModelView &view)
 }
 bool PosixDevice9::Post_Active() const { return Post && Post->Routed; }
 bool PosixDevice9::Post_Replaces_Bloom() const { return Post_Active() && Post->Processor.Replaces_Legacy_Bloom(); }
+// True when the post chain prepared this view's sky, ground haze and horizon fade and will draw them at
+// BeforeTransparent, the same conditions Post_Before_Transparent applies them under.
+bool PosixDevice9::Post_Handles_Atmosphere() const
+{
+    return Post_Active() && Post->InView && Post->EnvironmentCurrent && Post->EnvironmentReady;
+}
 void PosixDevice9::Post_Stand_In(IDirect3DBaseTexture9 *texture, IDirect3DSurface9 *surface)
 {
     if (Post) {

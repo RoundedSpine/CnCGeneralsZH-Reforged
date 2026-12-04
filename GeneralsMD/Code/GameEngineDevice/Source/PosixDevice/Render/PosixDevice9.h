@@ -262,6 +262,7 @@ public:
 	void Release_Post(bool teardown = false);
 	bool Post_Active() const;
 	bool Post_Replaces_Bloom() const;
+	bool Post_Handles_Atmosphere() const;
 	void Post_Stand_In(IDirect3DBaseTexture9 *, IDirect3DSurface9 *);
 	bool Post_Target(IDirect3DSurface9 *, struct SdlTarget &) const;
 	bool Post_Texture(IDirect3DBaseTexture9 *, struct SDL_GPUTexture *&);
