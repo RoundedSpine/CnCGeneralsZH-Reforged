@@ -804,7 +804,7 @@ GlobalData::GlobalData()
 	m_scenarioFile.clear(); // nothing is scripted; -scenario is a measuring tool and ruins the match it runs in
 	m_cinemaScript.clear(); // the interface is on and the camera belongs to the player
 	m_autoSkirmishTakeover = FALSE; // the AI plays the opponents unless -takeover empties their seats
-	m_autoSkirmishTakeoverSlot = -1;
+	m_autoSkirmishTakeoverSlots = 0;
 	for( Int slot = 0; slot < MAX_PLAYER_COUNT; slot++ )
 	{
 		m_autoSkirmishSide[ slot ].clear(); // every faction still comes out of the seed unless -side names one
@@ -1065,6 +1065,12 @@ GlobalData::GlobalData()
 	m_gridKeys = FALSE;
 	// the game's own mouse unless the launcher passes -mouse reforged
 	m_mouseStyle = MOUSE_STYLE_CLASSIC;
+	// a phone has no mouse; anywhere else -touch tries them with one
+#if defined(__ANDROID__)
+	m_touchControls = TRUE;
+#else
+	m_touchControls = FALSE;
+#endif
 	// the lobby's own colours until somebody asks for something else
 	m_playerColorScheme = PLAYER_COLORS_ORIGINAL;
 	// the words the game shipped with until somebody picks a translation
@@ -1238,6 +1244,7 @@ GlobalData::GlobalData()
 	m_allowExitOutOfMovies = FALSE;
 	m_skipIntro = FALSE;
 	m_skipCutscenes = FALSE;
+	m_disableAIContent = FALSE;
 	m_loadScreenRender = FALSE;
   m_musicVolumeFactor = 0.5f;
  	m_SFXVolumeFactor = 0.5f;

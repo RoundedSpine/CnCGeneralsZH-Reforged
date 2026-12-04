@@ -517,6 +517,8 @@ public:
 		 needs: the width itself is measured off the map where the unit is, never stored. */
 	Bool hasLaneFraction(void) const {return m_laneFractionValid;}
 	Real getLaneFraction(void) const {return m_laneFraction;}
+	Int getCrowdLaneIdx(void) const {return m_crowdLaneIdx;}
+	Int getCrowdLaneOf(void) const {return m_crowdLaneOf;}
 
 	/** Told by the group that issued the order where this member sat across the group, as a
 			fraction of the group's own width.  It has to come from outside: every member is handed
@@ -637,6 +639,10 @@ public:
 	//that unit to stop. In this case, instead of the unit autoacquiring another unit, and preventing him from stealthing,
 	//we will instead delay the autoacquire until later to give him enough time to stealth properly.
 	void setNextMoodCheckTime( UnsignedInt frame );
+
+	/// An AI a disable halted is running again: its first look round lands at a spot of its own inside
+	/// one mood check, so a base whose power comes back does not search with every defence on one frame.
+	void spreadMoodCheckAfterDisable( void );
 
 	///< States should call this with calledByAI set true to prevent them from checking every frame
 	///< States that are doing idle checks should call with calledDuringIdle set true so that they check their
@@ -791,6 +797,10 @@ public:
 	/** Down `entrance`, out of the mouth nearest `goal`, and on to `goal` the way `end` says.  FALSE,
 			and nothing ordered, for a unit that cannot go into a tunnel. */
 	Bool takeTunnelTrip( Object *entrance, const Coord3D *goal, TunnelTripEnd end, CommandSourceType cmdSource );
+	/** Already on a trip: the goal changes and the trip stays.  Calling the order on a unit that is
+			held would end the trip and leave it at the mouth.  A computer's order leaves a reinforcement
+			tag; anyone else's clears it, as aiDoCommand would. */
+	void redirectTunnelTrip( const Coord3D *goal, TunnelTripEnd end, CommandSourceType cmdSource );
 	Bool hasTunnelTrip() const { return m_hasTunnelTrip; }	///< on its way through the tunnel network to a move order's goal
 	void endTunnelTrip();	///< what the trip was for is gone: forget it, unless the unit is already underground
 	const Coord3D *getTunnelTripGoal() const { return &m_tunnelTripGoal; }	///< where the trip ends, once out of the far mouth

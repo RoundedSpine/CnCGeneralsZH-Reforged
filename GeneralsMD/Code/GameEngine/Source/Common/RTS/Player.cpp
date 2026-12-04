@@ -3390,6 +3390,15 @@ Int UnitLimitPerPlayer( Int nonObserverPlayers )
   return nonObserverPlayers > 1 ? UNIT_LIMIT_TOTAL / nonObserverPlayers : UNIT_LIMIT_TOTAL;
 }
 
+Int UnitLimitCapForSetting( Int setting, Int nonObserverPlayers )
+{
+  if ( setting <= UNIT_LIMIT_OFF )
+    return 0;
+  if ( setting == UNIT_LIMIT_AUTO )
+    return UnitLimitPerPlayer( nonObserverPlayers );
+  return setting;
+}
+
 //=============================================================================
 /* Pro Rules.  A general's copy of a unit is the faction's name with a prefix (SupW_, AirF_,
    Lazr_, Demo_), so a rule names the ending every copy shares.  The Air Force General's Alpha
@@ -4401,6 +4410,20 @@ UnsignedInt Player::getOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Player::peekSpecialPowerReadyFrame( const SpecialPowerTemplate *temp, UnsignedInt *frame ) const
+{
+	for( SpecialPowerReadyTimerList::const_iterator it = m_specialPowerReadyTimerList.begin(); it != m_specialPowerReadyTimerList.end(); ++it )
+	{
+		if( it->m_templateID == temp->getID() )
+		{
+			*frame = it->m_readyFrame;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void Player::friend_applyDifficultyBonusesForObject(Object* obj, Bool apply) const
 {
@@ -4861,12 +4884,24 @@ void Player::removeObjectFromHotkeySquad(Object *objToRemove)
 static const Real REINFORCEMENT_RETARGET_DISTANCE = 5.0f * PATHFIND_CELL_SIZE_F;
 
 //-------------------------------------------------------------------------------------------------
+/** Where a squad member counts from.  One on a tunnel trip is sitting at a mouth, and the next
+	* reinforcement would be sent to the entrance by the base instead of to the squad. */
+static const Coord3D *hotkeyMemberPlace( const Object *obj )
+{
+	const AIUpdateInterface *ai = obj->getAI();
+	if( ai != NULL && ai->hasTunnelTrip() )
+		return ai->getTunnelTripGoal();
+	return obj->getPosition();
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool Player::getHotkeySquadCentroid( Int squad, Coord3D *centroid )
 {
 	if( !isValidHotkeySquadIndex( squad ) || m_squads[ squad ] == NULL || centroid == NULL )
 		return FALSE;
 
-	// reinforcements still on the road are left out, or the centre drifts back toward the factory
+	// reinforcements still on the road are left out, or the centre drifts back toward the factory.
+	// a member underground counts from where its trip ends, not the mouth it is waiting in.
 	const VecObjectPtr &members = m_squads[ squad ]->getLiveObjects();
 	Coord3D sum;
 	sum.zero();
@@ -4875,11 +4910,32 @@ Bool Player::getHotkeySquadCentroid( Int squad, Coord3D *centroid )
 	{
 		if( (*it)->getReinforcementSquad() >= 0 )
 			continue;
-		const Coord3D *pos = (*it)->getPosition();
+		const Coord3D *pos = hotkeyMemberPlace( *it );
 		sum.x += pos->x;
 		sum.y += pos->y;
 		sum.z += pos->z;
 		++count;
+	}
+
+	// every standing member is still a reinforcement.  there is nobody else to walk to, so the
+	// centre is where those reinforcements are already going.  without it the next unit out is
+	// never added to the squad.
+	if( count == 0 )
+	{
+		for( VecObjectPtr::const_iterator it = members.begin(); it != members.end(); ++it )
+		{
+			if( (*it)->getReinforcementSquad() < 0 )
+				continue;
+			const AIUpdateInterface *ai = (*it)->getAI();
+			const Coord3D *pos = ( ai != NULL && ai->hasTunnelTrip() ) ? ai->getTunnelTripGoal()
+				: (*it)->getReinforcementDestination();
+			if( pos == NULL )
+				continue;
+			sum.x += pos->x;
+			sum.y += pos->y;
+			sum.z += pos->z;
+			++count;
+		}
 	}
 	if( count == 0 )
 		return FALSE;
@@ -5028,6 +5084,39 @@ void Player::onReinforcementIdle( Object *unit )
 		orderReinforcement( unit, squad, centre, TRUE );
 	else
 		unit->setReinforcement( -1, NULL, FALSE );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** A reinforcement on a tunnel trip, before it picks a mouth and again before the last walk.
+	* The squad's centre is the same one sendReinforcementToSquad used.  One retarget, so the idle
+	* pass later only clears the tag.  A computer order, which leaves the tag set. */
+void Player::refreshReinforcementTunnel( Object *unit )
+{
+	if( unit == NULL )
+		return;
+
+	const Int squad = unit->getReinforcementSquad();
+	if( !isValidHotkeySquadIndex( squad ) || unit->isReinforcementRetargeted() )
+		return;
+
+	AIUpdateInterface *ai = unit->getAI();
+	if( ai == NULL || !ai->hasTunnelTrip() )
+		return;
+	if( m_squads[ squad ] == NULL || !m_squads[ squad ]->isOnSquad( unit ) )
+		return;
+
+	const Coord3D *sentTo = unit->getReinforcementDestination();
+	Coord3D centre;
+	if( sentTo == NULL || !getHotkeySquadCentroid( squad, &centre ) )
+		return;
+
+	const Real dx = centre.x - sentTo->x;
+	const Real dy = centre.y - sentTo->y;
+	if( dx * dx + dy * dy <= REINFORCEMENT_RETARGET_DISTANCE * REINFORCEMENT_RETARGET_DISTANCE )
+		return;
+
+	ai->redirectTunnelTrip( &centre, ai->getTunnelTripEnd(), CMD_FROM_AI );
+	unit->setReinforcement( squad, &centre, TRUE );
 }
 
 //-------------------------------------------------------------------------------------------------

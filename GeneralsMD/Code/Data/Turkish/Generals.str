@@ -10753,6 +10753,10 @@ GUI:OnlineLoginUnavailable
 "Hesap servisine ulaşılamıyor. Birazdan tekrar dene."
 END
 
+GUI:OnlineLoginNoUdp
+"Ağın sunucuya UDP'yi engelliyor. Başka bir ağ ya da VPN dene."
+END
+
 GUI:OnlineLoginExpired
 "Şifren değişmiş. Yeniden gir."
 END
@@ -15615,6 +15619,14 @@ TOOLTIP:SkipCutscenes
 "Kampanya ve Generals' Challenge'da video oynamaz: brifing videosu, görev videosu, bitiş videosu yok."
 END
 
+GUI:DisableAIContent
+"AI İçerik Yok"
+END
+
+TOOLTIP:DisableAIContent
+"AI üretimi mod anonsörlerini susturur; yeni fraksiyon portreleri ve mod görselleri yerine klasik komuta merkezi portreleri ile çizimli amblemleri gösterir. Yükseltilmiş dokular açık kalır."
+END
+
 GUI:LegacySound
 "Eski Ses"
 END
@@ -16000,7 +16012,19 @@ GUI:UnitLimit
 END
 
 TOOLTIP:UnitLimit
-"840 birlik oyuncular arasında eşit paylaştırılır: iki oyuncuya 420'şer, sekiz oyuncuya 105'er düşer. Sahadaki birlikler de kuyrukta bekleyenler de sayılır, binalar sayılmaz. Maç sırasında kendi sayınız ve payınız sağ üst köşede görünür."
+"Her oyuncunun aynı anda sahip olabileceği birlik sayısını sınırlar: oyuncu başına 50, 100, 150 veya 200, ya da 840 birliği oyuncular arasında eşit paylaştıran Otomatik seçeneği. Sahadaki birlikler de kuyrukta bekleyenler de sayılır, binalar sayılmaz. Maç sırasında kendi sayınız ve sınırınız sağ üst köşede görünür."
+END
+
+GUI:UnitLimitOff
+"Sınır Yok"
+END
+
+GUI:UnitLimitAuto
+"Otomatik (840)"
+END
+
+GUI:UnitLimitFormat
+"%d / oyuncu"
 END
 
 GUI:IncomeSharing
@@ -20653,14 +20677,6 @@ GUI:LocalPlayerMapDiffers
 "Oyununuz %ls haritasını kurucununkinden farklı kurdu. İkiniz aynı sürüme geçmeden maç başlamaz."
 END
 
-GUI:QMMapDiffers
-"%ls oyuncusunun oyunu bu maçın haritasını sizinkinden farklı kurdu, maç iptal edildi. İkinizin de aynı sürümü kullandığından emin olun."
-END
-
-GUI:QMMapNoAnswer
-"%ls oyuncusunun oyunu bu maçın haritasını onaylamadı, maç iptal edildi. Oyunu eski bir sürüm olabilir."
-END
-
 // Yeniden tasarlanan çevrimiçi ekranlar (docs/plans/ONLINE-UI-REDESIGN.md): birkaç ekranın ortak sözcükleri.
 // Puan, %ls ile gelen hazır biçimlenmiş bir metindir, çünkü Türkçe 22,70 yazar.
 GUI:OnlineLabel
@@ -21230,16 +21246,6 @@ END
 
 GUI:QMQueueHere
 "%d kişi daha %ls sunucusunda arıyor"
-END
-
-
-GUI:QMNewMap
-"Yeni harita"
-END
-
-
-GUI:QMCheckingMap
-"Harita rakibinle doğrulanıyor"
 END
 
 GUI:QMRefused
@@ -22085,6 +22091,18 @@ GUI:LaneYourWave
 "Senin dalgan %s sonra"
 END
 
+GUI:LaneReadyTip
+"Sonraki dalgayı başlatmak için tıkla (%d/%d)"
+END
+
+GUI:LaneReadyWaiting
+"Hazır (%d/%d) - iptal etmek için tıkla"
+END
+
+GUI:LanePreFilledTip
+"%d piyade ile dolu (değiştirilemez)"
+END
+
 GUI:LaneYou
 "SEN"
 END
@@ -22139,10 +22157,6 @@ END
 
 GUI:LaneEndReplay
 "Tekrarı izle"
-END
-
-GUI:QMMapNotBuilt
-"Oyunun bu maçın haritasını kuramadı, o yüzden maç iptal edildi."
 END
 
 OBJECT:ApocalypseZombie
@@ -22799,10 +22813,6 @@ END
 
 GUI:OnlineMapsLabel
 "Haritalar"
-END
-
-GUI:OnlineMapsGenerated
-"Üretilen"
 END
 
 GUI:OnlineModeLabel
@@ -23861,6 +23871,10 @@ OPTIONTIP:SkipCutscenes
 "Kampanya ve challenge videoları atlanır; brifing sesi yine çalar."
 END
 
+OPTIONTIP:DisableAIContent
+"Mod anonsörleri susturulur, fraksiyon portreleri klasik hale döner ve mod kartları çizimli amblemleri kullanır. Yükseltilmiş dokular açık kalır."
+END
+
 OPTIONTIP:LegacySound
 "2003'teki özgün ses karışımı; yeni mesafe, yankı ve savaş karışımı olmadan."
 END
@@ -24901,4 +24915,240 @@ END
 
 GUI:OnlineInParty
 "Bir gruptasın. Hızlı maç tek kişilik."
+END
+
+GUI:LobbyOptionOn
+"Açık"
+END
+
+GUI:LobbyOptionOff
+"Kapalı"
+END
+
+GUI:LobbyChangeMap
+"Harita değiştirildi: %ls"
+END
+
+GUI:LobbyChangeSpeed
+"Oyun hızı değiştirildi: %ls"
+END
+
+GUI:LobbyChangeCash
+"Başlangıç parası değiştirildi: $%d"
+END
+
+GUI:LobbyChangeSuperweapons
+"Süper silahlar değiştirildi: %ls"
+END
+
+GUI:LobbyChangeUnitLimit
+"Birim limiti değiştirildi: %ls"
+END
+
+GUI:LobbyChangeToggle
+"%ls: %ls"
+END
+
+GUI:LobbyChangePeaceTime
+"Barış süresi değiştirildi: %ls"
+END
+
+GUI:LobbyChangeIncomeSharing
+"Gelir paylaşımı değiştirildi: %ls"
+END
+
+GUI:LobbyChangeTechRespawn
+"Teknoloji yenilenmesi değiştirildi: %ls"
+END
+
+GUI:LobbyChangeSupplyPile
+"Kaynak yığını limiti değiştirildi: %ls"
+END
+
+GUI:LobbyChangeAodLevel
+"Zorluk değiştirildi: %ls"
+END
+
+GUI:LobbyChangeSlot
+"Slot %d değiştirildi: %ls"
+END
+
+GUI:LobbyChangeFaction
+"%ls tarafını seçti: %ls"
+END
+
+GUI:LobbyChangeColor
+"%ls rengini değiştirdi: %ls"
+END
+
+GUI:LobbyChangeTeam
+"%ls, Takım %d grubuna katıldı"
+END
+
+GUI:LobbyChangeTeamNone
+"%ls takımından ayrıldı"
+END
+
+GUI:LobbyChangeHandicap
+"%ls handikapı %%%d olarak ayarlandı"
+END
+
+GUI:LobbyChangeMinutes
+"%d dk"
+END
+
+GUI:LobbyStartTitle
+"MAÇ BAŞLIYOR"
+END
+
+GUI:LobbyStartCancelled
+"%ls maç başlangıcını iptal etti."
+END
+
+GUI:LobbyStartCancelledGeneric
+"Maç başlangıcı iptal edildi."
+END
+
+GUI:GGSurrenderCountdown
+"Teslim olunuyor: %d..."
+END
+
+GUI:GGSurrenderCancelled
+"Teslim olma iptal edildi."
+END
+
+GUI:MatchPausedBanner
+"DURAKLATILDI: %ls (%d/%d hak) - /resume yaz"
+END
+
+GUI:MatchPausedBy
+"%ls oyunu duraklattı (%d/%d hak kaldı)."
+END
+
+GUI:MatchResumedBy
+"%ls oyunu devam ettirdi."
+END
+
+GUI:MatchAlreadyPaused
+"Oyun zaten duraklatılmış."
+END
+
+GUI:MatchPauseNoRemaining
+"Bu maçtaki %d duraklatma hakkını kullandın."
+END
+
+GUI:MatchResume
+"Devam Et"
+END
+
+GUI:TouchAttack
+"SALDIR"
+END
+
+GUI:TouchSelect
+"SEÇ"
+END
+
+GUI:TouchMove
+"HAREKET"
+END
+
+GUI:TouchStop
+"DUR"
+END
+
+GUI:TouchRally
+"TOPLANMA"
+END
+
+GUI:TouchSelectArmy
+"ORDUYU SEÇ"
+END
+
+GUI:TouchPowers
+"GÜÇLER"
+END
+
+GUI:TouchSell
+"SAT"
+END
+
+GUI:TouchRepair
+"ONAR"
+END
+
+GUI:TouchCamera
+"KAMERA"
+END
+
+GUI:TouchClose
+"KAPAT"
+END
+
+GUI:TouchPower
+"ENERJİ"
+END
+
+GUI:TouchPoints
+"%d PUAN"
+END
+
+GUI:TouchNoneSelected
+"Seçim yok"
+END
+
+GUI:TouchSelected
+"%d seçili"
+END
+
+GUI:TouchLegendCamera
+"Kamera"
+END
+
+GUI:TouchLegendYou
+"Sen"
+END
+
+GUI:TouchLegendAlly
+"Müttefik"
+END
+
+GUI:TouchLegendEnemy
+"Düşman"
+END
+
+GUI:TouchThousands
+"."
+END
+
+GUI:TouchUnits
+"%d birim"
+END
+
+GUI:TouchProduce
+"ÜRET"
+END
+
+GUI:TouchBuild
+"İNŞA"
+END
+
+GUI:TouchStrike
+"HAVA SALDIRISI"
+END
+
+GUI:TouchStrikeSelected
+"Seçililer"
+END
+
+GUI:TouchCapture
+"ELE GEÇİR"
+END
+
+GUI:TouchCaptureGoing
+"Gidiyor"
+END
+
+GUI:TouchMore
+"DAHA"
 END

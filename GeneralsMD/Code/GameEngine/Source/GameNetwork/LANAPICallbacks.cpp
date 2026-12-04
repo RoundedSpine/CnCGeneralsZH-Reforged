@@ -48,6 +48,7 @@
 #include "GameClient/LanguageFilter.h"
 #include "GameClient/MapUtil.h"
 #include "GameClient/MessageBox.h"
+#include "GameClient/UIStyle.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameDataMatch.h"
@@ -367,8 +368,21 @@ Bool LANAPI::StartAutomatedGame( AsciiString mapName, Int seed, const UnsignedIn
 	return TRUE;
 }
 
+static void lanCancelStartCountdown( void )
+{
+	if (TheLAN)
+		TheLAN->RequestCancelGameStartTimer();
+}
+
 void LANAPI::OnGameStartTimer( Int seconds )
 {
+	if (seconds <= 0)
+	{
+		LobbyStartModalHide();
+		LANEnableStartButton(true);
+		return;
+	}
+	LobbyStartModalShow( seconds, lanCancelStartCountdown );
 	UnicodeString text;
 	if (seconds == 1)
 		text.format(TheGameText->fetch("LAN:GameStartTimerSingular"), seconds);
@@ -379,6 +393,7 @@ void LANAPI::OnGameStartTimer( Int seconds )
 
 void LANAPI::OnGameStart( void )
 {
+	LobbyStartModalHide();
 	//DEBUG_LOG(("Map is '%s', preview is '%s'\n", m_currentGame->getMap().str(), GetPreviewFromMap(m_currentGame->getMap()).str()));
 	//DEBUG_LOG(("Map is '%s', INI is '%s'\n", m_currentGame->getMap().str(), GetINIFromMap(m_currentGame->getMap()).str()));
 
@@ -394,7 +409,7 @@ void LANAPI::OnGameStart( void )
     {
     	pref["Map"] = AsciiStringToQuotedPrintable(m_currentGame->getMap());
       pref.setSuperweaponRestriction( m_currentGame->getSuperweaponRestriction() );
-      pref.setInt( "UnitLimit", m_currentGame->getUnitLimit() ? 1 : 0 );
+      pref.setInt( "UnitLimit", m_currentGame->getUnitLimit() );
       pref.setInt( "ProRules", m_currentGame->getProRules() ? 1 : 0 );
       pref.setInt( "DayNight", m_currentGame->getDayNight() ? 1 : 0 );
       pref.setInt( "SupplyRegrow", m_currentGame->getSupplyRegrow() ? 1 : 0 );
@@ -745,6 +760,9 @@ void LANAPI::OnPlayerJoin( Int slot, UnicodeString playerName )
 	lanUpdateSlotList();
 }
 
+/// the words of the last refused join, for -control's lan status (LanControl_command); emptied by its lan join
+UnicodeString TheLanJoinRefusal;
+
 void LANAPI::OnGameJoin( ReturnType ret, LANGameInfo *theGame )
 {
 	if (ret == RET_OK)
@@ -780,6 +798,7 @@ void LANAPI::OnGameJoin( ReturnType ret, LANGameInfo *theGame )
 			body = TheGameText->fetch("GUI:JoinFailedDifferentData");
 		else
 			body = getErrorStringFromReturnType(ret);
+		TheLanJoinRefusal = body;
 		MessageBoxOk(title, body, NULL);
 	}
 }
@@ -966,9 +985,11 @@ void LANAPI::OnChat( UnicodeString player, UnsignedInt ip, UnicodeString message
 					GameSlot *gs = m_currentGame->getSlot(slotNum);
 					if (gs) {
 						Int colorIndex = gs->getColor();
-						MultiplayerColorDefinition *def = TheMultiplayerSettings->getColor(colorIndex);
-						if (def)
-							chatColor = def->getColor();
+						if (colorIndex >= 0 && TheMultiplayerSettings) {
+							MultiplayerColorDefinition *def = TheMultiplayerSettings->getColor(colorIndex);
+							if (def)
+								chatColor = UIStyle::readable(def->getColor());
+						}
 					}
 				}
 			}

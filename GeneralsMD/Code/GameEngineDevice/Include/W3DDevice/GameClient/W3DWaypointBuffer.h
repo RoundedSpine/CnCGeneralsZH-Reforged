@@ -116,6 +116,7 @@ private:
 	///< m_ringPoints as a closed loop, without a crack where its ends meet, and an attack order's rising copies
 	void recordRingLoop( const Vector3& color, Real pulse = -1.0f, Bool withGlow = TRUE, Bool withLine = TRUE );
 	Real ringGroundZ( const SelectionCircle& c, Real x, Real y ) const;
+	Real orderGroundZ( Real x, Real y ) const;
 	///< the additive glow under it, then the line, bevelled and cut to length
 	void recordRingLine( Int count, const Vector3 *points, const Vector3& color, Real alpha = 1.0f, Bool withGlow = TRUE, Bool withLine = TRUE );
 	void addSelectionCircle( const Coord3D& pos, Real radius, PathfindLayerEnum layer, const Vector3& color, Real pulse );
@@ -145,7 +146,8 @@ private:
 	std::vector<Bool> m_runUsed;							///< already joined into a loop
 	std::vector<Vector3> m_loopPoints;
 	Real m_ringWidthScale;
-	Real m_orderWidthScale;		///< the order lines' and marks': under Classic the zoom out to the farthest the camera goes, under Reforged GROUND_MARKS_ZOOM
+	Real m_orderWidthScale;		///< the order marks': under Classic the zoom out to the farthest the camera goes, under Reforged GROUND_MARKS_ZOOM
+	Real m_orderLineZoomScale;	///< the order and rally lines': always follows camera zoom so lines stay visible when zoomed out
 
 	std::vector<WaypointDraw> m_draws;		///< this picture's pucks and lines, in the order they render
 	std::vector<Vector3> m_drawPoints;

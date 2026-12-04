@@ -45,6 +45,7 @@ class Object;
 class Weapon;
 class PathfindZoneManager;
 class PathfindCell;		// PathfindCellInfo names it before its definition; a friend declaration alone does not declare it
+class FlowFieldEngine;
 
 // How close is close enough when moving.
 
@@ -265,6 +266,18 @@ public:
 	/// Given a location, return closest location on path, and along-path dist to end as function result
 	void markOptimized(void) {m_isOptimized = true;}
 
+	Bool isFlowFieldPath(void) const { return m_isFlowFieldPath; }
+	void setFlowFieldInfo(const ICoord2D &anchorGoal, PathfindLayerEnum goalLayer, UnsignedByte locoClass)
+	{
+		m_isFlowFieldPath = TRUE;
+		m_flowAnchorGoal = anchorGoal;
+		m_flowGoalLayer = goalLayer;
+		m_flowLocoClass = locoClass;
+	}
+	const ICoord2D &getFlowAnchorGoal(void) const { return m_flowAnchorGoal; }
+	PathfindLayerEnum getFlowGoalLayer(void) const { return m_flowGoalLayer; }
+	UnsignedByte getFlowLocoClass(void) const { return m_flowLocoClass; }
+
 protected:
 	// snapshot interface
 	virtual void crc( Xfer *xfer );
@@ -288,6 +301,10 @@ protected:
 	Coord3D									m_cpopIn;
 	ClosestPointOnPathInfo	m_cpopOut;
 	const PathNode*					m_cpopRecentStart;
+	Bool										m_isFlowFieldPath;
+	ICoord2D								m_flowAnchorGoal;
+	PathfindLayerEnum				m_flowGoalLayer;
+	UnsignedByte						m_flowLocoClass;
 };
 
 //----------------------------------------------------------------------------------------------------------
@@ -470,6 +487,8 @@ public:
 	Bool startPathfind( PathfindCell *goalCell ); 
 	Bool getPinched(void) const {return m_pinched;}
 	void setPinched(Bool pinch) {m_pinched = pinch;	}
+	Bool isRoad(void) const {return m_road;}
+	void setRoad(Bool road) {m_road = road;}
 	/// the type, pinched, fence and transparent bits, and whether an obstacle is named: what a save holds
 	UnsignedByte savedGround( void ) const;
 	void restoreSavedGround( UnsignedByte saved, ObjectID obstacle );
@@ -517,6 +536,7 @@ private:
 	UnsignedInt m_obstacleIsTransparent:1;///< True if obstacle is transparent (undefined if obstacleid is invalid)
 	UnsignedInt m_aircraftGoal:1; //< This is an aircraft goal cell.
 	UnsignedInt m_pinched:1; //< This cell is surrounded by obstacle cells.
+	UnsignedInt m_road:1; //< This cell's center lies on a driven road.
 	/* All sixteen bits now, the two flags having moved up into the word above, so the cell is no
 		 bigger.  It was fourteen, which capped the raw zones calculateZones hands out at 16383; a
 		 thousand-cell map can need more.  Two of them since the zone pass was spread over frames, which
@@ -563,6 +583,10 @@ public:
 	void collectCells( std::vector<PathfindCell *> &cells );
 	void getStartCellIndex(ICoord2D *start) {*start = m_startCell;}
 	void getEndCellIndex(ICoord2D *end) {*end = m_endCell;}
+	Int getOriginX(void) const { return m_xOrigin; }
+	Int getOriginY(void) const { return m_yOrigin; }
+	Int getWidth(void) const { return m_width; }
+	Int getHeight(void) const { return m_height; }
 
 	ObjectID getBridgeID(void);
 	Bool connectsZones(PathfindZoneManager *zm, const LocomotorSet& locomotorSet,Int zone1, Int zone2);
@@ -1172,7 +1196,7 @@ public:
 	/** Returns an aircraft path to the goal.  */
 	Path *getAircraftPath( const Object *obj, const Coord3D *to); 
 	Path *findGroundPath( const Coord3D *from, const Coord3D *to, Int pathRadius,
-		Bool crusher);	///< Find a short, valid path of the desired width on the ground.
+		Bool crusher, Bool preferRoads = false);	///< Find a short, valid path of the desired width on the ground.
 
 	void addObjectToPathfindMap( class Object *obj );				///< Classify the given object's cells in the map
 	void removeObjectFromPathfindMap( class Object *obj );	///< De-classify the given object's cells in the map
@@ -1195,12 +1219,36 @@ public:
 
 	void changeBridgeState( PathfindLayerEnum layer, Bool repaired );
 
+	FlowFieldEngine *getFlowFieldEngine( void ) { return m_flowField; }
+	const FlowFieldEngine *getFlowFieldEngine( void ) const { return m_flowField; }
+	void noteFlowCongestion( const Coord3D &pos );
+	Path *createFlowFieldPath(
+		const Object *obj,
+		const LocomotorSet &locomotorSet,
+		const Coord3D *from,
+		const Coord3D *to,
+		Bool snapToClosest,
+		Coord3D *adjustedTo
+	);
+	Bool sampleFlowField(
+		const Object *obj,
+		const Coord3D &unitPos,
+		PathfindLayerEnum unitLayer,
+		const Coord3D &exactGoalPos,
+		const ICoord2D &anchorGoal,
+		PathfindLayerEnum goalLayer,
+		UnsignedByte locoClass,
+		ClosestPointOnPathInfo &out,
+		Bool *deferred = NULL		///< set when the unit's field waits for a later frame's build budget
+	);
+
 	Bool findBrokenBridge(const LocomotorSet &locomotorSet, const Coord3D *from, const Coord3D *to, ObjectID *bridgeID);
 
 	void newMap(void);
 
 	PathfindCell *getCell( PathfindLayerEnum layer, Int x, Int y );							///< Return the cell at grid coords (x,y)
 	PathfindCell *getCell( PathfindLayerEnum layer, const Coord3D *pos );				///< Given a position, return associated grid cell
+	Bool isOnRoad( const Coord3D *pos );																				///< ground cell under pos is a driven road
 	PathfindCell *getClippedCell( PathfindLayerEnum layer, const Coord3D *pos );				///< Given a position, return associated grid cell
 	void clip(Coord3D *from, Coord3D *to);
 	Bool worldToCell( const Coord3D *pos, ICoord2D *cell );	///< Given a world position, return grid cell coordinate
@@ -1319,9 +1367,9 @@ protected:
 	void closeSearch( void );						///< hand back the lists of the main search that just ended
 	struct QueueServer;									///< processPathfindQueue's side of Pathfinder_servePathQueues
 	Bool serveQueuedRequest( PathRequestRing &ring, UnsignedInt now );	///< answer ring.front(); FALSE when its search stopped
-	Path *findHierarchicalPath( Bool isHuman, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool crusher);	
-	Path *findClosestHierarchicalPath( Bool isHuman, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool crusher);	
-	Path *internal_findHierarchicalPath( Bool isHuman, const LocomotorSurfaceTypeMask locomotorSurface, const Coord3D *from, const Coord3D *to, Bool crusher, Bool closestOK, Int cellCap = 0);	///< cellCap 0 searches every block
+	Path *findHierarchicalPath( Bool isHuman, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool crusher, Bool preferRoads = false);	
+	Path *findClosestHierarchicalPath( Bool isHuman, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool crusher, Bool preferRoads = false);	
+	Path *internal_findHierarchicalPath( Bool isHuman, const LocomotorSurfaceTypeMask locomotorSurface, const Coord3D *from, const Coord3D *to, Bool crusher, Bool closestOK, Int cellCap = 0, Bool preferRoads = false);	///< cellCap 0 searches every block
 	void processHierarchicalCell( const ICoord2D &scanCell, const ICoord2D &deltaPathfindCell,
 																PathfindCell *parentCell, 
 																PathfindCell *goalCell, zoneStorageType parentZone, 
@@ -1427,6 +1475,9 @@ private:
 	/// This uses WAY too much memory.  Should at least be array of pointers to cells w/ many fewer cells
 	PathfindCell *m_blockOfMapCells;		///< Pathfinding map - contains iconic representation of the map
 	PathfindCell **m_map;		///< Pathfinding map indexes - contains matrix indexing into the map.
+	UnsignedShort *m_roadBlockCount;		///< road cells in each zone block, indexed [bx * rows + by]
+	Int m_roadBlockCols;
+	Int m_roadBlockRows;
 
 	//
 	// The three flow maps.  All of them are (hi.x+1)*(hi.y+1) and indexed [x*(hi.y+1)+y], the same
@@ -1462,6 +1513,10 @@ private:
 	void allocateFlowMaps( void );
 	void freeFlowMaps( void );
 	Int flowSpeedOf( const Object *obj );
+	void stampRoads( void );
+	void freeRoadBlocks( void );
+	Int roadCellsInBlock( Int cellX, Int cellY ) const;
+	Int roadAdjustedBlockCost( Int cost, Int cellX, Int cellY ) const;
 
 public:
 	/* Arm (or disarm) the flow charge for the search about to run.  Every top-level search calls
@@ -1615,6 +1670,7 @@ private:
 		 loose on the whole map, so the slow-search log can say which of the two is costing the
 		 frame. */
 	Bool					m_lastSearchRestricted;
+	FlowFieldEngine *m_flowField;
 };
 
 

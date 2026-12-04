@@ -88,6 +88,7 @@ enum CheatKind
 	// toggles again; after the rest because a replay carries the number
 	CHEAT_UNLIMITED_POINTS,	///< sciences cost no general's points
 	CHEAT_BUILD_ANYWHERE,		///< a placed structure stands up finished at once, no builder walks, the ground barely asked
+	CHEAT_SPAWN_UNITS,			///< console 'spawn <n> [template]': spawn units at the cursor in single-player
 
 	CHEAT_KIND_COUNT
 };
@@ -153,10 +154,11 @@ enum { SUPERWEAPON_CAP_BANNED = -1, SUPERWEAPON_CAP_UNLIMITED = 0 };
 Int SuperweaponBuildCap( Int restriction, const AsciiString &playerTemplateName,
                          const AsciiString &buildingName = AsciiString::TheEmptyString );
 
-// The lobby's unit limit is this many units for the whole match, shared out evenly between the
-// players who are not watching.  UnitLimitPerPlayer is one player's share.
-enum { UNIT_LIMIT_TOTAL = 840 };
+// The lobby's unit limit: 0 (UNIT_LIMIT_OFF) is unlimited, 1 (UNIT_LIMIT_AUTO) shares
+// UNIT_LIMIT_TOTAL evenly between non-observer players, and any value > 1 is a fixed per-player cap.
+enum { UNIT_LIMIT_OFF = 0, UNIT_LIMIT_AUTO = 1, UNIT_LIMIT_TOTAL = 840 };
 Int UnitLimitPerPlayer( Int nonObserverPlayers );
+Int UnitLimitCapForSetting( Int setting, Int nonObserverPlayers );
 // Whether a build that adds unitsItAdds (a transport and its payload) goes past the share.  0 is no cap.
 Bool UnitCapRefuses( Int unitsTowardCap, Int unitsItAdds, UnsignedInt unitCap );
 
@@ -572,7 +574,9 @@ public:
 	///< one of my command centers just fired a special power, let us reset timers for all command centers.
 	void resetOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate *temp );
 	///< my new command center wants to init his timers to the status quo
-	UnsignedInt getOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate *temp); 
+	UnsignedInt getOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate *temp);
+	///< the shared timer's ready frame without starting one; FALSE when none runs yet
+	Bool peekSpecialPowerReadyFrame( const SpecialPowerTemplate *temp, UnsignedInt *frame ) const;
 	void expressSpecialPowerReadyFrame( const SpecialPowerTemplate *temp, UnsignedInt frame );
 	void addNewSharedSpecialPowerTimer( const SpecialPowerTemplate *temp, UnsignedInt frame );
 
@@ -922,8 +926,9 @@ public:
 	// remove an object from any hotkey squads that its in.
 	void removeObjectFromHotkeySquad(Object *objToRemove);
 
-	// group panel (fork).  The centre of a hotkey squad's live members, reinforcements still walking
-	// to it left out; FALSE when nobody else is left in it.
+	// group panel (fork).  The centre of a hotkey squad's live members.  Reinforcements still walking
+	// to it are left out unless they are all that is left, and a member in a tunnel counts from where
+	// it is going, not the mouth it is waiting in.  FALSE when there is nobody to walk to.
 	Bool getHotkeySquadCentroid( Int squad, Coord3D *centroid );
 	// this player's finished factory that can queue the unit now: shortest queue, then nearest to
 	// squadCentre (left out when it is NULL), then lowest ObjectID.  NULL when none can.
@@ -936,6 +941,9 @@ public:
 	void sendReinforcementToSquad( Object *unit, Int squad );
 	// a reinforcement went idle: re-sent once if the squad moved off, otherwise it has arrived
 	void onReinforcementIdle( Object *unit );
+	// a reinforcement still on a tunnel trip is pointed at the squad again before it picks a mouth,
+	// and again before the walk out of that mouth.  Once only, the same retarget as the idle one.
+	void refreshReinforcementTunnel( Object *unit );
 	// units queued for the squad in this player's factories plus those walking to it
 	Int countGroupReinforcements( Int squad ) const;
 
@@ -971,6 +979,7 @@ public:
 	Int getSkillPoints() const						{ return m_skillPoints; }
 	Int getSciencePurchasePoints() const	{ return m_sciencePurchasePoints; }
 	Int getRankLevel() const							{ return m_rankLevel; }
+	const ScienceVec &getSciences() const	{ return m_sciences; }
 	Int getSkillPointsLevelUp() const			{ return m_levelUp;	}
 	Int getSkillPointsLevelDown() const			{ return m_levelDown;	}
 	/// How far from this rank to the next, 0 to 100.  A level a script disabled (-1 points) or two

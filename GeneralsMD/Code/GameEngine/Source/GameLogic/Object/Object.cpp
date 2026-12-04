@@ -2630,6 +2630,8 @@ Bool Object::clearDisabled( DisabledType type )
 		return FALSE;
 	}
 
+	const Bool aiWasHalted = isAIHaltedByDisable();
+
 	if (m_physics)
 		m_physics->wakeIfDormant();	// a dormant body reads the disabled bits (PhysicsBehavior::mayGoDormant)
 
@@ -2710,6 +2712,10 @@ Bool Object::clearDisabled( DisabledType type )
 	}
 
 	checkDisabledStatus();// in case we just edged
+
+	// the AI runs again from here; a load keeps the clock its save holds
+	if( aiWasHalted && !isAIHaltedByDisable() && !TheGameState->isInLoadGame() )
+		m_ai->spreadMoodCheckAfterDisable();
 
 	// if we're no longer disabled by anything, then call the edge function.
 	if (!isDisabled()) {
@@ -3545,7 +3551,9 @@ void Object::friend_bindToDrawable( Drawable *draw )
 				// the map's hour, or under the day and night cycle this object's lights at this frame
 				// (DayNight_update turns them later); a function of the match's settings, the ObjectID and
 				// the frame, since the logic reads bones from this state
-				const Bool night = DayNight_isOn() ? DayNight_objectLightsOn(this, TheGameLogic->getFrame()) : DayNight_mapNightCondition();
+				const Bool night = DayNight_isOn() ? DayNight_objectLightsOn(this, TheGameLogic->getFrame())
+					: (TheApocalypseDirector != NULL && TheApocalypseDirector->isActive()) ? TheApocalypseDirector->lightsOnFor(this, TheGameLogic->getFrame())
+					: DayNight_mapNightCondition();
 				set.set(MODELCONDITION_NIGHT, night ? 1 : 0);
 			}
 

@@ -192,10 +192,6 @@ struct OnlineReport
 	OnlineReport();
 };
 Bool OnlineSendReport( const OnlineReport &report );	///< TRUE when it went out, FALSE for no match or one already reported
-/* The Quick Match the last game.start named was called off before it loaded (WOLQuickMatchMenu's map
-	 check): qm.abort, which the server takes as leaving inside its grace, a no contest. Nothing for no
-	 match or one already reported; an older server answers an error that is only logged. */
-void OnlineCallOffQuickMatch( const char *reason );
 
 /* Only a Quick Match's replay goes up: the server keeps no other.  An internet game's recording calls
 	 OnlineClaimQuickMatch as it starts and gets the qm.matched id waiting for a recording, or empty for a
@@ -248,16 +244,17 @@ struct OnlinePlayerInfo
 	OnlinePlayerInfo();
 };
 
-/* The badges a player shows on zerohour.gg, read from the server's "s3 h t": a supporter grade 1-6 (0 for
+/* The badges a player shows on zerohour.gg, read from the server's "a s3 h t": admin, a supporter grade 1-6 (0 for
 	 none), Bug Hunter, Special Thanks.  Client drawing only: never in game logic, a replay or the CRC.  A token
 	 this build does not know is skipped. */
 struct OnlineBadges
 {
+	Bool admin;
 	Int supporter;
 	Bool hunter;
 	Bool thanks;
-	Int count( void ) const { return ( supporter > 0 ? 1 : 0 ) + ( hunter ? 1 : 0 ) + ( thanks ? 1 : 0 ); }
-	OnlineBadges() : supporter( 0 ), hunter( FALSE ), thanks( FALSE ) {}
+	Int count( void ) const { return ( admin ? 1 : 0 ) + ( supporter > 0 ? 1 : 0 ) + ( hunter ? 1 : 0 ) + ( thanks ? 1 : 0 ); }
+	OnlineBadges() : admin( FALSE ), supporter( 0 ), hunter( FALSE ), thanks( FALSE ) {}
 };
 OnlineBadges OnlineParseBadges( const AsciiString &badges );
 OnlineBadges OnlineBadgesOf( const AsciiString &nick );		///< the nick's card's badges, none while offline or unheard
@@ -316,6 +313,7 @@ struct OnlineMatchReveal
 	Int revealMs;
 	Bool hasChance;						///< qm.matched carried chance (an older server does not)
 	Real chance;							///< the local player's win chance, 0 to 1
+	Int mapIdx;								///< qm.matched's index into the Quick Match pool, -1 for none
 	/* The match speed, percent of retail: qm.matched's speed (100 from an older server), then qm.speed's.
 		 When the picks differ the slower player is asked (speedAsk, the faster pick) while the faster one waits
 		 (speedWait); speedFinal says qm.speed came, after which the reveal's countdown starts again. */

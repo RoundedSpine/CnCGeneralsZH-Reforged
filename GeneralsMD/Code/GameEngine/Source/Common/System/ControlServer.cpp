@@ -52,6 +52,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/IMEManager.h"
 #include "GameClient/GUICallbacks.h"		// ToggleQuitMenu, for quitmenu
 #include "GameClient/InGameUI.h"
 #include "GameClient/KeyDefs.h"
@@ -124,6 +125,7 @@ static const Int SHA1_BLOCK_BYTES = 64;
 
 // WebSocket opcodes, from RFC 6455 section 5.2
 static const unsigned char WS_OPCODE_TEXT = 0x1;
+static const unsigned char WS_OPCODE_BINARY = 0x2;
 static const unsigned char WS_OPCODE_CLOSE = 0x8;
 static const unsigned char WS_OPCODE_PING = 0x9;
 static const unsigned char WS_OPCODE_PONG = 0xA;
@@ -302,12 +304,14 @@ static Bool theWinsockStarted = FALSE;
 #endif
 static Bool theHandshakeDone = FALSE;
 static std::vector<char> theIncoming;
+static Bool thePackedReplies = FALSE;	///< format binary: observe and mapinfo answer in binary frames, this connection only
 
 /// a world command waiting for the next logic frame; produce, construct, sell and science reply only once they ran
 struct PendingCommand
 {
 	AsciiString line;
 	Bool replyWhenRun;
+	std::vector<GameMessage *> messages;	///< cmd's: put on TheCommandList on that frame, owned until then
 };
 
 /// the verb a reply-when-run order answers as, or NULL for a world command that answers "queued"
@@ -334,8 +338,9 @@ static Bool theLockstep = FALSE;
 static Bool theStepPending = FALSE;			///< a step is running and owes its reply
 static UnsignedInt theStepTarget = 0;		///< the frame that step ends on
 static const Int STEP_MAX_FRAMES = 300;
-/// objects lists at most this many, then says truncated
-static const Int OBJECTS_MAX = 600;
+/// objects and observe list at most this many, then say truncated: far past any real match, so in
+/// practice everything (an observe of 1500 objects is about half a megabyte)
+static const Int OBJECTS_MAX = 100000;
 static UnsignedInt theSaveAtFrame = 0;		///< saveat: the first poll at or past this frame saves, 0 for none
 static AsciiString theSaveAtName;
 static Bool theNetAgainPending = FALSE;	///< netagain: clear this -netgame match, then start the next one
@@ -350,6 +355,7 @@ static void closeClient( void )
 	}
 	theHandshakeDone = FALSE;
 	theIncoming.clear();
+	thePackedReplies = FALSE;
 }
 
 static Bool setNonBlocking( SOCKET s )
@@ -449,8 +455,7 @@ static void sendFrame( unsigned char opcode, const char *payload, Int length )
 		frame.push_back( (char)(length & 0xFF) );
 	}
 
-	for( Int i = 0; i < length; ++i )
-		frame.push_back( payload[ i ] );
+	frame.insert( frame.end(), payload, payload + length );
 
 	// The socket is non-blocking and an objects reply runs to a hundred KB, more than a send buffer
 	// takes at once: a short send would cut the frame and wreck every frame after it, so wait the
@@ -709,6 +714,39 @@ static void replyMembers( Bool ok, const char *verb, const char *members )
 	sendFrame( WS_OPCODE_TEXT, reply.c_str(), (Int)reply.size() );
 }
 
+/** A successful reply in the packed form, one binary frame, little-endian: "ZHRB", a 16-bit version (1),
+	  a 16-bit section count, then a 12-byte entry a section (four-character name, 32-bit offset from the
+	  frame's start, 32-bit length), then the sections, each starting on 8 bytes.  The first is JSON, the
+	  reply {"ok":true,"cmd":"<verb>",<members>} without what the other sections hold. */
+static void replyPacked( const char *verb, const std::string &members, const ScenarioPackedReply &packed )
+{
+	std::string json( "{\"ok\":true,\"cmd\":\"" );
+	json += verb;
+	json += "\",";
+	json += members;
+	json += "}";
+
+	const Int count = 1 + (Int)packed.sections.size();
+	std::string frame( "ZHRB" );
+	const UnsignedShort version = 1, sections = (UnsignedShort)count;
+	frame.append( (const char *)&version, 2 );
+	frame.append( (const char *)&sections, 2 );
+	const size_t tableAt = frame.size();
+	frame.append( 12 * count, '\0' );
+	for (Int i = 0; i < count; ++i)
+	{
+		const char *name = i ? packed.sections[ i - 1 ].first.c_str() : "JSON";
+		const std::string &bytes = i ? packed.sections[ i - 1 ].second : json;
+		frame.append( (8 - frame.size() % 8) % 8, '\0' );
+		const UnsignedInt offset = (UnsignedInt)frame.size(), length = (UnsignedInt)bytes.size();
+		memcpy( &frame[ tableAt + 12 * i ], name, 4 );
+		memcpy( &frame[ tableAt + 12 * i + 4 ], &offset, 4 );
+		memcpy( &frame[ tableAt + 12 * i + 8 ], &length, 4 );
+		frame += bytes;
+	}
+	sendFrame( WS_OPCODE_BINARY, frame.data(), (Int)frame.size() );
+}
+
 static Bool isMatchRunning( void )
 {
 	return TheGameLogic && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && !TheGameLogic->isLoadingMap();
@@ -733,6 +771,8 @@ static void dropCommands( std::vector<PendingCommand> &commands )
 {
 	for (std::vector<PendingCommand>::const_iterator it = commands.begin(); it != commands.end(); ++it)
 	{
+		for (size_t i = 0; i < it->messages.size(); ++i)
+			it->messages[ i ]->deleteInstance();
 		if (it->replyWhenRun)
 		{
 			const std::string line( it->line.str() );
@@ -813,6 +853,26 @@ static Bool isGuardedMatch( void )
 	if (TheGameLogic->isInSkirmishGame() && OnlineIsAIMatchLive())
 		return TRUE;
 	return TheGameLogic->isInMultiplayerGame() && !TheGlobalData->m_netGameStarted && !OnlineIsTestServer();
+}
+
+/* The seat cmd and observe may speak for.  An offline skirmish is the socket's own, every seat of it.  A
+	 LAN match (the lobby's, a relayed one or -netgame's) is several machines, each one player's: only the
+	 local player's seat, which this machine drives anyway.  An online match, a Play vs AI match and a replay
+	 are nobody's to drive or read from here, though a replay's seats may be read.  NULL when the seat is
+	 allowed, else why not. */
+static const char *seatRefusal( Int slot, Bool orders )
+{
+	if (TheGameLogic->isInReplayGame())
+		return orders ? "a replay plays its recording: no seat takes orders" : NULL;
+	if (TheGameLogic->isInInternetGame() || (TheGameLogic->isInSkirmishGame() && OnlineIsAIMatchLive()))
+		return "online matches are closed to the socket; a LAN match or an offline skirmish only";
+	if (TheGameLogic->isInLanGame() || TheNetwork != NULL)
+	{
+		const Player *local = ThePlayerList->getLocalPlayer();
+		if (local == NULL || local->isPlayerObserver() || ThePlayerList->getSlotIndex( local->getPlayerIndex() ) != slot)
+			return "a LAN match answers only for the local player's own seat";
+	}
+	return NULL;
 }
 
 static void replyStatus( void )
@@ -1974,6 +2034,14 @@ static void handleCommand( const AsciiString &command )
 			GameMessage *press = TheMessageStream->appendMessage( GameMessage::MSG_RAW_KEY_DOWN );
 			press->appendIntegerArgument( key );
 			press->appendIntegerArgument( KEY_STATE_DOWN | modifiers );
+
+			/* A real Enter is two messages: the raw key above, which a text entry ignores, and the WM_CHAR 13
+				 IMEManager hands the attached entry as GWM_IME_CHAR, which is what finishes the edit.  Without
+				 the second a line typed into a chat box with uitype never left it.  Alt and Ctrl+Enter bring no
+				 13 from Windows, so they send none here. */
+			if (( key == KEY_ENTER || key == KEY_KPENTER ) && !( modifiers & ( KEY_STATE_LALT | KEY_STATE_LCONTROL ) )
+					&& TheIMEManager && TheIMEManager->getWindow())
+				TheWindowManager->winSendInputMsg( TheIMEManager->getWindow(), GWM_IME_CHAR, (WindowMsgData)u'\r', 0 );
 		}
 		if (up)
 		{
@@ -2197,6 +2265,70 @@ static void handleCommand( const AsciiString &command )
 		return;
 	}
 
+	/* observe <slot>: what that seat's player may know now, through their own fog; in a LAN match only the
+		 local player's seat, in an online match none (seatRefusal). */
+	if (strncmp( command.str(), "observe ", 8 ) == 0)
+	{
+		Int slot = 0;
+		if (sscanf( command.str() + 8, "%d", &slot ) != 1)
+		{
+			replyMembers( FALSE, "observe", "\"error\":\"observe wants <slot>\"" );
+			return;
+		}
+		if (!isMatchRunning())
+		{
+			replyMembers( FALSE, "observe", "\"error\":\"no match is running\"" );
+			return;
+		}
+		if (const char *refused = seatRefusal( slot, FALSE ))
+		{
+			std::string members( "\"error\":" );
+			appendJsonString( members, refused );
+			replyMembers( FALSE, "observe", members.c_str() );
+			return;
+		}
+		std::string list;
+		ScenarioPackedReply packed;
+		if (!ScenarioDrill_describeVisible( slot, OBJECTS_MAX, &list, thePackedReplies ? &packed : NULL ))
+		{
+			replyMembers( FALSE, "observe", "\"error\":\"nobody is sitting in that slot\"" );
+			return;
+		}
+		AsciiString members;
+		members.format( "\"frame\":%u,\"slot\":%d,", TheGameLogic->getFrame(), slot );
+		if (thePackedReplies)
+			replyPacked( "observe", members.str() + list, packed );
+		else
+			replyMembers( TRUE, "observe", (members.str() + list).c_str() );
+		return;
+	}
+
+	/* mapinfo: the map's static facts and grids, the same for every seat, so no guard beyond a match. */
+	if (command == "mapinfo")
+	{
+		std::string list;
+		ScenarioPackedReply packed;
+		if (!isMatchRunning() || !ScenarioDrill_describeMap( &list, thePackedReplies ? &packed : NULL ))
+		{
+			replyMembers( FALSE, "mapinfo", "\"error\":\"no match is running\"" );
+			return;
+		}
+		if (thePackedReplies)
+			replyPacked( "mapinfo", list, packed );
+		else
+			replyMembers( TRUE, "mapinfo", list.c_str() );
+		return;
+	}
+
+	/* format binary|json: how this connection gets observe and mapinfo, JSON until it asks.  Binary is
+		 replyPacked's frame; a refusal is JSON either way. */
+	if (command == "format binary" || command == "format json")
+	{
+		thePackedReplies = command == "format binary";
+		replyMembers( TRUE, "format", thePackedReplies ? "\"format\":\"binary\"" : "\"format\":\"json\"" );
+		return;
+	}
+
 	/* skirmish <players> <seed> <map>
 		 The map is whatever is left on the line, spaces and all, because every shipped map has a
 		 space in its name and quoting rules would be one more thing to get wrong at the far end. */
@@ -2234,6 +2366,17 @@ static void handleCommand( const AsciiString &command )
 		return;
 	}
 
+	/* lan <verb> ...: the LAN lobby and its room from the socket, through their own controls (LanControl_command
+		 in LanGameOptionsMenu.cpp).  LAN only: nothing here reaches an online screen. */
+	if (command == "lan" || strncmp( command.str(), "lan ", 4 ) == 0)
+	{
+		extern Bool LanControl_command( const char *args, std::string *out );
+		std::string members;
+		const Bool ok = LanControl_command( command.getLength() > 3 ? command.str() + 3 : "", &members );
+		replyMembers( ok, "lan", members.c_str() );
+		return;
+	}
+
 	/* netagain [<speed percent>] [map]: a -netgame copy plays a second match in the same process, on its
 		 slot list and seed, at that speed (or -gamespeed's, or retail's) on that map (or the last one).
 		 The match under way is cleared locally (no surrender, the room is meant to follow suit or be a
@@ -2265,6 +2408,69 @@ static void handleCommand( const AsciiString &command )
 		theNetAgainCleared = FALSE;
 		theLockstep = FALSE;
 		replyOk( "\"starting\":true" );
+		return;
+	}
+
+	/* cmd <slot> <order> ...: that seat's selection and click as the messages a player's make, appended to
+		 TheCommandList on the next logic frame (the first of the next step in lockstep), so the recorder
+		 writes them and the dispatcher checks them; see ControlServer.h.  Answered here, at once: what the
+		 frame decides is the game's to show, as it is for a player. */
+	if (strncmp( command.str(), "cmd ", 4 ) == 0)
+	{
+		if (!isMatchRunning())
+		{
+			replyMembers( FALSE, "cmd", "\"error\":\"no match is running\"" );
+			return;
+		}
+		/* Any seat of an offline skirmish; the local player's own in a LAN match, where the network stamps a
+			 message with its sender anyway; none online or in a replay (seatRefusal). */
+		Int slot = -1;
+		if (sscanf( command.str() + 4, "%d", &slot ) == 1)
+		{
+			if (const char *refused = seatRefusal( slot, TRUE ))
+			{
+				std::string members( "\"error\":" );
+				appendJsonString( members, refused );
+				replyMembers( FALSE, "cmd", members.c_str() );
+				return;
+			}
+		}
+		if ((Int)(thePendingCommands.size() + theHeldCommands.size()) >= CONTROL_MAX_COMMANDS_PER_FRAME)
+		{
+			replyMembers( FALSE, "cmd", "\"error\":\"too many commands queued for one frame\"" );
+			return;
+		}
+		PendingCommand pending;
+		pending.line = command;
+		pending.replyWhenRun = FALSE;
+		Int queued = 0;
+		AsciiString why;
+		if (!ScenarioDrill_playerCommand( command.str() + 4, &pending.messages, &queued, &why ))
+		{
+			std::string members( "\"error\":" );
+			appendJsonString( members, why.str() );
+			replyMembers( FALSE, "cmd", members.c_str() );
+			return;
+		}
+		/* In a network match the messages go where the local player's clicks go, onto the message stream:
+			 its translators pass them to TheCommandList and the network takes them from there, stamps them with
+			 a frame a run-ahead away and sends them to every seat, this one included.  Appended in the logic
+			 frame instead, they would run here alone and split the match. */
+		if (TheNetwork != NULL)
+		{
+			for (size_t i = 0; i < pending.messages.size(); ++i)
+				static_cast<GameMessageList *>( TheMessageStream )->appendMessage( pending.messages[ i ] );
+			char members[ 96 ];
+			sprintf( members, "\"queued\":%d,\"frame\":%u,\"network\":true", queued, TheGameLogic->getFrame() );
+			replyMembers( TRUE, "cmd", members );
+			return;
+		}
+		// the frame the messages run on: a step's held commands go to the frame it ends on
+		const UnsignedInt frame = theStepPending ? theStepTarget : TheGameLogic->getFrame();
+		(theStepPending ? theHeldCommands : thePendingCommands).push_back( pending );
+		char members[ 64 ];
+		sprintf( members, "\"queued\":%d,\"frame\":%u", queued, frame );
+		replyMembers( TRUE, "cmd", members );
 		return;
 	}
 
@@ -2302,7 +2508,7 @@ static void handleCommand( const AsciiString &command )
 
 	/* The socket's produce, construct, sell and science act for any seat, outside the command stream, so in
 		 a -netgame match or on an online test server they would put this machine's game on its own.  spawn and
-		 the rest keep the terms above on purpose; these are an offline learner's. */
+		 the rest keep the terms above on purpose; these are for an offline skirmish. */
 	const char *orderVerb = replyWhenRunVerb( action.action );
 	const Bool replyWhenRun = orderVerb != NULL;
 	if (replyWhenRun && (TheGameLogic->isInMultiplayerGame() || TheNetwork != NULL))
@@ -2367,6 +2573,10 @@ void ControlServer_poll( void )
 	}
 
 	updateLockstep();
+
+	// lan host's map, once the room it opened is up
+	extern void LanControl_update( void );
+	LanControl_update();
 
 	if (theListenSocket == INVALID_SOCKET)
 	{
@@ -2468,6 +2678,15 @@ void ControlServer_runCommands( void )
 	for( std::vector<PendingCommand>::iterator it = thePendingCommands.begin();
 			 it != thePendingCommands.end(); ++it )
 	{
+		/* cmd's messages join the frame's command list ahead of the recorder, which writes them down,
+			 and of processCommandList, which runs them; a playback reads them back onto the same frame. */
+		if (!it->messages.empty())
+		{
+			for (size_t i = 0; i < it->messages.size(); ++i)
+				TheCommandList->appendMessage( it->messages[ i ] );
+			continue;
+		}
+
 		AsciiString asScenarioLine;
 		asScenarioLine.set( "0 " );
 		asScenarioLine.concat( it->line );

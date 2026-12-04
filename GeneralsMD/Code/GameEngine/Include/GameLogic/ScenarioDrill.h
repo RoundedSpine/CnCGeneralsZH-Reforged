@@ -53,6 +53,7 @@
 #include "Common/AsciiString.h"
 
 #include <string>
+#include <vector>
 
 // ------------------------------------------------------------------------------------------------
 /** What one scenario line asks for. */
@@ -192,12 +193,44 @@ extern Bool ScenarioDrill_execute( const ScenarioAction &action );
 	  returns whether the order took.  The file's verbs are untouched.  Only from inside a logic frame. */
 extern Bool ScenarioDrill_controlOrder( const ScenarioAction &action, AsciiString *members );
 
+class GameMessage;
+/** -control's cmd: "<slot> <order> ..." turned into the GameMessages that seat's own selection and clicks
+	  would make, stamped with its player index and left for the caller to put on TheCommandList on a logic
+	  frame, so they are recorded and checked by the dispatcher like any player's.  The orders and their
+	  words are ControlServer.h's.  What only the interface checks (the buttons an object has, a placement's
+	  path and revealed ground, a power's countdown, clicking only on what the seat sees) is checked here,
+	  and the dispatcher's own checks too, so a refusal comes back in words in why.  queued is how many
+	  orders went on, selections not counted.  Reads logic state and writes none: it runs on the render
+	  pass. */
+extern Bool ScenarioDrill_playerCommand( const char *line, std::vector<GameMessage *> *messages, Int *queued, AsciiString *why );
+
 /** -control's objects: the seat's money, power and every living structure, infantry, vehicle and
 	  aircraft (template, id, position, kind, health percent, construction, production queue; a builder's
 	  idle and task; a supply pile's boxes left) as JSON members, at most maxObjects of them; shots, effects and inert things are left out.  Slot -1
 	  is the map's own structures.  A std::string, since a late army runs past AsciiString's 32 KB.
 	  Read-only; FALSE when nobody sits there. */
 extern Bool ScenarioDrill_describeObjects( Int slot, Int maxObjects, std::string *members );
+
+/** A reply in -control's packed form: JSON members for the few things, named byte sections for the
+	  many (one fixed-size record a unit, a byte a grid cell).  ControlServer puts the header on. */
+struct ScenarioPackedReply
+{
+	std::vector< std::pair<std::string, std::string> > sections;	///< four-character name, bytes
+};
+
+/** -control's observe: what one seat's player may know, as JSON members (units, count, truncated).
+	  Its own objects always; anyone else's only while that player's sight is on it, through the stealth
+	  and disguise it shows them ("visible", with health and motion), or a structure the logic remembers
+	  them seeing before the fog closed over it, and a neutral one the fog shows from the start
+	  ("snapshot", position and owner as seen, no health).  With packed, the units, their side lists and
+	  the sight grid go into its sections instead and members keeps the rest.  Read-only; FALSE when
+	  nobody sits there. */
+extern Bool ScenarioDrill_describeVisible( Int slot, Int maxObjects, std::string *members, ScenarioPackedReply *packed = NULL );
+
+/** -control's mapinfo: the map's name, extent, start positions and its pathing, buildable and elevation
+	  grids on the pathfinder's cells, as JSON members; with packed, the grids go into its sections.
+	  Read-only; FALSE before a map is loaded. */
+extern Bool ScenarioDrill_describeMap( std::string *members, ScenarioPackedReply *packed = NULL );
 
 /** -control's buildspot: the legal spot for the template nearest (x, y) within radius, by the same test
 	  construct makes, with the builder construct would send.  Read-only. */

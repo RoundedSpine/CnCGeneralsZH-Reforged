@@ -2973,6 +2973,15 @@ TEST(unit_limit_shares_840_between_the_players)
 	/* a lobby with nobody left in it is not a division by zero */
 	CHECK_EQ( UnitLimitPerPlayer( 0 ), 840 );
 	CHECK_EQ( UnitLimitPerPlayer( 1 ), 840 );
+
+	/* selectable setting: 0 is unlimited, 1 (Auto) splits 840, >1 is a fixed per-player cap */
+	CHECK_EQ( UnitLimitCapForSetting( UNIT_LIMIT_OFF, 4 ), 0 );
+	CHECK_EQ( UnitLimitCapForSetting( UNIT_LIMIT_AUTO, 2 ), 420 );
+	CHECK_EQ( UnitLimitCapForSetting( UNIT_LIMIT_AUTO, 8 ), 105 );
+	CHECK_EQ( UnitLimitCapForSetting( 50, 2 ), 50 );
+	CHECK_EQ( UnitLimitCapForSetting( 100, 8 ), 100 );
+	CHECK_EQ( UnitLimitCapForSetting( 150, 4 ), 150 );
+	CHECK_EQ( UnitLimitCapForSetting( 200, 2 ), 200 );
 }
 
 /* Player.cpp: a build is refused when it and its payload would go past the share, not when the
@@ -6646,6 +6655,53 @@ TEST(hotkeys_one_keystroke_does_one_thing)
 	CHECK( !HotKeyManager::barHoldsKey( W, 0 ) );
 	CHECK( !HotKeyManager::strokeToBar( -1 ) );
 	CHECK( HotKeyManager::strokePressesBar( 4096 ) );
+}
+
+/* Todo 930 (v4.5.0): Q twice selected the screen's army and then pressed the button that army showed
+   on Q, so select all never widened to the map.  A select command's second tap stays the command's */
+TEST(hotkeys_select_double_tap_beats_the_bar)
+{
+	enum { Q = 0x10, W = 0x11 };
+
+	// Q selects all; the army's bar shows a button on Q; Q again inside half a second is still select all
+	HotKeyManager::strokeDown( Q, FALSE, 1000 );
+	HotKeyManager::strokeToCommand( Q, TRUE, 1000 );
+	CHECK( !HotKeyManager::strokePressesBar( Q ) );
+	HotKeyManager::strokeDown( Q, TRUE, 1400 );
+	CHECK( !HotKeyManager::strokeToBar( Q ) );
+	HotKeyManager::strokeToCommand( Q, TRUE, 1400 );
+	CHECK( !HotKeyManager::strokePressesBar( Q ) );
+
+	// a third tap after a slow pause is the button's
+	HotKeyManager::strokeDown( Q, TRUE, 2000 );
+	CHECK( HotKeyManager::strokeToBar( Q ) );
+	CHECK( HotKeyManager::strokePressesBar( Q ) );
+
+	// another key between the taps ends the double tap
+	HotKeyManager::strokeDown( Q, FALSE, 3000 );
+	HotKeyManager::strokeToCommand( Q, TRUE, 3000 );
+	HotKeyManager::strokeDown( W, FALSE, 3100 );
+	HotKeyManager::strokeDown( Q, TRUE, 3200 );
+	CHECK( HotKeyManager::strokeToBar( Q ) );
+	CHECK( HotKeyManager::strokePressesBar( Q ) );
+
+	// a command that does not widen leaves its key's next press to the bar
+	HotKeyManager::strokeDown( Q, FALSE, 4000 );
+	HotKeyManager::strokeToCommand( Q, FALSE, 4000 );
+	HotKeyManager::strokeDown( Q, TRUE, 4100 );
+	CHECK( HotKeyManager::strokeToBar( Q ) );
+	CHECK( HotKeyManager::strokePressesBar( Q ) );
+}
+
+/* Issue 301 (v4.5.0): Grid Keys gave E to the grid's third cell and select matching to U, so E on a
+   building selected nothing.  An empty E cell selects the matching units again; the orders' cells keep
+   theirs, and a cell with nothing of its own to do stays quiet */
+TEST(key_grid_empty_e_cell_selects_matching)
+{
+	CHECK_EQ( ControlBar_orderAtPlace( COMMAND_PLACE_E ), (Int)GameMessage::MSG_META_SELECT_MATCHING_UNITS );
+	CHECK_EQ( ControlBar_orderAtPlace( COMMAND_PLACE_STOP ), (Int)GameMessage::MSG_META_STOP );
+	CHECK_EQ( ControlBar_orderAtPlace( COMMAND_PLACE_Q ), (Int)GameMessage::MSG_INVALID );
+	CHECK_EQ( ControlBar_orderAtPlace( COMMAND_PLACE_W ), (Int)GameMessage::MSG_INVALID );
 }
 
 TEST(metamap_format_chord_names_the_hold)
@@ -14325,30 +14381,17 @@ TEST(direct_strike_bot_plan_follows_the_rating_and_looks_for_room_from_the_middl
 	CHECK_EQ( seen, ( 1 << 11 ) - 1 );
 }
 
-//-------------------------------------------------------------------------------------------------
-/** A ranked Quick Match has no lobby to send a map name: every peer derives the map from the match
-	seed and the seat count alone, so the derivation is pinned here.  A change to it splits two builds
-	that otherwise agree into different maps, which the map CRC then refuses. */
-//-------------------------------------------------------------------------------------------------
-TEST(a_quick_match_seed_derives_the_same_generated_map_settings)
+TEST(direct_strike_bot_duplicate_penalty_prevents_single_unit_spam)
 {
-	const RandomMapSettings duel = RandomMapGenerator::quickMatchSettings( 123456789, 2 );
-	CHECK_EQ( duel.m_seed, 123456789 );
-	CHECK_EQ( duel.m_numPlayers, 2 );
-	CHECK_EQ( duel.m_playableCells, RandomMapGenerator::cellsFor( RANDOM_MAP_SIZE_NORMAL, 2 ) );
-	CHECK_EQ( duel.m_playableCells, 248 );
-	CHECK_EQ( duel.m_style, 0 );
-	CHECK( duel.m_template.isEmpty() );
-
-	const RandomMapSettings again = RandomMapGenerator::quickMatchSettings( 123456789, 2 );
-	CHECK_EQ( again.m_seed, duel.m_seed );
-	CHECK_EQ( again.m_playableCells, duel.m_playableCells );
-
-	// a 2v2 gets each seat its share of ground, and a negative server seed still names a map
-	const RandomMapSettings fours = RandomMapGenerator::quickMatchSettings( -5, 4 );
-	CHECK_EQ( fours.m_seed, (Int)( -5 & 0x7fffffff ) );
-	CHECK_EQ( fours.m_numPlayers, 4 );
-	CHECK_EQ( fours.m_playableCells, 304 );
+	// No penalty while the plot has fewer than 3 units or a template is at/under 25% of plot value
+	CHECK_NEAR( DirectStrikeBot_duplicatePenalty( 1600, 1600, 2 ), 0.0f, 1e-6f );
+	CHECK_NEAR( DirectStrikeBot_duplicatePenalty( 600, 2400, 3 ), 0.0f, 1e-6f );
+	CHECK_NEAR( DirectStrikeBot_duplicatePenalty( 800, 4000, 5 ), 0.0f, 1e-6f );
+	// At 3+ units and past 25% share, stacking one template incurs a growing penalty
+	const Real halfShare = DirectStrikeBot_duplicatePenalty( 2400, 4800, 6 );
+	const Real allShare = DirectStrikeBot_duplicatePenalty( 4800, 4800, 6 );
+	CHECK( halfShare > 0.1f );
+	CHECK( allShare > halfShare );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -14380,24 +14423,26 @@ TEST(a_generated_map_reads_back_through_the_engines_own_chunk_reader)
 	// ParseBlendTileData throws ERROR_CORRUPT_FILE_FORMAT unless these two agree.
 	CHECK_EQ( theRMGParse.m_blendDataSize, theRMGParse.m_dataSize );
 
-	// Each class as big as its image, as the shipped maps declare it: SandLargeType1 is six tiles by
-	// six, the cliff face CliffMediumType12 four by four, the other two two by two, one after another.
+	// Each class as big as its image, as the shipped maps declare it: SandLargeType1 and the cliff face
+	// CliffLargeType3 six tiles by six, GrassMediumType10 four by four, the grass two by two, one after another.
 	CHECK_EQ( theRMGParse.m_numTextureClasses, 4 );
 	CHECK_EQ( theRMGParse.m_firstTile, 0 );
 	CHECK_EQ( theRMGParse.m_classTiles[1], 36 );
 	CHECK_EQ( theRMGParse.m_classWidths[1], 6 );
-	CHECK_EQ( theRMGParse.m_numTiles, 16 );			// the last class read, the cliff
-	CHECK_EQ( theRMGParse.m_tileWidth, 4 );
-	CHECK_EQ( theRMGParse.m_numBitmapTiles, 4 + 36 + 4 + 16 );
+	CHECK_EQ( theRMGParse.m_classTiles[2], 16 );
+	CHECK_EQ( theRMGParse.m_classWidths[2], 4 );
+	CHECK_EQ( theRMGParse.m_numTiles, 36 );			// the last class read, the cliff
+	CHECK_EQ( theRMGParse.m_tileWidth, 6 );
+	CHECK_EQ( theRMGParse.m_numBitmapTiles, 4 + 36 + 16 + 36 );
 	CHECK( theRMGParse.m_numBlendedTiles > 1 );			// entry 0 is the default; the rest are real
 	CHECK( theRMGParse.m_numCliffInfo >= 1 );			// entry 0 is the default
 	CHECK( theRMGParse.m_numCliffInfo <= 32384 );		// NUM_CLIFF_INFO, or the reader throws
 	CHECK_EQ( theRMGParse.m_blendBytesLeftOver, 0 );	// the cliff table ends where the chunk does
 	CHECK_STR( theRMGParse.m_textureName.str(), "GrassType1" );
 	CHECK_STR( theRMGParse.m_textureNames[1].str(), "SandLargeType1" );
-	CHECK_STR( theRMGParse.m_textureNames[2].str(), "DirtType1" );
-	CHECK_STR( theRMGParse.m_textureNames[3].str(), "CliffMediumType12" );
-	CHECK_EQ( theRMGParse.m_firstTiles[3], 44 );
+	CHECK_STR( theRMGParse.m_textureNames[2].str(), "GrassMediumType10" );
+	CHECK_STR( theRMGParse.m_textureNames[3].str(), "CliffLargeType3" );
+	CHECK_EQ( theRMGParse.m_firstTiles[3], 56 );
 
 	// Every cliff index names an entry, of its cell's class, inside that class's block.
 	const RMGCliffCensus census = RMGCliffCount();
@@ -16767,16 +16812,16 @@ TEST(the_generator_still_turns_a_seed_into_the_bytes_it_used_to)
 {
 	CHECK( bootOnce() );
 
-	CHECK_EQ( RANDOM_MAP_GENERATOR_VERSION, 26 );
+	CHECK_EQ( RANDOM_MAP_GENERATOR_VERSION, 28 );
 
 	struct RMGFingerprint { Int m_seed, m_players, m_cells, m_style; UnsignedInt m_crc; };
 	static const RMGFingerprint theFingerprints[] =
 	{
-		{ 0, 2, 64, 0, 0xF9A8EC48 },
-		{ 12345, 4, 96, 0, 0xFE681C75 },
-		{ 7, 8, 128, 0, 0xC924B466 },
-		{ 7, 4, 200, 1, 0xEC445011 },
-		{ 7, 6, 0, 6, 0x55707AA2 },		// sym3, the symmetric team map for three teams of two
+		{ 0, 2, 64, 0, 0xB5A90393 },
+		{ 12345, 4, 96, 0, 0xE799DC94 },
+		{ 7, 8, 128, 0, 0x8ADEBA96 },
+		{ 7, 4, 200, 1, 0xDEC8D765 },
+		{ 7, 6, 0, 6, 0x7D0096CF },		// sym3, the symmetric team map for three teams of two
 	};
 	const Int numFingerprints = sizeof(theFingerprints) / sizeof(theFingerprints[0]);
 
@@ -16800,9 +16845,9 @@ TEST(the_generator_still_turns_a_seed_into_the_bytes_it_used_to)
 	struct LaneFingerprint { Int m_seed, m_players; const char *m_style; UnsignedInt m_crc; };
 	static const LaneFingerprint theLaneFingerprints[] =
 	{
-		{ 3, 2, "lane", 0xD09B4C4E },
-		{ 3, 6, "lane", 0xB64E27CA },
-		{ 3, 2, "lanea1b12", 0xB45AEE61 },
+		{ 3, 2, "lane", 0xD09B4C6E },
+		{ 3, 6, "lane", 0x364E27CB },
+		{ 3, 2, "lanea1b12", 0xB45AEF61 },
 	};
 	for( Int i = 0; i < (Int)( sizeof( theLaneFingerprints ) / sizeof( theLaneFingerprints[0] ) ); i++ )
 	{
@@ -16856,7 +16901,7 @@ TEST(steep_ground_is_drawn_as_cliff_and_cliffs_wear_a_skirt)
 		{ 1, 2, 0, 0 }, { 3, 2, 0, 0 }, { 4, 2, 0, 0 }, { 5, 2, 0, 0 }, { 6, 4, 0, 0 }, { 7, 4, 0, 0 },
 		{ 3, 2, 0, 1 }, { 6, 2, 0, RandomMapGenerator::styleNamed( "aod" ) }, { 7, 4, 0, RandomMapGenerator::styleNamed( "sym2" ) },
 	};
-	static const char *const theSlopeTrees[] = { "TreePine", "TreePine2", "TreeSpruce", "TreePineSnow", "TreePine3snow",
+	static const char *const theSlopeTrees[] = { "TreePine", "TreePine2", "TreeSpruce", "TreePine5", "TreePineSnow", "TreePine3snow",
 		"TreeFir07Snow", "TreeBirch03", "TreePalm1short" };
 	Int skirtTrees = 0;
 	for( Int c = 0; c < (Int)( sizeof( theCases ) / sizeof( theCases[0] ) ); c++ )
@@ -16910,6 +16955,78 @@ TEST(steep_ground_is_drawn_as_cliff_and_cliffs_wear_a_skirt)
 	}
 	printf( "  %d slope trees by a cliff on the plain maps\n", skirtTrees );
 	CHECK( skirtTrees > 20 );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** A green map's cliff eases into the grass: buildBlends rings the rock with the temperate apron, the
+	rugged dry grass of the dirt class, so next to almost no rock cell does the bright grass lie, where
+	before this the rock sat straight on it all the way round (seed 5 at version 26: 2 in 3 of the
+	ground beside a rock cell was grass). The trees and boulders round it are green and olive too. */
+//-------------------------------------------------------------------------------------------------
+TEST(a_green_maps_cliffs_wear_an_apron_of_rugged_grass_and_green_trees)
+{
+	CHECK( bootOnce() );
+	static const Int theSeeds[] = { 5, 6 };		// both temperate
+	for( Int s = 0; s < 2; s++ )
+	{
+		RandomMapSettings settings;
+		settings.m_seed = theSeeds[s];
+		settings.m_numPlayers = 4;
+		std::vector<char> bytes;
+		RandomMapGenerator::generate( settings, bytes );
+		parseGeneratedMap( bytes );
+		CHECK_STR( theRMGParse.m_textureNames[0].str(), "GrassType1" );
+		CHECK_STR( theRMGParse.m_textureNames[2].str(), "GrassMediumType10" );
+		const Int W = theRMGParse.m_width, H = theRMGParse.m_height;
+		std::vector<Int> cls( W * H, -1 );
+		for( Int i = 0; i < W * H; i++ )
+			for( Int k = 0; k < theRMGParse.m_numTextureClasses; k++ )
+			{
+				const Int tile = theRMGParse.m_tiles[i] >> 2;
+				if( tile >= theRMGParse.m_firstTiles[k] && tile < theRMGParse.m_firstTiles[k] + theRMGParse.m_classTiles[k] )
+					cls[i] = k;
+			}
+
+		// every ground a rock cell touches, and how much rock lies on the flat
+		Int touches[4] = { 0, 0, 0, 0 }, flatRock = 0, rock = 0;
+		for( Int y = 1; y + 2 < H; y++ )
+			for( Int x = 1; x + 2 < W; x++ )
+			{
+				if( cls[y * W + x] != 3 )
+					continue;
+				rock++;
+				flatRock += RMGCellSpan( x, y ) < 10 * MAP_HEIGHT_SCALE ? 1 : 0;
+				for( Int dy = -1; dy <= 1; dy++ )
+					for( Int dx = -1; dx <= 1; dx++ )
+					{
+						const Int k = cls[( y + dy ) * W + x + dx];
+						if( k >= 0 && k < 3 )
+							touches[k]++;
+					}
+			}
+		const Int ground = touches[0] + touches[1] + touches[2];
+		printf( "  seed %d: rock touches grass %d, sand %d, apron %d; %d of %d rock cells on the flat\n", settings.m_seed,
+			touches[0], touches[1], touches[2], flatRock, rock );
+		CHECK( ground > 0 );
+		CHECK( touches[0] * 20 < ground );		// the grass meets the apron, not the face
+
+		/* And what stands there is green and olive: no TreeFir01B (white sprigs on a white trunk, a
+			snowed-in tree on green), no white-blossomed dogwood or grey maple, no pale grey Rocks1 or
+			Rocks2 against the olive rock. Seed 5 on 128 cells at version 27 had 17 of the firs and 6 of the rocks. */
+		static const char *const theOffColour[] = { "TreeFir01B", "TreeDogwood1", "TreeMaple1", "Rocks1", "Rocks2" };
+		Int offColour = 0, trees = 0, clusters = 0;
+		for( Int o = 0; o < (Int)theRMGParse.m_objectNames.size(); o++ )
+		{
+			const AsciiString& name = theRMGParse.m_objectNames[o];
+			for( Int k = 0; k < (Int)( sizeof( theOffColour ) / sizeof( theOffColour[0] ) ); k++ )
+				offColour += name == theOffColour[k] ? 1 : 0;
+			trees += name.startsWith( "Tree" ) ? 1 : 0;
+			clusters += name.startsWith( "RockCluster" ) ? 1 : 0;
+		}
+		printf( "  seed %d: %d trees, %d rock clusters, %d off-colour props\n", settings.m_seed, trees, clusters, offColour );
+		CHECK_EQ( offColour, 0 );
+		CHECK( trees > 20 && clusters > 5 );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -17418,7 +17535,7 @@ TEST(a_template_map_comes_out_the_same_twice_and_every_start_walks_to_every_othe
 	RandomMapGenerator::generate( exemplarSettings, exemplar );
 
 	// the bytes themselves, pinned like the generator's: a change here is a change to every template map's name
-	static const UnsignedInt theTemplateFingerprints[2] = { 0xA6C2F720u, 0xA6356E30u };
+	static const UnsignedInt theTemplateFingerprints[2] = { 0xAE51EE10u, 0xF5005388u };
 	for( Int players = 2; players <= 8; players += 6 )
 	{
 		RandomMapSettings settings;
@@ -29899,10 +30016,10 @@ TEST(handicap_rides_the_slot_entry_and_full_health_leaves_the_string_unchanged)
 	CHECK_EQ( guest.getSlot( 0 )->getHandicap(), (Int)HANDICAP_FULL );
 	CHECK_EQ( guest.getSlot( 1 )->getHandicap(), (Int)HANDICAP_FULL );
 
-	/* A ranked Quick Match's black start rides as SH=1, written only when set, so every other game's
-		 string and replay stays byte for byte what it was.  No room offers it since 2026-11-25, but the
-		 parser keeps taking it: ranked peers and old replays carrying SH=1 come through here, and a guest
-		 that dropped it would play another map than its host. */
+	/* Hidden Map's black start rides as SH=1, written only when set, so every other game's string and
+		 replay stays byte for byte what it was.  No room offers it since 2026-11-25 and ranked Quick Match
+		 left it on 2026-12-02, but the parser keeps taking it: old ranked replays carrying SH=1 come
+		 through here, and one that dropped it would play back another start than was played. */
 	CHECK( strstr( picked.str(), "SH=" ) == NULL );
 	host.setStartShrouded( TRUE );
 	const AsciiString shrouded = GameInfoOptionsString( &host, mapPath, 0 );
@@ -30018,7 +30135,7 @@ TEST(handicap_rides_the_slot_entry_and_full_health_leaves_the_string_unchanged)
 			seat->setHandicap( 10 );
 		}
 		full.setSuperweaponRestriction( 2 );
-		full.setUnitLimit( TRUE );
+		full.setUnitLimit( 200 );
 		full.setProRules( TRUE );
 		full.setIncomeSharing( INCOME_SHARING_COUNT - 1 );
 		full.setTechRespawn( 10 );
@@ -30030,8 +30147,22 @@ TEST(handicap_rides_the_slot_entry_and_full_health_leaves_the_string_unchanged)
 		const AsciiString longest = GameInfoOptionsString( &full, mapPath, 0 );
 		CHECK( strstr( longest.str(), "DN=1;" ) != NULL );
 		CHECK( strstr( longest.str(), "RG=0;" ) != NULL );
+		CHECK( strstr( longest.str(), "UL=200;" ) != NULL );
 		CHECK( longest.getLength() < m_lanMaxOptionsLength );
 		CHECK( longest.getLength() < 4096 );
+		GameInfo parsedFull;
+		CHECK( ParseAsciiStringToGameInfo( &parsedFull, longest ) );
+		CHECK_EQ( parsedFull.getUnitLimit(), 200 );
+		full.setUnitLimit( UNIT_LIMIT_AUTO );
+		const AsciiString autoUL = GameInfoOptionsString( &full, mapPath, 0 );
+		CHECK( strstr( autoUL.str(), "UL=1;" ) != NULL );
+		CHECK( ParseAsciiStringToGameInfo( &parsedFull, autoUL ) );
+		CHECK_EQ( parsedFull.getUnitLimit(), (Int)UNIT_LIMIT_AUTO );
+		full.setUnitLimit( 50 );
+		const AsciiString fiftyUL = GameInfoOptionsString( &full, mapPath, 0 );
+		CHECK( strstr( fiftyUL.str(), "UL=50;" ) != NULL );
+		CHECK( ParseAsciiStringToGameInfo( &parsedFull, fiftyUL ) );
+		CHECK_EQ( parsedFull.getUnitLimit(), 50 );
 	}
 	CHECK_STR( GameInfoOptionsString( &host, mapPath, 0 ).str(), picked.str() );
 
@@ -30865,6 +30996,66 @@ TEST(reactor_glow_uses_the_nearest_detail_level_with_the_active_bone)
 		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 2 ), 2 );
 		rods.Set_Required_LOD_Bone( 0 );
 		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 0 ), 0 );
+	}
+	if( model )
+		model->Release_Ref();
+}
+
+/* Loading a fogged reactor ghost from a save recreates the HLod fresh (zero LOD offset) and then
+	 restores each sub-object's hidden bit. Sync_Required_LOD_Bone_Visibility re-derives the offset
+	 when any sub-object on the glow bone is visible, and clears it when all are hidden. */
+TEST(reactor_glow_lod_offset_syncs_from_subobject_visibility)
+{
+	CHECK( bootOnce() );
+	const UnsignedInt root[] = { 0 }, glow[] = { 1 };
+	const char *const part[] = { "NULL" };
+	const std::string tree = hierarchy( pivot( "ROOTTRANSFORM", -1, 0 ) + pivot( "POWER GLOW01", 0, 0 ), 2, "RODTREE" );
+	std::string bytes = tree + w3dChunk( 0x700, hlodHeader( "ABPwrPlantSW_A1", "RODTREE", 3 )
+		+ hlodLevel( part, root, 1, 0.01f ) + hlodLevel( part, glow, 1, 0.1f ) + hlodLevel( part, glow, 1, 10000.0f ) );
+	RAMFileClass file( bytes.data(), static_cast<int>( bytes.size() ) );
+	WW3DAssetManager manager;
+	CHECK( manager.Load_3D_Assets( file ) );
+	RenderObjClass *model = manager.Create_Render_Obj( "ABPwrPlantSW_A1" );
+	CHECK( model && model->Class_ID() == RenderObjClass::CLASSID_HLOD );
+	if( model && model->Class_ID() == RenderObjClass::CLASSID_HLOD )
+	{
+		HLodClass &rods = static_cast<HLodClass &>( *model );
+		const int glowBone = rods.Get_Bone_Index( "POWER GLOW01" );
+		CHECK_EQ( glowBone, 1 );
+		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 0 ), 0 );
+
+		// Fresh HLod has visible sub-objects on glowBone -> syncing restores the required-LOD offset.
+		rods.Sync_Required_LOD_Bone_Visibility( glowBone );
+		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 0 ), 1 );
+		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 1 ), 1 );
+		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 2 ), 2 );
+
+		// Hide every sub-object on glowBone (un-upgraded reactor ghost loaded from save) -> offset clears.
+		for( int i = 0; i < rods.Get_Num_Sub_Objects(); ++i )
+		{
+			if( rods.Get_Sub_Object_Bone_Index( 0, i ) == glowBone )
+			{
+				RenderObjClass *sub = rods.Get_Sub_Object( i );
+				sub->Set_Hidden( true );
+				sub->Release_Ref();
+			}
+		}
+		rods.Sync_Required_LOD_Bone_Visibility( glowBone );
+		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 0 ), 0 );
+
+		// Unhiding a glow sub-object (upgraded reactor ghost loaded from save) -> offset comes back.
+		for( int i = 0; i < rods.Get_Num_Sub_Objects(); ++i )
+		{
+			if( rods.Get_Sub_Object_Bone_Index( 0, i ) == glowBone )
+			{
+				RenderObjClass *sub = rods.Get_Sub_Object( i );
+				sub->Set_Hidden( false );
+				sub->Release_Ref();
+				break;
+			}
+		}
+		rods.Sync_Required_LOD_Bone_Visibility( glowBone );
+		CHECK_EQ( rods.Get_LOD_With_Required_Bone( 0 ), 1 );
 	}
 	if( model )
 		model->Release_Ref();
@@ -33279,6 +33470,41 @@ TEST(apocalypse_waves_build_to_a_peak_with_a_theme)
 	}
 }
 
+//-------------------------------------------------------------------------------------------------
+/** Apocalypse's NIGHT flags stagger across dusk and dawn by ObjectID so they never flip every
+	  drawable on one frame, and custom light palettes take DayNight_applyCustomLight without
+	  triggering full terrain rebuilds on a fine ground. */
+TEST(apocalypse_lights_stagger_across_dusk_and_dawn)
+{
+	const UnsignedInt s = (UnsignedInt)LOGICFRAMES_PER_GAME_SECOND;
+	// day is off everywhere, night is on everywhere
+	for( UnsignedInt id = 1; id <= 32; ++id )
+	{
+		CHECK( !Apocalypse_lightsOn( APOCALYPSE_DAY, 0, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		CHECK( !Apocalypse_lightsOn( APOCALYPSE_DAY, APOCALYPSE_DAY_SECONDS * s, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		CHECK( Apocalypse_lightsOn( APOCALYPSE_NIGHT, 0, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		CHECK( Apocalypse_lightsOn( APOCALYPSE_NIGHT, APOCALYPSE_NIGHT_SECONDS * s, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		// dusk: off at start, on by end
+		CHECK( !Apocalypse_lightsOn( APOCALYPSE_DUSK, 0, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		CHECK( Apocalypse_lightsOn( APOCALYPSE_DUSK, APOCALYPSE_DUSK_SECONDS * s, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		// dawn: on at start, off by end
+		CHECK( Apocalypse_lightsOn( APOCALYPSE_DAWN, 0, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+		CHECK( !Apocalypse_lightsOn( APOCALYPSE_DAWN, APOCALYPSE_DAWN_SECONDS * s, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) );
+	}
+
+	// mid-window: buildings spread across frames rather than flipping together
+	Int onMidDusk = 0, onMidDawn = 0;
+	for( UnsignedInt id = 1; id <= 64; ++id )
+	{
+		if( Apocalypse_lightsOn( APOCALYPSE_DUSK, ( APOCALYPSE_DUSK_SECONDS / 2 + 10 ) * s, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) )
+			++onMidDusk;
+		if( Apocalypse_lightsOn( APOCALYPSE_DAWN, ( APOCALYPSE_DAWN_SECONDS / 4 + 10 ) * s, (ObjectID)id, DAYNIGHT_LIGHT_BUILDING ) )
+			++onMidDawn;
+	}
+	CHECK( onMidDusk > 0 && onMidDusk < 64 );
+	CHECK( onMidDawn > 0 && onMidDawn < 64 );
+}
+
 #include "GameLogic/AodDirector.h"
 
 //-------------------------------------------------------------------------------------------------
@@ -34659,4 +34885,327 @@ TEST(skirmish_start_spots_keep_each_team_in_its_own_corner)
 		for ( Int i = 0; i < 12; ++i )
 			CHECK_EQ( ffa[ i ], i );
 	}
+}
+
+#include "GameNetwork/Online/OnlineQueues.h"
+
+TEST(online_badges_parse_admin_token)
+{
+	const OnlineBadges empty = OnlineParseBadges( AsciiString::TheEmptyString );
+	CHECK( !empty.admin );
+	CHECK_EQ( empty.count(), 0 );
+
+	const OnlineBadges adminOnly = OnlineParseBadges( AsciiString( "a" ) );
+	CHECK( adminOnly.admin );
+	CHECK_EQ( adminOnly.supporter, 0 );
+	CHECK( !adminOnly.hunter );
+	CHECK( !adminOnly.thanks );
+	CHECK_EQ( adminOnly.count(), 1 );
+
+	const OnlineBadges full = OnlineParseBadges( AsciiString( "a s6 h t unknown" ) );
+	CHECK( full.admin );
+	CHECK_EQ( full.supporter, 6 );
+	CHECK( full.hunter );
+	CHECK( full.thanks );
+	CHECK_EQ( full.count(), 4 );
+}
+
+#include "GameClient/MapPicker.h"
+
+TEST(map_picker_arrow_key_navigation)
+{
+	// 10 items in a 4-column grid: rows [0..3], [4..7], [8..9]
+	CHECK_EQ( MapPickerMoveSelection( -1, 10, 4, 0, 1 ), 0 );
+	CHECK_EQ( MapPickerMoveSelection( 0, 0, 4, 0, 1 ), -1 );
+	CHECK_EQ( MapPickerMoveSelection( 0, 10, 4, 0, 1 ), 1 );
+	CHECK_EQ( MapPickerMoveSelection( 0, 10, 4, 0, -1 ), 0 );
+	CHECK_EQ( MapPickerMoveSelection( 3, 10, 4, 0, 1 ), 4 );
+	CHECK_EQ( MapPickerMoveSelection( 9, 10, 4, 0, 1 ), 9 );
+	CHECK_EQ( MapPickerMoveSelection( 1, 10, 4, 1, 0 ), 5 );
+	CHECK_EQ( MapPickerMoveSelection( 1, 10, 4, -1, 0 ), 1 );
+	// Down from col 3 of row 1 (index 7) onto a 2-item last row lands on the last item (index 9)
+	CHECK_EQ( MapPickerMoveSelection( 7, 10, 4, 1, 0 ), 9 );
+	CHECK_EQ( MapPickerMoveSelection( 9, 10, 4, 1, 0 ), 9 );
+	CHECK_EQ( MapPickerMoveSelection( 9, 10, 4, -1, 0 ), 5 );
+}
+
+#include "GameClient/GUICallbacks.h"
+
+TEST(in_game_chat_gg_detection)
+{
+	CHECK( InGameChat_isGGMessage( UnicodeString( u"gg" ) ) );
+	CHECK( InGameChat_isGGMessage( UnicodeString( u"GG" ) ) );
+	CHECK( InGameChat_isGGMessage( UnicodeString( u"  Gg!  " ) ) );
+	CHECK( InGameChat_isGGMessage( UnicodeString( u"gg wp" ) ) );
+	CHECK( InGameChat_isGGMessage( UnicodeString( u"GGWP." ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"" ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"g" ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"ggg" ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"egg" ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"good game" ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"gg ez" ) ) );
+	CHECK( !InGameChat_isGGMessage( UnicodeString( u"/pause" ) ) );
+}
+
+#include "GameClient/GameText.h"
+
+TEST(lobby_change_log_diffs_rules_and_slots)
+{
+	struct StubGameText : public GameTextInterface
+	{
+		AsciiStringVec empty;
+		void init( void ) override {}
+		void reset( void ) override {}
+		void update( void ) override {}
+		UnicodeString fetch( const Char *label, Bool *exists = NULL ) override
+		{
+			if ( exists ) *exists = TRUE;
+			if ( strcmp( label, "GUI:LobbyChangeMap" ) == 0 ) return UnicodeString( u"Map: %ls" );
+			if ( strcmp( label, "GUI:LobbyChangeSpeed" ) == 0 ) return UnicodeString( u"Speed: %ls" );
+			if ( strcmp( label, "GUI:LobbyChangeUnitLimit" ) == 0 ) return UnicodeString( u"Limit: %ls" );
+			if ( strcmp( label, "GUI:UnitLimitFormat" ) == 0 ) return UnicodeString( u"%d" );
+			if ( strcmp( label, "GUI:LobbyChangeToggle" ) == 0 ) return UnicodeString( u"%ls: %ls" );
+			if ( strcmp( label, "GUI:LobbyChangeTeam" ) == 0 ) return UnicodeString( u"%ls Team %d" );
+			if ( strcmp( label, "GUI:LobbyChangeHandicap" ) == 0 ) return UnicodeString( u"%ls %d%%" );
+			UnicodeString out;
+			out.translate( AsciiString( label ) );
+			return out;
+		}
+		UnicodeString fetch( AsciiString label, Bool *exists = NULL ) override { return fetch( label.str(), exists ); }
+		AsciiStringVec& getStringsWithLabelPrefix( AsciiString ) override { return empty; }
+		void initMapStringFile( const AsciiString& ) override {}
+	};
+
+	GlobalData *savedGlobal = TheWritableGlobalData;
+	GameTextInterface *savedText = TheGameText;
+	GlobalData localGlobal;
+	StubGameText stubText;
+	TheWritableGlobalData = &localGlobal;
+	TheGameText = &stubText;
+
+	GameInfo game;
+	GameSlot slots[MAX_SLOTS];
+	for ( Int i = 0; i < MAX_SLOTS; ++i )
+		game.setSlotPointer( i, &slots[i] );
+	game.init();
+	game.setMap( AsciiString( "Maps\\Tournament Desert\\Tournament Desert.map" ) );
+	game.setGameSpeedPercent( 100 );
+	game.setProRules( FALSE );
+	game.setUnitLimit( 0 );
+	slots[0].setState( SLOT_PLAYER, UnicodeString( u"Alice" ) );
+	slots[0].setTeamNumber( 0 );
+	slots[0].setHandicap( 100 );
+
+	LobbyChangeLog log;
+	std::vector<UnicodeString> lines;
+	// First call seeds baseline silently
+	log.diffAndUpdate( &game, lines );
+	CHECK_EQ( (Int)lines.size(), 0 );
+
+	// No change -> no lines
+	log.diffAndUpdate( &game, lines );
+	CHECK_EQ( (Int)lines.size(), 0 );
+
+	// Change map, speed, pro rules, unit limit, team, handicap
+	game.setMap( AsciiString( "Maps\\Alpine Assault\\Alpine Assault.map" ) );
+	game.setGameSpeedPercent( 150 );
+	game.setProRules( TRUE );
+	game.setUnitLimit( 100 );
+	slots[0].setTeamNumber( 1 );
+	slots[0].setHandicap( 80 );
+	log.diffAndUpdate( &game, lines );
+	CHECK_EQ( (Int)lines.size(), 6 );
+
+	// Stable again -> no more lines
+	lines.clear();
+	log.diffAndUpdate( &game, lines );
+	CHECK_EQ( (Int)lines.size(), 0 );
+
+	// Map change resizing empty slots (Closed <-> Open) must not spam slot lines
+	for ( Int i = 2; i < 8; ++i )
+		slots[i].setState( SLOT_CLOSED );
+	lines.clear();
+	game.setMap( AsciiString( "Maps\\Barren Badlands\\Barren Badlands.map" ) );
+	log.diffAndUpdate( &game, lines );
+	CHECK_EQ( (Int)lines.size(), 1 );
+
+	// Manual slot open/close without map change still logs
+	lines.clear();
+	slots[2].setState( SLOT_OPEN );
+	log.diffAndUpdate( &game, lines );
+	CHECK_EQ( (Int)lines.size(), 1 );
+
+	TheGameText = savedText;
+	TheWritableGlobalData = savedGlobal;
+}
+
+#include "GameLogic/FlowFieldPathfinder.h"
+
+TEST(flowfield_routes_around_wall_and_reuses_cache)
+{
+	FlowFieldEngine engine;
+	engine.initBlankForTest(64, 64);
+	for (int32_t y = 0; y < 56; ++y)
+		engine.setTestCellCost(FLOW_LOCO_VEHICLE, 32, y, FlowFieldEngine::kBlockedCost, 0);
+	engine.finalizeTestMap();
+
+	ICoord2D anchor = { 0, 0 };
+	CHECK(engine.ensureReachable(4, 10, LAYER_GROUND, 58, 10, LAYER_GROUND, FLOW_LOCO_VEHICLE, 1, &anchor));
+	CHECK_EQ(engine.getCacheMisses(), 1u);
+
+	for (int32_t sy = 4; sy < 24; ++sy)
+	{
+		ICoord2D a2 = { 0, 0 };
+		CHECK(engine.ensureReachable(4, sy, LAYER_GROUND, 58, 10, LAYER_GROUND, FLOW_LOCO_VEHICLE, 2, &a2));
+		CHECK_EQ(a2.x, anchor.x);
+		CHECK_EQ(a2.y, anchor.y);
+	}
+	CHECK(engine.getCacheHits() >= 20u);
+
+	Coord3D unitPos = { 45.0f, 105.0f, 0.0f };
+	Coord3D goalPos = { 585.0f, 105.0f, 0.0f };
+	FlowSampleResult s = engine.sampleDirection(unitPos, LAYER_GROUND, goalPos, anchor.x, anchor.y, LAYER_GROUND, FLOW_LOCO_VEHICLE, 3);
+	CHECK(s.valid);
+	CHECK(s.distRemaining > 0.0f);
+}
+
+TEST(flowfield_dirty_region_invalidates_and_reroutes)
+{
+	FlowFieldEngine engine;
+	engine.initBlankForTest(48, 48);
+	for (int32_t y = 0; y < 48; ++y)
+	{
+		if (y != 10 && y != 40)
+			engine.setTestCellCost(FLOW_LOCO_VEHICLE, 24, y, FlowFieldEngine::kBlockedCost, 0);
+	}
+	engine.finalizeTestMap();
+
+	ICoord2D anchor = { 0, 0 };
+	CHECK(engine.ensureReachable(4, 10, LAYER_GROUND, 40, 10, LAYER_GROUND, FLOW_LOCO_VEHICLE, 1, &anchor));
+	const uint32_t epochBefore = engine.getTopologyEpoch();
+
+	engine.setTestCellCost(FLOW_LOCO_VEHICLE, 24, 10, FlowFieldEngine::kBlockedCost, 0);
+	engine.onTestDirtyRegion({ 23, 9, 25, 11 });
+	CHECK(engine.getTopologyEpoch() > epochBefore);
+
+	CHECK(engine.ensureReachable(4, 10, LAYER_GROUND, 40, 10, LAYER_GROUND, FLOW_LOCO_VEHICLE, 2, &anchor));
+	Coord3D unitPos = { 235.0f, 105.0f, 0.0f };
+	Coord3D goalPos = { 405.0f, 105.0f, 0.0f };
+	FlowSampleResult s = engine.sampleDirection(unitPos, LAYER_GROUND, goalPos, anchor.x, anchor.y, LAYER_GROUND, FLOW_LOCO_VEHICLE, 2);
+	CHECK(s.valid);
+	CHECK(s.steerPos.y > unitPos.y);
+}
+
+/* #984: a density refresh used to drop every field it touched, so the next frame rebuilt them all
+	 at once. Now the field stays cached and is rebuilt once, in its turn. */
+TEST(flowfield_density_refresh_keeps_field_and_rebuilds_in_turn)
+{
+	FlowFieldEngine engine;
+	engine.initBlankForTest(64, 64);
+	engine.finalizeTestMap();
+
+	ICoord2D anchor = { 0, 0 };
+	CHECK(engine.ensureReachable(4, 10, LAYER_GROUND, 58, 10, LAYER_GROUND, FLOW_LOCO_VEHICLE, 0, &anchor));
+	CHECK_EQ(engine.getCacheMisses(), 1u);
+
+	const Coord3D crowd = { 305.0f, 105.0f, 0.0f };
+	engine.noteCongestion(crowd);
+	engine.updateCongestion(1);		// phase 1: the stamp reaches the fields
+	CHECK(engine.ensureReachable(4, 10, LAYER_GROUND, 58, 10, LAYER_GROUND, FLOW_LOCO_VEHICLE, 2, &anchor));
+	CHECK_EQ(engine.getCacheMisses(), 1u);
+	CHECK_EQ(engine.getFieldRefreshes(), 0u);
+
+	const uint32_t workBefore = engine.getTotalWork();
+	engine.updateCongestion(2);
+	engine.refreshStaleFields(2);
+	CHECK_EQ(engine.getFieldRefreshes(), 1u);
+	CHECK(engine.getTotalWork() > workBefore);
+	engine.refreshStaleFields(3);
+	CHECK_EQ(engine.getFieldRefreshes(), 1u);
+
+	Coord3D unitPos = { 45.0f, 105.0f, 0.0f };
+	Coord3D goalPos = { 585.0f, 105.0f, 0.0f };
+	FlowSampleResult s = engine.sampleDirection(unitPos, LAYER_GROUND, goalPos, anchor.x, anchor.y, LAYER_GROUND, FLOW_LOCO_VEHICLE, 4);
+	CHECK(s.valid);
+	CHECK(s.steerPos.x > unitPos.x);
+	CHECK_EQ(engine.getCacheMisses(), 1u);
+}
+
+/* #984: a second start outside the first corridor widens the field from the goal; seeding the old
+	 edge used to lose its far seeds in the Dial buckets and fall back to the whole map. */
+TEST(flowfield_expansion_reaches_new_start_without_whole_map)
+{
+	FlowFieldEngine engine;
+	engine.initBlankForTest(160, 160);
+	engine.finalizeTestMap();
+
+	ICoord2D anchor = { 0, 0 };
+	CHECK(engine.ensureReachable(4, 8, LAYER_GROUND, 150, 150, LAYER_GROUND, FLOW_LOCO_VEHICLE, 0, &anchor));
+	CHECK(engine.ensureReachable(150, 4, LAYER_GROUND, 150, 150, LAYER_GROUND, FLOW_LOCO_VEHICLE, 1, &anchor));
+	CHECK(engine.ensureReachable(4, 150, LAYER_GROUND, 150, 150, LAYER_GROUND, FLOW_LOCO_VEHICLE, 2, &anchor));
+	CHECK_EQ(engine.getCacheMisses(), 1u);
+	CHECK_EQ(engine.getFullMapBuilds(), 0u);
+}
+
+TEST(flowfield_crosses_bridge_over_water)
+{
+	FlowFieldEngine engine;
+	engine.initBlankForTest(48, 32);
+	for (int32_t y = 0; y < 32; ++y)
+	{
+		for (int32_t x = 20; x <= 26; ++x)
+			engine.setTestCellCost(FLOW_LOCO_VEHICLE, x, y, FlowFieldEngine::kBlockedCost, 0);
+	}
+
+	FlowBridgeDesc bridge;
+	bridge.layer = static_cast<PathfindLayerEnum>(LAYER_GROUND + 1);
+	bridge.x0 = 20;
+	bridge.y0 = 15;
+	bridge.width = 7;
+	bridge.height = 2;
+	bridge.destroyed = FALSE;
+	bridge.startCell = { 19, 15 };
+	bridge.endCell = { 27, 15 };
+	bridge.passable.assign(bridge.width * bridge.height, 1);
+	engine.addTestBridge(bridge);
+	engine.finalizeTestMap();
+
+	ICoord2D anchor = { 0, 0 };
+	CHECK(engine.ensureReachable(10, 15, LAYER_GROUND, 35, 15, LAYER_GROUND, FLOW_LOCO_VEHICLE, 1, &anchor));
+
+	Coord3D approachPos = { 195.0f, 155.0f, 0.0f };
+	Coord3D goalPos = { 355.0f, 155.0f, 0.0f };
+	FlowSampleResult s = engine.sampleDirection(approachPos, LAYER_GROUND, goalPos, anchor.x, anchor.y, LAYER_GROUND, FLOW_LOCO_VEHICLE, 2);
+	CHECK(s.valid);
+	CHECK_EQ(s.layer, bridge.layer);
+}
+
+TEST(flowfield_deterministic_across_runs)
+{
+	FlowFieldEngine a, b;
+	a.initBlankForTest(64, 64);
+	b.initBlankForTest(64, 64);
+	for (int32_t y = 5; y < 55; ++y)
+	{
+		a.setTestCellCost(FLOW_LOCO_INFANTRY, 30, y, FlowFieldEngine::kBlockedCost, 0);
+		b.setTestCellCost(FLOW_LOCO_INFANTRY, 30, y, FlowFieldEngine::kBlockedCost, 0);
+	}
+	a.finalizeTestMap();
+	b.finalizeTestMap();
+
+	ICoord2D anchorA = { 0, 0 }, anchorB = { 0, 0 };
+	CHECK(a.ensureReachable(5, 30, LAYER_GROUND, 55, 30, LAYER_GROUND, FLOW_LOCO_INFANTRY, 10, &anchorA));
+	CHECK(b.ensureReachable(5, 30, LAYER_GROUND, 55, 30, LAYER_GROUND, FLOW_LOCO_INFANTRY, 10, &anchorB));
+	CHECK_EQ(anchorA.x, anchorB.x);
+	CHECK_EQ(anchorA.y, anchorB.y);
+
+	Coord3D unitPos = { 55.0f, 305.0f, 0.0f };
+	Coord3D goalPos = { 555.0f, 305.0f, 0.0f };
+	FlowSampleResult sa = a.sampleDirection(unitPos, LAYER_GROUND, goalPos, anchorA.x, anchorA.y, LAYER_GROUND, FLOW_LOCO_INFANTRY, 11);
+	FlowSampleResult sb = b.sampleDirection(unitPos, LAYER_GROUND, goalPos, anchorB.x, anchorB.y, LAYER_GROUND, FLOW_LOCO_INFANTRY, 11);
+	CHECK_EQ(sa.valid, sb.valid);
+	CHECK_EQ(sa.layer, sb.layer);
+	CHECK_EQ(sa.steerPos.x, sb.steerPos.x);
+	CHECK_EQ(sa.steerPos.y, sb.steerPos.y);
+	CHECK_EQ(sa.distRemaining, sb.distRemaining);
 }

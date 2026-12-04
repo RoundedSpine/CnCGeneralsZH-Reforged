@@ -102,6 +102,7 @@ OPTION_BOOL_ACCESSORS( m_muteInBackground )
 OPTION_BOOL_ACCESSORS( m_incomeSound )
 OPTION_BOOL_ACCESSORS( m_skipIntro )
 OPTION_BOOL_ACCESSORS( m_skipCutscenes )
+OPTION_BOOL_ACCESSORS( m_disableAIContent )
 // The missions' game speed, in percent of retail; Options.ini and the combo hold the index.  The
 // catalog loads before there is a game.  It is the game time a tick advances, fixed when a mission
 // starts, so the menu's Accept during a mission takes effect from the next one.
@@ -505,6 +506,14 @@ const OptionDef TheOptionCatalog[] =
 	{ "SkipCutscenes",						OPT_WND( "CheckSkipCutscenes" ), "GUI:SkipCutscenes",
 		OPTION_BOOL, APPLY_LIVE, 0, 1,
 		get_m_skipCutscenes, set_m_skipCutscenes },
+
+	// Turn off AI-generated mode announcers (Apocalypse and Direct Strike), AI-generated plain-side
+	// general portraits (falling back to each side's Command Center) and the painted game-mode cards
+	// (falling back to the drawn emblems).  Upscaled textures stay on.  Client only, live.  Off by
+	// default.  On Options > Interface.
+	{ "DisableAIContent",					OPT_WND( "CheckDisableAIContent" ), "GUI:DisableAIContent",
+		OPTION_BOOL, APPLY_LIVE, 0, 1,
+		get_m_disableAIContent, set_m_disableAIContent },
 
 	// Pixels the pointer may travel with a button held before the press stops being a click and
 	// starts a selection box, a camera drag or a formation line.  Mouse.ini says 25, which is the
@@ -1161,9 +1170,10 @@ const GraphicsQualityRow TheGraphicsQualityTable[] =
 	{ "CheckInternalHdr",				0.0f,  {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
 	{ "CheckHemiAmbient",				0.0f,  {    0,    0,    0,    0,    0,    0,    0,    0,    1,    1,    1 } },
 	{ "CheckStructureCollapse",	0.0f,  {    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1 } },
-	// not measured yet: Direct3D 11 does not present on the machine that would sweep it.  Ultra only,
-	// for the faults docs/plans/TODO.md still lists (shader cache, structures a script makes)
-	{ "CheckGroundFoliage",			0.0f,  {    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1 } },
+	// 3.395 ms GPU off (3.39 to 3.41), 3.54 on (3.53 to 3.56), median of six interleaved pairs on the
+	// sweep's fight (2026-12-04), so 0.145 written 0.15.  Ultra only, beside the other 0.15 row, for the
+	// faults docs/plans/TODO.md still lists (shader cache, structures a script makes)
+	{ "CheckGroundFoliage",			0.15f, {    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1 } },
 	// a prototype of 2026-11-27, so above High until the owner has played it.  Scene GPU means, two
 	// pairs at 1920x1080 windowed -noFPSLimit, RTX 2060: Golden Oasis 1.445 off, 1.372 on; Alpine
 	// Assault 0.696 off, 0.722 on, inside the baselines' wander

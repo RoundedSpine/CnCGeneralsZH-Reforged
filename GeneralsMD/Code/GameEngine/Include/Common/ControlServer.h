@@ -56,7 +56,7 @@
 // ControlServer_poll and carried out by ControlServer_runCommands on the next logic frame.  That is
 // also what keeps the game deterministic while something is driving it.
 //
-// The verbs a reinforcement learner drives an offline skirmish with (a build order against the AI):
+// Verbs for driving an offline skirmish from outside:
 //
 //   step <frames>          lockstep.  The first step holds the match: from then on the logic runs
 //                          only the frames a step asks for (1 to 300), as fast as the machine goes,
@@ -113,6 +113,45 @@
 // -scenario file and every replay play exactly as before.  Unlike spawn, produce, construct, sell and science are
 // refused in a -netgame match and on an online test server: they act for any seat, and one machine's
 // order would split the match.
+//
+// The player's own path, the one to drive a seat with when the match has to replay:
+//
+//   cmd <slot> move|attackmove|forceattack <ids> <x> <y>
+//   cmd <slot> attack <ids> <targetId>       cmd <slot> stop <ids>
+//   cmd <slot> guard <ids> <x> <y>           cmd <slot> guard <ids> #<targetId>
+//   cmd <slot> enter <ids> <containerId>     cmd <slot> evacuate <containerId>
+//   cmd <slot> dock <ids> <targetId>         (gatherers to a supply pile or the seat's supply center)
+//   cmd <slot> build <dozerId> <Template> <x> <y> [angle in radians]
+//   cmd <slot> train <factoryId> <Template> [count]       cmd <slot> canceltrain <factoryId>
+//   cmd <slot> upgrade <objectId> <UpgradeName>           cmd <slot> cancelupgrade <objectId> <UpgradeName>
+//   cmd <slot> power <objectId> <SpecialPower> [<x> <y> | #<targetId>]
+//   cmd <slot> sell <id>     cmd <slot> science <SCIENCE_Name>     cmd <slot> rally <factoryId> <x> <y>
+//
+// <ids> is "#12,40,77" (or one id, '#' optional): every one the seat's, alive and selectable.  The order
+// becomes the GameMessages that seat's selection and click make (MSG_DESTROY_SELECTED_GROUP and
+// MSG_CREATE_SELECTED_GROUP in front of a group order), stamped with its player index and appended to
+// TheCommandList on the next logic frame, so the recorder writes them, a replay plays them back on the
+// same frame and the dispatcher checks them like anyone's.  The checks only the interface makes (the
+// object's buttons, a placement's path and revealed ground, a power's countdown, a target the seat can
+// see) are made here before the order is taken.  The reply comes at once:
+// {"ok":true,"cmd":"cmd","queued":N,"frame":F}, N the orders put on (a train's count, selections not
+// counted) and F the frame they run on; or ok false with "error" naming what failed.  What the frame then
+// does is the game's to show (objects, observe), as it is for a player.  Sent during a step, the order
+// runs on the first frame of the next.  In a LAN match (the lobby's, a relayed one, -netgame) cmd and
+// observe answer only for the local player's own seat, and cmd's messages go onto the message stream
+// where that player's clicks go, so the network stamps and carries them ({"network":true} in the reply,
+// F the frame it was sent on); online matches, Play vs AI and replays refuse cmd, and observe too
+// except in a replay.  The verbs above stay as they are; cmd is the one a replay can play.
+//
+// The LAN lobby, through its own controls (LanControl_command in LanGameOptionsMenu.cpp), with the game
+// started to the shell: lan status | list | lobby | name <name> | host [<name> [<map>]] | join <game> |
+// side <faction|random|observer> | color <n|random> | team <n|none> | spot <n|random> | ready |
+// map <map> | option speed|cash|unitlimit|prorules|daynight|regrow <value> | start | leave.
+//
+// format binary|json: how this connection gets observe and mapinfo, JSON until it asks.  Binary is one
+// WebSocket binary frame: a header naming its sections, a JSON section for the few things, and fixed-size
+// records for the many (a unit's record, a grid cell's byte); replyPacked in ControlServer.cpp and the
+// packed structs in ScenarioDrill.cpp lay it out.  A refused command still answers JSON.
 //
 // A new match without a new process: leave back to the shell (it lets lockstep go, since its message
 // needs a logic frame to land), wait for status to say inGame false, then skirmish.

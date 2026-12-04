@@ -622,6 +622,37 @@ TEST(online_tls_loopback_against_the_test_ca)
 	CHECK_EQ( first.getInt( "ini" ), 0x9ABCDEF0LL );
 }
 
+// a port the network refuses (nothing listens on 1) is followed by the fallback, where the server is
+TEST(online_tls_falls_back_to_the_second_port)
+{
+	CHECK( pki().ok );
+	TestServer server;
+	CHECK( server.start() );
+	if (!pki().ok || server.port == 0)
+		return;
+
+	OnlineConnection c;
+	CHECK( c.connect( "127.0.0.1", 1, pki().caPem, server.port ) );
+	OnlineMessage hello;
+	hello.setString( "t", "hello" );
+	CHECK( c.send( hello ) );		// the test server answers once it has a line
+	const std::vector<OnlineMessage> got = collect( c );
+	CHECK( !got.empty() && got[ 0 ].type() == "welcome" );
+	if (!c.error().empty())
+		printf( "  error: %s\n", c.error().c_str() );
+	c.close();
+	if (server.thread.joinable())
+		server.thread.join();
+	CHECK_EQ( server.handshake, 0 );
+
+	// no fallback: the refusal is the error
+	OnlineConnection d;
+	CHECK( d.connect( "127.0.0.1", 1, pki().caPem, 0 ) );
+	collect( d );
+	CHECK_EQ( d.state(), OnlineConnection::CLOSED );
+	CHECK( d.error().find( "could not reach 127.0.0.1:1" ) == 0 );
+}
+
 TEST(online_tls_refuses_a_server_the_ca_did_not_sign)
 {
 	CHECK( pki().ok );
@@ -1268,7 +1299,7 @@ TEST(online_adapter_quick_match_reveal_waits_for_game_start)
 {
 	AdapterRig rig;
 	rig.login();
-	const char *matchedLine = "{\"t\":\"qm.matched\",\"match\":\"q2\",\"seed\":5,\"mapIdx\":0,\"nicks\":[\"Tank\",\"Kim\"],\"ids\":[7,9],"
+	const char *matchedLine = "{\"t\":\"qm.matched\",\"match\":\"q2\",\"seed\":5,\"mapIdx\":4,\"nicks\":[\"Tank\",\"Kim\"],\"ids\":[7,9],"
 		"\"vips\":[167772163,167772162],\"sides\":[-1,-1],\"colors\":[-1,-1],\"server\":\"Frankfurt\",\"revealMs\":3000,"
 		"\"opponents\":[{\"nick\":\"Kim\",\"rating\":31,\"tier\":\"major\"}]}";
 
@@ -1277,6 +1308,7 @@ TEST(online_adapter_quick_match_reveal_waits_for_game_start)
 	OnlineMatchReveal rev;
 	CHECK( OnlineGetMatchReveal( rev ) );
 	CHECK_EQ( rev.revealMs, 3000 );
+	CHECK_EQ( rev.mapIdx, 4 );		// the found page shows the pool map the server drew
 	CHECK_STR( rev.server.str(), "Frankfurt" );
 	CHECK_EQ( rev.opponents.size(), (size_t)1 );
 	if (!rev.opponents.empty())

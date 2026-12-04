@@ -889,7 +889,7 @@ static void startAutoSkirmish( Int numPlayersWanted )
 			slot.setState( SLOT_PLAYER, localName );
 			slot.setName( localName );
 		}
-		else if (takeover && (TheGlobalData->m_autoSkirmishTakeoverSlot < 0 || TheGlobalData->m_autoSkirmishTakeoverSlot == i))
+		else if (takeover && (TheGlobalData->m_autoSkirmishTakeoverSlots == 0 || (TheGlobalData->m_autoSkirmishTakeoverSlots & (1u << i)) != 0))
 		{
 			slot.setState( SLOT_TAKEOVER );
 			// the one at the keyboard drives it, so it carries his name with its seat, not "Human"
@@ -1742,6 +1742,10 @@ void GameEngine::init( int argc, char *argv[] )
 		if (ec == ERROR_INVALID_D3D)
 		{
 			RELEASE_CRASHLOCALIZED("ERROR:D3DFailurePrompt", "ERROR:D3DFailureMessage");
+		}
+		if (ec == ERROR_OUT_OF_MEMORY)
+		{
+			ReleaseCrashOutOfMemory("GameEngine::init");
 		}
 		/* Anything else stops here as well.  Running on means running frames against subsystems that
 			 were never built, and the access violation that follows names update() instead of the real
@@ -4126,6 +4130,10 @@ void GameEngine::execute( void )
 					}
 					catch (ErrorCode ec)
 					{
+						if (ec == ERROR_OUT_OF_MEMORY)
+						{
+							ReleaseCrashOutOfMemory("GameEngine::update");
+						}
 						snprintf( why, sizeof(why), "Uncaught ErrorCode 0x%08x in GameEngine::update", (UnsignedInt)ec );
 					}
 					// The INI_* codes are an unnamed enum, so the ErrorCode catch does not take them: a

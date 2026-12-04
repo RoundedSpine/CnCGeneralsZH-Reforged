@@ -25,11 +25,15 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
+#include "Common/ActionManager.h"
 #include "Common/BuildAssistant.h"
+#include "Common/CommandStore.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GlobalData.h"
+#include "Common/MapObject.h"	// MAP_HEIGHT_SCALE
 #include "Common/Player.h"
+#include "Common/TerrainTypes.h"
 #include "Common/MessageStream.h"
 #include "Common/PlayerList.h"
 #include "Common/Science.h"
@@ -60,6 +64,8 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/RankInfo.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Weapon.h"
 #include "GameClient/ReachOverlay.h"
 #include "Common/Energy.h"
@@ -3528,25 +3534,36 @@ static Bool controlConstruct( const ScenarioAction &action, Player *player, cons
 /** sell: the sell button on one structure, as MSG_SELL with its id handed to the dispatcher for that
 	  seat inside this frame, the checks the dispatcher makes in silence answered out loud first.  The
 	  money comes when the sale finishes, as it does for the player. */
-static Bool controlSell( const ScenarioAction &action, Player *player, AsciiString *members )
+/** Why the seat's sell button would not sell the object named by text (an id, '#' optional), or empty
+	  when it would; *found is the object, NULL when there is none.  sell and cmd's sell both ask. */
+static AsciiString controlSellRefusal( const char *text, Player *player, Int slot, Object **found )
 {
 	AsciiString why;
-	const char *text = action.selector.str();
+	const char *named = text;
 	if (*text == SCENARIO_COMMENT_CHAR)
 		++text;
 	Int id = 0;
 	const Bool fits = strlen( text ) <= 9;	// parseWholeNumber has no overflow check
 	Object *obj = fits && parseWholeNumber( AsciiString( text ), &id ) ? TheGameLogic->findObjectByID( (ObjectID)id ) : NULL;
+	*found = obj;
 	if (obj == NULL || obj->isEffectivelyDead())
-		why.format( "no living object %s", action.selector.str() );
+		why.format( "no living object %s", named );
 	else if (obj->getControllingPlayer() != player)
-		why.format( "%s %d is not slot %d's", obj->getTemplate()->getName().str(), id, action.slot );
+		why.format( "%s %d is not slot %d's", obj->getTemplate()->getName().str(), id, slot );
 	else if (!obj->isKindOf( KINDOF_STRUCTURE ))
 		why.format( "%s %d is not a structure", obj->getTemplate()->getName().str(), id );
 	else if (obj->testStatus( OBJECT_STATUS_SOLD ))
 		why.format( "%s %d is already being sold", obj->getTemplate()->getName().str(), id );
 	else if (!AIGroup::mayPlayerSell( obj ))
 		why.format( "%s %d cannot be sold (no sell button, unfinished or held)", obj->getTemplate()->getName().str(), id );
+	return why;
+}
+
+static Bool controlSell( const ScenarioAction &action, Player *player, AsciiString *members )
+{
+	Object *obj = NULL;
+	const AsciiString why = controlSellRefusal( action.selector.str(), player, action.slot, &obj );
+	const Int id = obj ? (Int)obj->getID() : 0;
 	if (why.isNotEmpty())
 	{
 		DEBUG_LOG(("CONTROL: frame %d sell slot %d %s refused: %s\n", TheGameLogic->getFrame(), action.slot, action.selector.str(), why.str()));
@@ -3575,28 +3592,40 @@ static Bool controlSell( const ScenarioAction &action, Player *player, AsciiStri
 /** science: the general's powers window's purchase on the seat's own rank and points, as
 	  MSG_PURCHASE_SCIENCE handed to the dispatcher inside this frame; every refusal the window would
 	  grey the button for is named first.  The file's purchase grants rank and points; this does not. */
-static Bool controlScience( const ScenarioAction &action, Player *player, AsciiString *members )
+/** Why the general's powers window would grey the purchase of that science for the seat, or empty when
+	  it would not; science and cost are what it would buy.  science and cmd's science both ask. */
+static AsciiString controlScienceRefusal( const AsciiString &name, Player *player, Int slot, ScienceType *scienceOut, Int *costOut )
 {
 	AsciiString why;
 	// a name the INI never defined still comes back as a key, so ask the store whether it holds it
-	ScienceType science = TheScienceStore->getScienceFromInternalName( action.selector );
+	ScienceType science = TheScienceStore->getScienceFromInternalName( name );
 	if (!TheScienceStore->isValidScience( science ))
 		science = SCIENCE_INVALID;
 	const Int cost = (science != SCIENCE_INVALID && !player->isTalent( science )) ? TheScienceStore->getSciencePurchaseCost( science ) : 0;
 	if (science == SCIENCE_INVALID)
-		why.format( "no science named %s", action.selector.str() );
+		why.format( "no science named %s", name.str() );
 	else if (player->hasScience( science ))
-		why.format( "%s is already owned", action.selector.str() );
+		why.format( "%s is already owned", name.str() );
 	else if (player->isScienceDisabled( science ) || player->isScienceHidden( science ))
-		why.format( "%s is not open to this seat", action.selector.str() );
+		why.format( "%s is not open to this seat", name.str() );
 	else if (!player->hasPrereqsForScience( science ))
-		why.format( "%s: prerequisites missing (rank %d)", action.selector.str(), player->getRankLevel() );
+		why.format( "%s: prerequisites missing (rank %d)", name.str(), player->getRankLevel() );
 	else if (!player->isTalent( science ) && cost == 0)
-		why.format( "%s cannot be purchased", action.selector.str() );
+		why.format( "%s cannot be purchased", name.str() );
 	else if (cost > player->getSciencePurchasePoints())
-		why.format( "%s costs %d points, slot %d has %d", action.selector.str(), cost, action.slot, player->getSciencePurchasePoints() );
+		why.format( "%s costs %d points, slot %d has %d", name.str(), cost, slot, player->getSciencePurchasePoints() );
 	else if (!player->isCapableOfPurchasingScience( science ))
-		why.format( "%s cannot be purchased now", action.selector.str() );
+		why.format( "%s cannot be purchased now", name.str() );
+	*scienceOut = science;
+	*costOut = cost;
+	return why;
+}
+
+static Bool controlScience( const ScenarioAction &action, Player *player, AsciiString *members )
+{
+	ScienceType science = SCIENCE_INVALID;
+	Int cost = 0;
+	AsciiString why = controlScienceRefusal( action.selector, player, action.slot, &science, &cost );
 	if (why.isEmpty())
 	{
 		GameMessage *msg = newInstance( GameMessage )( GameMessage::MSG_PURCHASE_SCIENCE );
@@ -3726,6 +3755,26 @@ Bool ScenarioDrill_describeObjects( Int slot, Int maxObjects, std::string *membe
 								controlDozerOf( obj ) && controlBuilderIsIdle( obj, dozer ) ? "true" : "false", controlBuilderTask( obj, dozer ) );
 			out += piece;
 		}
+		// what a unit's micro reads: heading in radians, velocity in world units a logic frame
+		const PhysicsBehavior *physics = obj->getPhysics();
+		const Coord3D *velocity = physics ? physics->getVelocity() : NULL;
+		snprintf( piece, sizeof( piece ), ",\"facing\":%.3f,\"vx\":%.3f,\"vy\":%.3f", obj->getOrientation(),
+							velocity ? velocity->x : 0.0f, velocity ? velocity->y : 0.0f );
+		out += piece;
+		const Weapon *weapon = obj->getCurrentWeapon();
+		if (weapon)
+		{
+			// a peek, so asking does not refresh the weapon's cached status the way a logic caller would
+			Weapon::StatusPeek peek;
+			snprintf( piece, sizeof( piece ), ",\"ready\":%d", (Int)(100.0f * weapon->getPercentReadyToFire() + 0.5f) );
+			out += piece;
+		}
+		if (ai)
+		{
+			const Object *victim = ai->getCurrentVictim();
+			snprintf( piece, sizeof( piece ), ",\"victim\":%d,\"moving\":%d", victim ? (Int)victim->getID() : 0, ai->isMoving() ? 1 : 0 );
+			out += piece;
+		}
 		// a supply pile or dock: what is left in it, so a spent one shows while the object stays
 		const SupplyWarehouseDockUpdate *pile = (const SupplyWarehouseDockUpdate *)obj->findUpdateModule( warehouseKey );
 		if (pile)
@@ -3739,6 +3788,782 @@ Bool ScenarioDrill_describeObjects( Int slot, Int maxObjects, std::string *membe
 
 	snprintf( piece, sizeof( piece ), "],\"count\":%d,\"truncated\":%s", count, truncated ? "true" : "false" );
 	out += piece;
+	members->swap( out );
+	return TRUE;
+}
+
+/* How an object the observer can see shows itself to them: hidden by stealth nobody detected, or worn
+	 under a disguise.  The rule AIPlayer's observerKnowsAbout applies, except that a unit dressed as the
+	 observer's friend is still there to see, as that friend's.  FALSE when the observer sees nothing. */
+static Bool observeHowShown( Object *obj, const Player *observer, const ThingTemplate **shown, const Player **shownOwner )
+{
+	if( !obj->testStatus( OBJECT_STATUS_STEALTHED ) || obj->testStatus( OBJECT_STATUS_DETECTED ) )
+		return TRUE;
+	if( observer->getRelationship( obj->getTeam() ) == ALLIES )
+		return TRUE;
+	if( !obj->isKindOf( KINDOF_DISGUISER ) )
+		return FALSE;
+	StealthUpdate *stealth = obj->getStealth();
+	if( !obj->testStatus( OBJECT_STATUS_DISGUISED ) || stealth == NULL || !stealth->isDisguised() )
+		return TRUE;
+	*shown = stealth->getDisguisedTemplate();
+	*shownOwner = ThePlayerList->getNthPlayer( stealth->getDisguisedPlayerIndex() );
+	return TRUE;
+}
+
+static const CommandButton *cmdPowerButton( const Object *obj, const SpecialPowerTemplate *power );
+
+/* The power's button is greyed or hidden (ControlBar::getCommandAvailability): the map's script turned the
+	 object off, or it is disabled (underpowered, EMP, hacked and the rest), except a button that ignores
+	 underpowered when that is the only cause.  SpecialPowerModule::doSpecialPower refuses a disabled source
+	 too, and a disabled object's countdown stands still (getReadyFrame slides with the frame). */
+static Bool powerSourceDisabled( const Object *obj, const SpecialPowerTemplate *tmpl )
+{
+	if (obj->testScriptStatusBit( OBJECT_STATUS_SCRIPT_DISABLED ) || obj->testScriptStatusBit( OBJECT_STATUS_SCRIPT_UNPOWERED ))
+		return TRUE;
+	if (!obj->isDisabled())
+		return FALSE;
+	const CommandButton *button = cmdPowerButton( obj, tmpl );
+	const DisabledMaskType flags = obj->getDisabledFlags();
+	return !(button && BitTest( button->getOptions(), IGNORES_UNDERPOWERED ) && flags.test( DISABLED_UNDERPOWERED ) && flags.count() == 1);
+}
+
+/* A power's countdown as observe reports it: ready, the frame it comes ready on (0 when ready) and the
+	 share charged, 0 to 1.  Read only: a shared power's getters start the player's timer when none runs
+	 yet, so that case is answered from the peek.  A disabled source is never ready, and its share is the
+	 one its standing countdown says, not the module's percent, which keeps climbing when the disable
+	 came without a pause. */
+static void observePowerState( SpecialPowerModuleInterface *power, const SpecialPowerTemplate *tmpl, const Player *owner,
+															 Bool building, Bool disabled, Bool *ready, UnsignedInt *readyFrame, Real *percent )
+{
+	UnsignedInt shared;
+	if (tmpl->isSharedNSync() && !owner->peekSpecialPowerReadyFrame( tmpl, &shared ))
+	{
+		// what the getters would answer once they started the timer at this frame
+		*ready = !building && !disabled;
+		*readyFrame = TheGameLogic->getFrame();
+		*percent = 1.0f;
+	}
+	else
+	{
+		*ready = power->isReady();
+		*readyFrame = power->getReadyFrame();
+		*percent = power->getPercentReady();
+		if (disabled)
+		{
+			const UnsignedInt reload = owner->getSpecialPowerReloadTime( tmpl );
+			const UnsignedInt now = TheGameLogic->getFrame();
+			*ready = FALSE;
+			*percent = reload == 0 || *readyFrame <= now ? 1.0f : 1.0f - (Real)(*readyFrame - now) / (Real)reload;
+		}
+	}
+	if (building)
+		*percent = 0.0f;
+	*percent = *percent < 0.0f ? 0.0f : (*percent > 1.0f ? 1.0f : *percent);
+	if (*ready)
+		*readyFrame = 0;
+}
+
+/* The special powers an object carries, as observe lists them.  The owner gets every power they could
+	 fire: not a script-only one, not one waiting on a science they lack, not one the match's rules refuse.
+	 Anybody else gets only what the superweapon countdown shows every player (InGameUI's timer list): a
+	 PublicTimer power on a finished structure. */
+struct ObservePower
+{
+	AsciiString name;
+	Bool ready;
+	UnsignedInt readyFrame;
+	Real percent;
+	Bool disabled;	///< greyed by a disable, told to the owner only
+};
+
+static void observeCollectPowers( std::vector<ObservePower> &powers, Object *obj, const Player *owner, Bool own )
+{
+	powers.clear();
+	if (owner == NULL)
+		return;
+	const Bool building = obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION );
+	if (!own && (building || !obj->isKindOf( KINDOF_STRUCTURE )))
+		return;
+	for (BehaviorModule **module = obj->getBehaviorModules(); *module; ++module)
+	{
+		SpecialPowerModuleInterface *power = (*module)->getSpecialPower();
+		const SpecialPowerTemplate *tmpl = power ? power->getSpecialPowerTemplate() : NULL;
+		if (tmpl == NULL || ProRulesRefuseSpecialPower( owner, tmpl->getSpecialPowerType() ))
+			continue;
+		const ScienceType science = own ? power->getRequiredScience() : tmpl->getRequiredScience();
+		if (science != SCIENCE_INVALID && !owner->hasScience( science ))
+			continue;
+		if (own ? power->isScriptOnly() : !tmpl->hasPublicTimer())
+			continue;
+
+		ObservePower listed;
+		const Bool disabled = powerSourceDisabled( obj, tmpl );
+		observePowerState( power, tmpl, owner, building, disabled, &listed.ready, &listed.readyFrame, &listed.percent );
+		listed.name = tmpl->getName();
+		listed.disabled = disabled && own;
+		powers.push_back( listed );
+	}
+}
+
+static void observeAppendPowers( std::string &out, Object *obj, const Player *owner, Bool own )
+{
+	std::vector<ObservePower> powers;
+	observeCollectPowers( powers, obj, owner, own );
+	char piece[ 256 ];
+	for (size_t i = 0; i < powers.size(); ++i)
+	{
+		const ObservePower &power = powers[ i ];
+		snprintf( piece, sizeof( piece ), "%s{\"name\":\"%s\",\"ready\":%s,\"readyFrame\":%u,\"percent\":%.3f%s}",
+							i ? "," : ",\"powers\":[", power.name.str(), power.ready ? "true" : "false", power.readyFrame, power.percent,
+							power.disabled ? ",\"disabled\":true" : "" );
+		out += piece;
+	}
+	if (!powers.empty())
+		out += "]";
+}
+
+/* Every superweapon countdown the game shows every player, whoever owns it and whatever the fog: the
+	 rule InGameUI::addSuperweapon and the timer loop in InGameUI::draw apply (a PublicTimer power on a
+	 finished structure, its science held, not refused by Pro Rules or the superweapon setting, a shared
+	 power once a player), read from the objects since that list is the client's.  No id and no position,
+	 because the countdown shows neither.  A timer a map script hid lives only in the client's list and
+	 is still listed. */
+static void observeAppendPublicTimers( std::string &out )
+{
+	out += ",\"publicTimers\":[";
+	std::set< std::pair<Int, const SpecialPowerTemplate *> > sharedListed;	// membership only; the order is the object list's
+	char piece[ 256 ];
+	Int listed = 0;
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		const Player *owner = obj->getControllingPlayer();
+		if (owner == NULL || obj->isEffectivelyDead() || !obj->isKindOf( KINDOF_STRUCTURE )
+				|| obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ))
+			continue;
+		for (BehaviorModule **module = obj->getBehaviorModules(); *module; ++module)
+		{
+			SpecialPowerModuleInterface *power = (*module)->getSpecialPower();
+			const SpecialPowerTemplate *tmpl = power ? power->getSpecialPowerTemplate() : NULL;
+			if (tmpl == NULL || !tmpl->hasPublicTimer() || ProRulesRefuseSpecialPower( owner, tmpl->getSpecialPowerType() ))
+				continue;
+			if (tmpl->getRequiredScience() != SCIENCE_INVALID && !owner->hasScience( tmpl->getRequiredScience() ))
+				continue;
+			if (tmpl->isSharedNSync() && !sharedListed.insert( std::make_pair( owner->getPlayerIndex(), tmpl ) ).second)
+				continue;
+			Bool ready;
+			UnsignedInt readyFrame;
+			Real percent;
+			observePowerState( power, tmpl, owner, FALSE, powerSourceDisabled( obj, tmpl ), &ready, &readyFrame, &percent );
+			const Int ownerSlot = ThePlayerList->getSlotIndex( owner->getPlayerIndex() );
+			snprintf( piece, sizeof( piece ), "%s{\"owner\":%d,\"power\":\"%s\",\"readyFrame\":%u,\"percent\":%.3f}",
+								listed ? "," : "", ownerSlot < 0 ? -1 : ownerSlot, tmpl->getName().str(), readyFrame, percent );
+			out += piece;
+			++listed;
+		}
+	}
+	out += "]";
+}
+
+/* The names of the upgrades done: the player's own (obj NULL) or one object's. */
+static void observeCollectUpgrades( std::vector<const char *> &names, const Player *player, const Object *obj )
+{
+	names.clear();
+	for (UpgradeTemplate *tmpl = TheUpgradeCenter->firstUpgradeTemplate(); tmpl; tmpl = tmpl->friend_getNext())
+	{
+		const Bool done = obj ? tmpl->getUpgradeType() == UPGRADE_TYPE_OBJECT && obj->getObjectCompletedUpgradeMask().testForAny( tmpl->getUpgradeMask() )
+										: tmpl->getUpgradeType() == UPGRADE_TYPE_PLAYER && player->getCompletedUpgradeMask().testForAny( tmpl->getUpgradeMask() );
+		if (done)
+			names.push_back( tmpl->getUpgradeName().str() );
+	}
+}
+
+static void observeAppendUpgrades( std::string &out, const Player *player, const Object *obj )
+{
+	std::vector<const char *> names;
+	observeCollectUpgrades( names, player, obj );
+	out += ",\"upgrades\":[";
+	for (size_t i = 0; i < names.size(); ++i)
+	{
+		out += i ? ",\"" : "\"";
+		out += names[ i ];
+		out += "\"";
+	}
+	out += "]";
+}
+
+/* The seat's own sight, one character a partition cell: '0' shrouded (never seen, or shrouded again by
+	 a script or a shroud generator), '1' fogged (seen before, nobody looking now), '2' clear (in sight).
+	 PartitionCell::getShroudStatusForPlayer, the logic's per-player shroud level the CRC folds in, not
+	 the client's cached or "ever seen" answers.  Rows from the map's low y up, x fastest; cell (0,0)
+	 starts at the world's (0,0).  Packed, the same grid is a byte a cell, 0, 1 or 2, in section SHRD. */
+static void observeAppendShroud( std::string &out, Int playerIndex, ScenarioPackedReply *packed )
+{
+	const Int w = ThePartitionManager->getCellCountX();
+	const Int h = ThePartitionManager->getCellCountY();
+	char piece[ 128 ];
+	snprintf( piece, sizeof( piece ), ",\"shroud\":{\"cell\":%.0f,\"w\":%d,\"h\":%d%s", ThePartitionManager->getCellSize(), w, h,
+						packed ? "}" : ",\"data\":\"" );
+	out += piece;
+	const char zero = packed ? 0 : '0';
+	std::string grid;
+	std::string &cells = packed ? grid : out;
+	cells.reserve( cells.size() + w * h + 4 );
+	for (Int y = 0; y < h; ++y)
+	{
+		for (Int x = 0; x < w; ++x)
+		{
+			const CellShroudStatus status = ThePartitionManager->getCellAt( x, y )->getShroudStatusForPlayer( playerIndex );
+			cells += (char)(zero + (status == CELLSHROUD_CLEAR ? 2 : (status == CELLSHROUD_FOGGED ? 1 : 0)));
+		}
+	}
+	if (packed)
+		packed->sections.push_back( std::make_pair( std::string( "SHRD" ), grid ) );
+	else
+		out += "\"}";
+}
+
+/* The packed observe's tables, little-endian as every platform the game builds for.  UNIT is one 56-byte
+	 record a unit in the JSON's order; POWR, PROD and UPGR are a unit's powers, production queue and object
+	 upgrades, each record naming its unit by its row in UNIT, rows in order; every name is an index into
+	 STRS, the reply's own names, each ended by a zero byte. */
+struct PackedUnit
+{
+	UnsignedInt id;
+	UnsignedInt victim;
+	Real x, y, facing, vx, vy, hp, hpMax, buildPercent;
+	UnsignedInt kindOf;			///< bit k is kindNames[k]
+	UnsignedShort name;			///< the template it shows
+	Short owner;						///< slot, -1 for the map's own side
+	UnsignedShort flags;		///< PACKED_UNIT_*
+	UnsignedByte health;		///< 0 to 100
+	UnsignedByte veterancy;
+	UnsignedByte ready;			///< 0 to 100
+	UnsignedByte unused[ 3 ];
+};
+static_assert( sizeof( PackedUnit ) == 56, "the packed unit record is 56 bytes" );
+
+enum
+{
+	PACKED_UNIT_BUILDER = 1,					///< bits 0-1 the kind: 0 unit, 1 builder, 2 structure
+	PACKED_UNIT_STRUCTURE = 2,
+	PACKED_UNIT_VISIBLE = 1 << 2,			///< else a snapshot
+	PACKED_UNIT_MOVING = 1 << 3,
+	PACKED_UNIT_BUILDING = 1 << 4,
+	PACKED_UNIT_DAMAGED = 1 << 5,			///< a snapshot below full health when last seen
+	PACKED_UNIT_READY = 1 << 6,				///< ready is sent
+	PACKED_UNIT_VICTIM = 1 << 7,			///< victim is sent
+	PACKED_UNIT_PRODUCING = 1 << 8,		///< a producing list is sent, maybe empty
+	PACKED_UNIT_UPGRADES = 1 << 9,		///< an upgrades list is sent
+};
+
+struct PackedPower
+{
+	UnsignedInt row;
+	UnsignedInt readyFrame;
+	Real percent;
+	UnsignedShort name;
+	UnsignedByte ready;
+	UnsignedByte disabled;
+};
+static_assert( sizeof( PackedPower ) == 16, "the packed power record is 16 bytes" );
+
+struct PackedEntry		///< a production queue entry, or an upgrade with percent 0
+{
+	UnsignedInt row;
+	Real percent;
+	UnsignedShort name;
+	UnsignedShort unused;
+};
+static_assert( sizeof( PackedEntry ) == 12, "the packed entry record is 12 bytes" );
+
+/* The reply's names, numbered in the order they first come up. */
+struct PackedNames
+{
+	std::map<std::string, UnsignedShort, std::less<> > index;
+	std::string table;
+
+	UnsignedShort of( const char *name )
+	{
+		std::map<std::string, UnsignedShort, std::less<> >::const_iterator found = index.find( name );
+		if (found != index.end())
+			return found->second;
+		const UnsignedShort next = (UnsignedShort)index.size();
+		index[ name ] = next;
+		table += name;
+		table += '\0';
+		return next;
+	}
+};
+
+template <class Record> static void packRecord( std::string &out, const Record &record )
+{
+	out.append( (const char *)&record, sizeof( record ) );
+}
+
+/* The KindOf flags observe names, the ones a player sorts the field by. */
+static const struct { KindOfType kind; const char *name; } OBSERVE_KINDS[] =
+{
+	{ KINDOF_INFANTRY, "INFANTRY" }, { KINDOF_VEHICLE, "VEHICLE" }, { KINDOF_AIRCRAFT, "AIRCRAFT" },
+	{ KINDOF_STRUCTURE, "STRUCTURE" }, { KINDOF_DOZER, "DOZER" }, { KINDOF_HARVESTER, "HARVESTER" },
+	{ KINDOF_COMMANDCENTER, "COMMANDCENTER" }, { KINDOF_FS_FACTORY, "FS_FACTORY" }, { KINDOF_FS_BARRACKS, "FS_BARRACKS" },
+	{ KINDOF_FS_WARFACTORY, "FS_WARFACTORY" }, { KINDOF_FS_AIRFIELD, "FS_AIRFIELD" }, { KINDOF_FS_POWER, "FS_POWER" },
+	{ KINDOF_POWERED, "POWERED" }, { KINDOF_FS_BASE_DEFENSE, "FS_BASE_DEFENSE" }, { KINDOF_FS_SUPERWEAPON, "FS_SUPERWEAPON" },
+	{ KINDOF_TRANSPORT, "TRANSPORT" }, { KINDOF_HERO, "HERO" },
+};
+
+Bool ScenarioDrill_describeVisible( Int slot, Int maxObjects, std::string *members, ScenarioPackedReply *packed )
+{
+	Player *player = findPlayerForSlot( slot );
+	if (player == NULL || slot == SCENARIO_CIVILIAN_SLOT)
+		return FALSE;
+	const Int me = player->getPlayerIndex();
+
+	char piece[ 512 ];
+	// the clock, so frames read as seconds: wall seconds and game seconds at this match's speed
+	snprintf( piece, sizeof( piece ), "\"fps\":%d,\"gameFps\":%d,\"player\":{\"money\":%u,\"power\":{\"produced\":%d,\"consumed\":%d},\"rank\":%d,\"skillPoints\":%d,\"sciences\":[",
+						(Int)LOGICFRAMES_PER_SECOND, (Int)LOGICFRAMES_PER_GAME_SECOND, player->getMoney()->countMoney(),
+						player->getEnergy()->getProduction(), player->getEnergy()->getConsumption(), player->getRankLevel(),
+						player->getSciencePurchasePoints() );
+	std::string out( piece );
+	const ScienceVec &sciences = player->getSciences();
+	for (ScienceVec::const_iterator it = sciences.begin(); it != sciences.end(); ++it)
+	{
+		snprintf( piece, sizeof( piece ), "%s\"%s\"", it == sciences.begin() ? "" : ",", TheScienceStore->getInternalNameForScience( *it ).str() );
+		out += piece;
+	}
+	out += "]";
+	observeAppendUpgrades( out, player, NULL );
+	// every seat, with what the score screen shows anybody: the side, the standing toward this seat, out or not
+	out += "},\"players\":[";
+	Int seats = 0;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		const Int seat = ThePlayerList->getSlotIndex( i );
+		Player *other = ThePlayerList->getNthPlayer( i );
+		if (seat < 0 || other == NULL)
+			continue;
+		const char *relation = "self";
+		if (other != player)
+		{
+			const Relationship standing = player->getRelationship( other->getDefaultTeam() );
+			relation = standing == ALLIES ? "ally" : (standing == ENEMIES ? "enemy" : "neutral");
+		}
+		snprintf( piece, sizeof( piece ), "%s{\"slot\":%d,\"side\":\"%s\",\"relation\":\"%s\",\"defeated\":%s}", seats ? "," : "", seat,
+							other->getSide().str(), relation, TheVictoryConditions->hasSinglePlayerBeenDefeated( other ) ? "true" : "false" );
+		out += piece;
+		++seats;
+	}
+	out += "]";
+	observeAppendPublicTimers( out );
+	if (!packed)
+		out += ",\"units\":[";
+	PackedNames names;
+	std::string unitTable, powerTable, producingTable, upgradeTable;
+	std::vector<ObservePower> powers;
+	std::vector<const char *> upgrades;
+	Int count = 0;
+	Bool truncated = FALSE;
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->isEffectivelyDead() || obj->getTemplate() == NULL)
+			continue;
+		if (!(obj->isKindOf( KINDOF_STRUCTURE ) || obj->isKindOf( KINDOF_INFANTRY ) || obj->isKindOf( KINDOF_VEHICLE )
+					|| obj->isKindOf( KINDOF_AIRCRAFT )) || obj->isKindOf( KINDOF_PROJECTILE ) || obj->isKindOf( KINDOF_INERT ))
+			continue;
+
+		const Player *owner = obj->getControllingPlayer();
+		const ThingTemplate *shown = obj->getTemplate();
+		const Player *shownOwner = owner;
+		Bool visible = TRUE;
+		Bool damagedWhenSeen = FALSE;	// a snapshot's memory: not at full health when it was last in sight
+		if (owner != player)
+		{
+			// carried inside something: what the observer sees is the carrier
+			PartitionData *partition = obj->friend_getPartitionData();
+			if (partition == NULL || !observeHowShown( obj, player, &shown, &shownOwner ))
+				continue;
+			// the drawing's own answer, read without the cache, "ever seen" or ghost writes getShroudedStatus makes
+			const ObjectShroudStatus status = obj->isKindOf( KINDOF_ALWAYS_VISIBLE ) ? OBJECTSHROUD_CLEAR : partition->peekShroudedStatus( me );
+			visible = status == OBJECTSHROUD_CLEAR || status == OBJECTSHROUD_PARTIAL_CLEAR;
+			if (!visible)
+			{
+				// a structure the logic remembers this player seeing, or a neutral one the fog shows from
+				// the start; anything else out of sight is unknown
+				if (obj->isUnknownTo( me ))
+					continue;
+				const ObjectSeenState *seen = obj->getSeenStateFor( me );
+				if (seen)
+				{
+					damagedWhenSeen = !seen->atFullHealth;
+					const Team *seenTeam = TheTeamFactory->findTeamByID( seen->teamID );
+					if (seen->apparentPlayerIndex != ObjectSeenState::NO_APPARENT_PLAYER)
+						shownOwner = ThePlayerList->getNthPlayer( seen->apparentPlayerIndex );
+					else if (seenTeam)
+						shownOwner = seenTeam->getControllingPlayer();
+				}
+			}
+			else
+			{
+				// a garrison that hides its occupants shows the owner it pretends to
+				const ContainModuleInterface *contain = obj->getContain();
+				const Player *apparent = contain ? contain->getApparentControllingPlayer( player ) : NULL;
+				if (apparent)
+					shownOwner = apparent;
+			}
+		}
+
+		if (count >= maxObjects)
+		{
+			truncated = TRUE;
+			continue;
+		}
+
+		const Bool structure = obj->isKindOf( KINDOF_STRUCTURE );
+		AIUpdateInterface *ai = obj->getAI();
+		const Bool builder = !structure && ai && ai->getDozerAIInterface();
+		const Int ownerSlot = shownOwner ? ThePlayerList->getSlotIndex( shownOwner->getPlayerIndex() ) : -1;
+		if (packed)
+		{
+			// the same fields as the JSON below, as one record and its side tables
+			PackedUnit unit;
+			memset( &unit, 0, sizeof( unit ) );
+			unit.id = (UnsignedInt)obj->getID();
+			unit.name = names.of( shown->getName().str() );
+			unit.owner = (Short)(ownerSlot < 0 ? -1 : ownerSlot);
+			unit.x = obj->getPosition()->x;
+			unit.y = obj->getPosition()->y;
+			unit.flags = (UnsignedShort)(structure ? PACKED_UNIT_STRUCTURE : (builder ? PACKED_UNIT_BUILDER : 0));
+			const UnsignedInt row = (UnsignedInt)count;
+			if (visible)
+			{
+				const BodyModuleInterface *body = obj->getBodyModule();
+				const Real maxHealth = body ? body->getMaxHealth() : 0.0f;
+				Int health = maxHealth > 0.0f ? (Int)(100.0f * body->getHealth() / maxHealth + 0.5f) : 100;
+				unit.health = (UnsignedByte)(health < 0 ? 0 : (health > 100 ? 100 : health));
+				const PhysicsBehavior *physics = obj->getPhysics();
+				const Coord3D *velocity = physics ? physics->getVelocity() : NULL;
+				unit.facing = obj->getOrientation();
+				unit.vx = velocity ? velocity->x : 0.0f;
+				unit.vy = velocity ? velocity->y : 0.0f;
+				unit.flags |= PACKED_UNIT_VISIBLE | (ai && ai->isMoving() ? PACKED_UNIT_MOVING : 0);
+				if (obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ))
+				{
+					Real built = obj->getConstructionPercent() / 100.0f;
+					unit.buildPercent = built < 0.0f ? 0.0f : (built > 1.0f ? 1.0f : built);
+					unit.flags |= PACKED_UNIT_BUILDING;
+				}
+				unit.hp = body ? body->getHealth() : 0.0f;
+				unit.hpMax = maxHealth;
+				unit.veterancy = (UnsignedByte)obj->getVeterancyLevel();
+				for (Int k = 0; k < ARRAY_SIZE( OBSERVE_KINDS ); ++k)
+					if (shown->isKindOf( OBSERVE_KINDS[ k ].kind ))
+						unit.kindOf |= 1u << k;
+				observeCollectPowers( powers, obj, owner, owner == player );
+				for (size_t i = 0; i < powers.size(); ++i)
+				{
+					PackedPower record;
+					record.row = row;
+					record.readyFrame = powers[ i ].readyFrame;
+					record.percent = powers[ i ].percent;
+					record.name = names.of( powers[ i ].name.str() );
+					record.ready = powers[ i ].ready ? 1 : 0;
+					record.disabled = powers[ i ].disabled ? 1 : 0;
+					packRecord( powerTable, record );
+				}
+				const ProductionUpdateInterface *queue = owner == player && structure ? obj->getProductionUpdateInterface() : NULL;
+				if (queue)
+				{
+					unit.flags |= PACKED_UNIT_PRODUCING;
+					for (const ProductionEntry *entry = queue->firstProduction(); entry; entry = queue->nextProduction( entry ))
+					{
+						PackedEntry record;
+						record.row = row;
+						record.percent = entry->getPercentComplete() / 100.0f;
+						record.name = names.of( entry->getProductionObject() ? entry->getProductionObject()->getName().str()
+							: (entry->getProductionUpgrade() ? entry->getProductionUpgrade()->getUpgradeName().str() : "") );
+						record.unused = 0;
+						packRecord( producingTable, record );
+					}
+				}
+				if (owner == player)
+				{
+					const Weapon *weapon = obj->getCurrentWeapon();
+					if (weapon)
+					{
+						Weapon::StatusPeek peek;
+						unit.ready = (UnsignedByte)(Int)(100.0f * weapon->getPercentReadyToFire() + 0.5f);
+						unit.flags |= PACKED_UNIT_READY;
+					}
+					if (ai)
+					{
+						const Object *victim = ai->getCurrentVictim();
+						unit.victim = victim ? (UnsignedInt)victim->getID() : 0;
+						unit.flags |= PACKED_UNIT_VICTIM;
+					}
+					if (obj->getObjectCompletedUpgradeMask().any())
+					{
+						unit.flags |= PACKED_UNIT_UPGRADES;
+						observeCollectUpgrades( upgrades, player, obj );
+						for (size_t i = 0; i < upgrades.size(); ++i)
+						{
+							PackedEntry record;
+							record.row = row;
+							record.percent = 0.0f;
+							record.name = names.of( upgrades[ i ] );
+							record.unused = 0;
+							packRecord( upgradeTable, record );
+						}
+					}
+				}
+			}
+			else if (damagedWhenSeen)
+				unit.flags |= PACKED_UNIT_DAMAGED;
+			packRecord( unitTable, unit );
+			++count;
+			continue;
+		}
+		snprintf( piece, sizeof( piece ), "%s{\"id\":%d,\"template\":\"%s\",\"owner\":%d,\"x\":%.0f,\"y\":%.0f,\"kind\":\"%s\",\"vis\":\"%s\"",
+							count ? "," : "", obj->getID(), shown->getName().str(), ownerSlot < 0 ? -1 : ownerSlot, obj->getPosition()->x,
+							obj->getPosition()->y, structure ? "structure" : (builder ? "builder" : "unit"), visible ? "visible" : "snapshot" );
+		out += piece;
+		if (visible)
+		{
+			const BodyModuleInterface *body = obj->getBodyModule();
+			const Real maxHealth = body ? body->getMaxHealth() : 0.0f;
+			Int health = maxHealth > 0.0f ? (Int)(100.0f * body->getHealth() / maxHealth + 0.5f) : 100;
+			health = health < 0 ? 0 : (health > 100 ? 100 : health);
+			const PhysicsBehavior *physics = obj->getPhysics();
+			const Coord3D *velocity = physics ? physics->getVelocity() : NULL;
+			snprintf( piece, sizeof( piece ), ",\"health\":%d,\"facing\":%.3f,\"vx\":%.3f,\"vy\":%.3f,\"moving\":%d", health,
+								obj->getOrientation(), velocity ? velocity->x : 0.0f, velocity ? velocity->y : 0.0f, ai && ai->isMoving() ? 1 : 0 );
+			out += piece;
+			// scaffolding is drawn for anyone who sees it, a site a dozer has only placed included (it is an object at 0)
+			if (obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ))
+			{
+				Real built = obj->getConstructionPercent() / 100.0f;
+				built = built < 0.0f ? 0.0f : (built > 1.0f ? 1.0f : built);
+				snprintf( piece, sizeof( piece ), ",\"building\":true,\"buildPercent\":%.3f", built );
+				out += piece;
+			}
+			else
+				out += ",\"building\":false";
+			snprintf( piece, sizeof( piece ), ",\"hp\":%.2f,\"hpMax\":%.2f,\"veterancy\":%d,\"kindOf\":[", body ? body->getHealth() : 0.0f, maxHealth,
+								(Int)obj->getVeterancyLevel() );
+			out += piece;
+			Int kinds = 0;
+			for (Int k = 0; k < ARRAY_SIZE( OBSERVE_KINDS ); ++k)
+			{
+				// the template it shows, so a disguise keeps its secret
+				if (!shown->isKindOf( OBSERVE_KINDS[ k ].kind ))
+					continue;
+				snprintf( piece, sizeof( piece ), "%s\"%s\"", kinds ? "," : "", OBSERVE_KINDS[ k ].name );
+				out += piece;
+				++kinds;
+			}
+			out += "]";
+			observeAppendPowers( out, obj, owner, owner == player );
+			if (owner == player && structure)
+			{
+				const ProductionUpdateInterface *queue = obj->getProductionUpdateInterface();
+				if (queue)
+				{
+					out += ",\"producing\":[";
+					Int entries = 0;
+					for (const ProductionEntry *entry = queue->firstProduction(); entry; entry = queue->nextProduction( entry ))
+					{
+						const char *name = entry->getProductionObject() ? entry->getProductionObject()->getName().str()
+														 : (entry->getProductionUpgrade() ? entry->getProductionUpgrade()->getUpgradeName().str() : "");
+						snprintf( piece, sizeof( piece ), "%s{\"name\":\"%s\",\"percent\":%.3f}", entries ? "," : "", name,
+											entry->getPercentComplete() / 100.0f );
+						out += piece;
+						++entries;
+					}
+					out += "]";
+				}
+			}
+			if (owner == player)
+			{
+				const Weapon *weapon = obj->getCurrentWeapon();
+				if (weapon)
+				{
+					Weapon::StatusPeek peek;
+					snprintf( piece, sizeof( piece ), ",\"ready\":%d", (Int)(100.0f * weapon->getPercentReadyToFire() + 0.5f) );
+					out += piece;
+				}
+				if (ai)
+				{
+					const Object *victim = ai->getCurrentVictim();
+					snprintf( piece, sizeof( piece ), ",\"victim\":%d", victim ? (Int)victim->getID() : 0 );
+					out += piece;
+				}
+				if (obj->getObjectCompletedUpgradeMask().any())
+					observeAppendUpgrades( out, player, obj );
+			}
+		}
+		else
+			out += damagedWhenSeen ? ",\"damaged\":true" : ",\"damaged\":false";
+		out += "}";
+		++count;
+	}
+
+	snprintf( piece, sizeof( piece ), "%s,\"count\":%d,\"truncated\":%s", packed ? "" : "]", count, truncated ? "true" : "false" );
+	out += piece;
+	if (packed)
+	{
+		out += ",\"kindNames\":[";
+		for (Int k = 0; k < ARRAY_SIZE( OBSERVE_KINDS ); ++k)
+		{
+			out += k ? ",\"" : "\"";
+			out += OBSERVE_KINDS[ k ].name;
+			out += "\"";
+		}
+		out += "]";
+		packed->sections.push_back( std::make_pair( std::string( "UNIT" ), unitTable ) );
+		packed->sections.push_back( std::make_pair( std::string( "STRS" ), names.table ) );
+		packed->sections.push_back( std::make_pair( std::string( "POWR" ), powerTable ) );
+		packed->sections.push_back( std::make_pair( std::string( "PROD" ), producingTable ) );
+		packed->sections.push_back( std::make_pair( std::string( "UPGR" ), upgradeTable ) );
+	}
+	observeAppendShroud( out, me, packed );
+	members->swap( out );
+	return TRUE;
+}
+
+/* -control's mapinfo: what does not change in a match, asked once.  Every grid is one string, rows from
+	 the map's low y up, x fastest, on the pathfinder's cells (PATHFIND_CELL_SIZE_F world units, cell (0,0)
+	 at the world's (0,0), the heightmap's own spacing). */
+Bool ScenarioDrill_describeMap( std::string *members, ScenarioPackedReply *packed )
+{
+	if (TheAI == NULL || TheAI->pathfinder() == NULL || TheTerrainLogic == NULL)
+		return FALSE;
+	Pathfinder *pathfinder = TheAI->pathfinder();
+	const ICoord2D *last = pathfinder->getExtent();
+	const Int cols = last->x + 1;
+	const Int rows = last->y + 1;
+	Region3D playable, withBorder;
+	TheTerrainLogic->getExtent( &playable );
+	TheTerrainLogic->getExtentIncludingBorder( &withBorder );
+
+	std::string out( "\"map\":\"" );
+	for (const char *c = TheGlobalData->m_mapName.str(); *c; ++c)
+	{
+		if (*c == '\\' || *c == '"')
+			out += '\\';
+		out += *c;
+	}
+	char piece[ 512 ];
+	snprintf( piece, sizeof( piece ), "\",\"x0\":%.0f,\"y0\":%.0f,\"width\":%.0f,\"height\":%.0f,\"border\":%.0f,\"cell\":%.0f,\"cols\":%d,\"rows\":%d,\"heightScale\":%.4f",
+						playable.lo.x, playable.lo.y, playable.width(), playable.height(), -withBorder.lo.x, PATHFIND_CELL_SIZE_F, cols, rows,
+						MAP_HEIGHT_SCALE );
+	out += piece;
+
+	// each seat's start in seat order (null where the seat has none), then every start the map has
+	out += ",\"startPositions\":[";
+	Int maxSeat = -1;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		maxSeat = max( maxSeat, ThePlayerList->getSlotIndex( i ) );
+	AsciiString waypointName;
+	for (Int seat = 0; seat <= maxSeat; ++seat)
+	{
+		Player *player = findPlayerForSlot( seat );
+		const Waypoint *start = NULL;
+		if (player)
+		{
+			waypointName.format( "Player_%d_Start", player->getMpStartIndex() + 1 );
+			start = TheTerrainLogic->getWaypointByName( waypointName );
+		}
+		if (start)
+			snprintf( piece, sizeof( piece ), "%s[%.0f,%.0f]", seat ? "," : "", start->getLocation()->x, start->getLocation()->y );
+		else
+			snprintf( piece, sizeof( piece ), "%snull", seat ? "," : "" );
+		out += piece;
+	}
+	out += "],\"mapStarts\":[";
+	for (Int n = 1; ; ++n)
+	{
+		waypointName.format( "Player_%d_Start", n );
+		const Waypoint *start = TheTerrainLogic->getWaypointByName( waypointName );
+		if (start == NULL)
+			break;
+		snprintf( piece, sizeof( piece ), "%s[%.0f,%.0f]", n > 1 ? "," : "", start->getLocation()->x, start->getLocation()->y );
+		out += piece;
+	}
+	out += "]";
+
+	/* pathing: the ground cell's PathfindCell::CellType as a digit, now: 0 clear, 1 water, 2 cliff, 3 rubble,
+		 4 structure, 5 impassable bridge piece, 6 impassable.  A ground unit crosses 0 and 3.
+		 buildable: '1' where the terrain lets a foundation stand, by construct's per-sample test
+		 (checkSampleBuildLocation): not water, cliff or impassable, no tile that restricts construction, off
+		 the map's edge margin, and the cell's four corners within AllowedHeightVariationForBuilding.  A
+		 footprint wider than a cell can still fail on flatness, and objects are not in it (buildspot is).
+		 elevation: the terrain height at each cell's low corner, a heightmap point, as two hex digits, the
+		 height being that number times heightScale.
+		 Packed, GRID is a byte a cell, the pathing type in bits 0-2 and buildable in bit 3, and ELEV a byte a
+		 cell, the height level. */
+	const Int cells = cols * rows;
+	std::string pathing, buildable, elevation, grid, levels;
+	if (packed)
+	{
+		grid.reserve( cells );
+		levels.reserve( cells );
+	}
+	else
+	{
+		pathing.reserve( cells );
+		buildable.reserve( cells );
+		elevation.reserve( 2 * cells );
+	}
+	static const char HEX[] = "0123456789abcdef";
+	const Real margin = TheGlobalData->m_MinDistFromEdgeOfMapForBuild;
+	for (Int y = 0; y < rows; ++y)
+	{
+		for (Int x = 0; x < cols; ++x)
+		{
+			const PathfindCell *cell = pathfinder->getCell( LAYER_GROUND, x, y );
+			const Int type = cell ? (Int)cell->getType() : (Int)PathfindCell::CELL_IMPASSABLE;
+
+			const Real wx = x * PATHFIND_CELL_SIZE_F, wy = y * PATHFIND_CELL_SIZE_F;
+			const Real z = TheTerrainLogic->getGroundHeight( wx, wy );
+			Int level = REAL_TO_INT_FLOOR( z / MAP_HEIGHT_SCALE + 0.5f );
+			level = level < 0 ? 0 : (level > 255 ? 255 : level);
+			if (packed)
+				levels += (char)level;
+			else
+			{
+				pathing += (char)('0' + type);
+				elevation += HEX[ level >> 4 ];
+				elevation += HEX[ level & 15 ];
+			}
+
+			Bool ok = type != PathfindCell::CELL_WATER && type != PathfindCell::CELL_CLIFF && type != PathfindCell::CELL_IMPASSABLE
+				&& wx >= playable.lo.x + margin && wx + PATHFIND_CELL_SIZE_F <= playable.hi.x - margin
+				&& wy >= playable.lo.y + margin && wy + PATHFIND_CELL_SIZE_F <= playable.hi.y - margin;
+			if (ok)
+			{
+				TerrainType *tile = TheTerrainVisual ? TheTerrainVisual->getTerrainTile( wx + 0.5f * PATHFIND_CELL_SIZE_F, wy + 0.5f * PATHFIND_CELL_SIZE_F ) : NULL;
+				Real lo = z, hi = z;
+				for (Int corner = 1; corner < 4; ++corner)
+				{
+					const Real cz = TheTerrainLogic->getGroundHeight( wx + (corner & 1) * PATHFIND_CELL_SIZE_F, wy + (corner >> 1) * PATHFIND_CELL_SIZE_F );
+					lo = min( lo, cz );
+					hi = max( hi, cz );
+				}
+				ok = (tile == NULL || !tile->getRestrictConstruction()) && hi - lo <= TheGlobalData->m_allowedHeightVariationForBuilding;
+			}
+			if (packed)
+				grid += (char)(type | (ok ? 8 : 0));
+			else
+				buildable += ok ? '1' : '0';
+		}
+	}
+	if (packed)
+	{
+		packed->sections.push_back( std::make_pair( std::string( "GRID" ), grid ) );
+		packed->sections.push_back( std::make_pair( std::string( "ELEV" ), levels ) );
+	}
+	else
+		out += ",\"pathing\":\"" + pathing + "\",\"buildable\":\"" + buildable + "\",\"elevation\":\"" + elevation + "\"";
 	members->swap( out );
 	return TRUE;
 }
@@ -3827,4 +4652,705 @@ Bool ScenarioDrill_findBuildSpot( Int slot, const AsciiString &templateName, Rea
 	if (!ok)
 		why->format( "no legal spot for %s within %.0f of (%.0f,%.0f)", build->getName().str(), radius, x, y );
 	return ok;
+}
+
+// ------------------------------------------------------------------------------------------------
+// -control's cmd: a seat's orders as the messages its own clicks would make
+// ------------------------------------------------------------------------------------------------
+//
+// Everything else the socket orders acts on the world from inside a frame, outside the command
+// stream.  cmd builds the GameMessages a player's selection and clicks put on TheCommandList, stamped
+// with the seat's player index, and ControlServer appends them in the next logic frame: the recorder
+// writes them down, a replay plays them back, and the dispatcher checks them as it checks anyone's.
+// The checks made here are the ones that live only in the interface (which buttons an object has, a
+// placement's path and revealed ground, a power's countdown, only clicking on what the seat can see),
+// and the dispatcher's own, repeated only so a refusal comes back in words.  Nothing here writes logic
+// state: it runs on the render pass, where a write would be this machine's alone.
+
+typedef std::vector<GameMessage *> CmdMessages;
+
+static GameMessage *cmdAppend( CmdMessages *out, GameMessage::Type type, const Player *player )
+{
+	GameMessage *msg = newInstance( GameMessage )( type );
+	msg->friend_setPlayerIndex( player->getPlayerIndex() );
+	out->push_back( msg );
+	return msg;
+}
+
+/** "#12,40" or "12": object ids, digits only and at most nine each (no strtoul: its long differs). */
+static Bool cmdParseIds( const AsciiString &token, std::vector<ObjectID> *ids )
+{
+	const char *at = token.str();
+	if (*at == SCENARIO_COMMENT_CHAR)
+		++at;
+	for (;;)
+	{
+		Int id = 0, digits = 0;
+		for (; *at >= '0' && *at <= '9'; ++at)
+		{
+			if (++digits > 9)
+				return FALSE;
+			id = id * 10 + (*at - '0');
+		}
+		if (digits == 0)
+			return FALSE;
+		ids->push_back( (ObjectID)id );
+		if (*at == 0)
+			return TRUE;
+		if (*at != ',')
+			return FALSE;
+		++at;
+	}
+}
+
+static Bool cmdParseReal( const AsciiString &token, Real *value )
+{
+	char *end = NULL;
+	const double read = strtod( token.str(), &end );
+	if (token.isEmpty() || end == NULL || *end != 0)
+		return FALSE;
+	*value = (Real)read;
+	return TRUE;
+}
+
+/** A point on the ground the seat could click: inside the playable area. */
+static Bool cmdParsePoint( const AsciiString &xToken, const AsciiString &yToken, Coord3D *pos, AsciiString *why )
+{
+	if (!cmdParseReal( xToken, &pos->x ) || !cmdParseReal( yToken, &pos->y ))
+	{
+		why->format( "%s %s is not a point", xToken.str(), yToken.str() );
+		return FALSE;
+	}
+	Region3D extent;
+	TheTerrainLogic->getExtent( &extent );
+	if (pos->x < extent.lo.x || pos->x > extent.hi.x || pos->y < extent.lo.y || pos->y > extent.hi.y)
+	{
+		why->format( "(%.0f,%.0f) is off the map", pos->x, pos->y );
+		return FALSE;
+	}
+	pos->z = TheTerrainLogic->getGroundHeight( pos->x, pos->y );
+	return TRUE;
+}
+
+/** The seat's own living object by id, one it could have selected; NULL with why set otherwise. */
+static Object *cmdOwnObject( const Player *player, ObjectID id, AsciiString *why )
+{
+	Object *obj = TheGameLogic->findObjectByID( id );
+	if (obj == NULL || obj->isEffectivelyDead())
+		why->format( "no living object %d", (Int)id );
+	else if (obj->getControllingPlayer() != player)
+		why->format( "%s %d is not the seat's", obj->getTemplate()->getName().str(), (Int)id );
+	else if (!obj->isSelectable())
+		why->format( "%s %d cannot be selected", obj->getTemplate()->getName().str(), (Int)id );
+	else
+		return obj;
+	return NULL;
+}
+
+/** Someone's object the seat could click on: alive, and in its sight or remembered (Object::isUnknownTo,
+	  the rule the dispatcher's blind-order witness counts by). */
+static Object *cmdSeenObject( const Player *player, ObjectID id, AsciiString *why )
+{
+	Object *obj = TheGameLogic->findObjectByID( id );
+	if (obj == NULL || obj->isEffectivelyDead())
+		why->format( "no living object %d", (Int)id );
+	else if (obj->getControllingPlayer() != player && obj->isUnknownTo( player->getPlayerIndex() ))
+		why->format( "%s %d is out of the seat's sight", obj->getTemplate()->getName().str(), (Int)id );
+	else
+		return obj;
+	return NULL;
+}
+
+/** The units of a group order: every id the seat's, selectable and able to take an order. */
+static Bool cmdGatherUnits( const Player *player, const AsciiString &token, std::vector<ObjectID> *ids, AsciiString *why )
+{
+	if (!cmdParseIds( token, ids ))
+	{
+		why->format( "%s is not a list of ids (#12,40)", token.str() );
+		return FALSE;
+	}
+	for (size_t i = 0; i < ids->size(); ++i)
+	{
+		Object *obj = cmdOwnObject( player, (*ids)[ i ], why );
+		if (obj == NULL)
+			return FALSE;
+		if (obj->getAI() == NULL)
+		{
+			why->format( "%s %d takes no orders", obj->getTemplate()->getName().str(), (Int)obj->getID() );
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+/** What a click on units does first: the old selection goes and these become it, so an order whose
+	  units all died before its frame reaches nobody rather than whatever was selected before. */
+static void cmdSelect( CmdMessages *out, const Player *player, const std::vector<ObjectID> &ids )
+{
+	cmdAppend( out, GameMessage::MSG_DESTROY_SELECTED_GROUP, player );
+	GameMessage *msg = cmdAppend( out, GameMessage::MSG_CREATE_SELECTED_GROUP, player );
+	msg->appendBooleanArgument( TRUE );
+	for (size_t i = 0; i < ids.size(); ++i)
+		msg->appendObjectIDArgument( ids[ i ] );
+}
+
+/** The button that fires this power from the object: its own command set's, else a shortcut bar's, which
+	  fires the general's powers from wherever they live.  NULL when no button fires it. */
+static const CommandButton *cmdPowerButton( const Object *obj, const SpecialPowerTemplate *power )
+{
+	const CommandSet *set = TheCommandStore->findCommandSet( obj->getCommandSetString() );
+	for (Int i = 0; set != NULL && i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		const CommandButton *button = set->getCommandButton( i );
+		if (button && button->getSpecialPowerTemplate() == power && !BitTest( button->getOptions(), SCRIPT_ONLY ))
+			return button;
+	}
+	for (const CommandButton *button = TheCommandStore->getCommandButtons(); button; button = button->getNext())
+	{
+		if (button->getSpecialPowerTemplate() == power && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT
+				&& !BitTest( button->getOptions(), SCRIPT_ONLY ))
+			return button;
+	}
+	return NULL;
+}
+
+/** The order words after the slot, checked and turned into messages.  FALSE with why on a refusal. */
+static Bool cmdBuild( const Player *constPlayer, const AsciiString *tokens, Int count, Int slot, CmdMessages *out,
+											Int *queued, AsciiString *why )
+{
+	Player *player = const_cast<Player *>( constPlayer );
+	const AsciiString &order = tokens[ 0 ];
+	std::vector<ObjectID> ids;
+	Coord3D pos;
+	pos.zero();
+	*queued = 1;
+
+	// the group orders: a selection, then one message for all of it
+	const Bool isMove = order == "move", isAttackMove = order == "attackmove", isForceGround = order == "forceattack";
+	if (isMove || isAttackMove || isForceGround)
+	{
+		if (count != 4)
+		{
+			why->format( "%s <ids> <x> <y>", order.str() );
+			return FALSE;
+		}
+		if (!cmdGatherUnits( player, tokens[ 1 ], &ids, why ) || !cmdParsePoint( tokens[ 2 ], tokens[ 3 ], &pos, why ))
+			return FALSE;
+		cmdSelect( out, player, ids );
+		cmdAppend( out, isMove ? GameMessage::MSG_DO_MOVETO : isAttackMove ? GameMessage::MSG_DO_ATTACKMOVETO
+							 : GameMessage::MSG_DO_FORCE_ATTACK_GROUND, player )->appendLocationArgument( pos );
+		return TRUE;
+	}
+	if (order == "stop")
+	{
+		if (count != 2)
+		{
+			why->set( "stop <ids>" );
+			return FALSE;
+		}
+		if (!cmdGatherUnits( player, tokens[ 1 ], &ids, why ))
+			return FALSE;
+		cmdSelect( out, player, ids );
+		cmdAppend( out, GameMessage::MSG_DO_STOP, player );
+		return TRUE;
+	}
+	if (order == "attack" || order == "enter")
+	{
+		const Bool attack = order == "attack";
+		std::vector<ObjectID> target;
+		if (count != 3 || !cmdParseIds( tokens[ 2 ], &target ) || target.size() != 1)
+		{
+			why->format( "%s <ids> <%s>", order.str(), attack ? "targetId" : "containerId" );
+			return FALSE;
+		}
+		if (!cmdGatherUnits( player, tokens[ 1 ], &ids, why ))
+			return FALSE;
+		Object *goal = cmdSeenObject( player, target[ 0 ], why );
+		if (goal == NULL)
+			return FALSE;
+		if (attack && goal->getControllingPlayer() == player)
+		{
+			why->format( "%s %d is the seat's own: forceattack is the order for that", goal->getTemplate()->getName().str(), (Int)goal->getID() );
+			return FALSE;
+		}
+		if (!attack)
+		{
+			Bool fits = FALSE;
+			for (size_t i = 0; i < ids.size() && !fits; ++i)
+				fits = TheActionManager->canEnterObject( TheGameLogic->findObjectByID( ids[ i ] ), goal, CMD_FROM_PLAYER, CHECK_CAPACITY );
+			if (!fits)
+			{
+				why->format( "none of them can get into %s %d", goal->getTemplate()->getName().str(), (Int)goal->getID() );
+				return FALSE;
+			}
+		}
+		cmdSelect( out, player, ids );
+		GameMessage *msg = cmdAppend( out, attack ? GameMessage::MSG_DO_ATTACK_OBJECT : GameMessage::MSG_ENTER, player );
+		if (!attack)
+			msg->appendObjectIDArgument( INVALID_ID );	// the selection, as CommandXlat's enter sends it
+		msg->appendObjectIDArgument( goal->getID() );
+		return TRUE;
+	}
+	if (order == "dock")
+	{
+		// a right click on a supply pile or the seat's supply center with gatherers selected (CommandXlat's
+		// MSG_DOCK, offered only when every selected unit passes canDockAt)
+		std::vector<ObjectID> target;
+		if (count != 3 || !cmdParseIds( tokens[ 2 ], &target ) || target.size() != 1)
+		{
+			why->set( "dock <ids> <targetId>" );
+			return FALSE;
+		}
+		if (!cmdGatherUnits( player, tokens[ 1 ], &ids, why ))
+			return FALSE;
+		Object *goal = cmdSeenObject( player, target[ 0 ], why );
+		if (goal == NULL)
+			return FALSE;
+		for (size_t i = 0; i < ids.size(); ++i)
+		{
+			const Object *unit = TheGameLogic->findObjectByID( ids[ i ] );
+			if (!TheActionManager->canDockAt( unit, goal, CMD_FROM_PLAYER ))
+			{
+				why->format( "%s %d cannot dock at %s %d", unit->getTemplate()->getName().str(), (Int)unit->getID(),
+										 goal->getTemplate()->getName().str(), (Int)goal->getID() );
+				return FALSE;
+			}
+		}
+		cmdSelect( out, player, ids );
+		cmdAppend( out, GameMessage::MSG_DOCK, player )->appendObjectIDArgument( goal->getID() );
+		return TRUE;
+	}
+	if (order == "guard")
+	{
+		if (count != 3 && count != 4)
+		{
+			why->set( "guard <ids> <x> <y> | guard <ids> #<targetId>" );
+			return FALSE;
+		}
+		if (!cmdGatherUnits( player, tokens[ 1 ], &ids, why ))
+			return FALSE;
+		if (count == 3)
+		{
+			std::vector<ObjectID> target;
+			if (tokens[ 2 ].str()[ 0 ] != SCENARIO_COMMENT_CHAR || !cmdParseIds( tokens[ 2 ], &target ) || target.size() != 1)
+			{
+				why->set( "guard <ids> #<targetId>" );
+				return FALSE;
+			}
+			Object *goal = cmdSeenObject( player, target[ 0 ], why );
+			if (goal == NULL)
+				return FALSE;
+			cmdSelect( out, player, ids );
+			GameMessage *msg = cmdAppend( out, GameMessage::MSG_DO_GUARD_OBJECT, player );
+			msg->appendObjectIDArgument( goal->getID() );
+			msg->appendIntegerArgument( GUARDMODE_NORMAL );
+			return TRUE;
+		}
+		if (!cmdParsePoint( tokens[ 2 ], tokens[ 3 ], &pos, why ))
+			return FALSE;
+		cmdSelect( out, player, ids );
+		GameMessage *msg = cmdAppend( out, GameMessage::MSG_DO_GUARD_POSITION, player );
+		msg->appendLocationArgument( pos );
+		msg->appendIntegerArgument( GUARDMODE_NORMAL );
+		return TRUE;
+	}
+
+	// the rest name one object of the seat's, or none
+	if (order == "science")
+	{
+		if (count != 2)
+		{
+			why->set( "science <SCIENCE_Name>" );
+			return FALSE;
+		}
+		ScienceType science = SCIENCE_INVALID;
+		Int cost = 0;
+		*why = controlScienceRefusal( tokens[ 1 ], player, slot, &science, &cost );
+		if (why->isNotEmpty())
+			return FALSE;
+		cmdAppend( out, GameMessage::MSG_PURCHASE_SCIENCE, player )->appendIntegerArgument( TheScienceStore->getScienceMessageID( science ) );
+		return TRUE;
+	}
+	if (order == "sell")
+	{
+		if (count != 2)
+		{
+			why->set( "sell <id>" );
+			return FALSE;
+		}
+		Object *obj = NULL;
+		*why = controlSellRefusal( tokens[ 1 ].str(), player, slot, &obj );
+		if (why->isNotEmpty())
+			return FALSE;
+		cmdAppend( out, GameMessage::MSG_SELL, player )->appendObjectIDArgument( obj->getID() );
+		return TRUE;
+	}
+
+	static const char *const ONE_OBJECT_ORDERS[] = { "build", "train", "canceltrain", "upgrade", "cancelupgrade", "power",
+		"evacuate", "rally" };
+	Bool known = FALSE;
+	for (size_t i = 0; i < sizeof( ONE_OBJECT_ORDERS ) / sizeof( ONE_OBJECT_ORDERS[ 0 ] ); ++i)
+		known = known || order == ONE_OBJECT_ORDERS[ i ];
+	if (!known)
+	{
+		why->format( "no order %s: move attackmove attack forceattack stop guard dock build train canceltrain upgrade cancelupgrade power enter evacuate sell science rally", order.str() );
+		return FALSE;
+	}
+	if (count < 2 || !cmdParseIds( tokens[ 1 ], &ids ) || ids.size() != 1)
+	{
+		why->format( "%s wants one object id first", order.str() );
+		return FALSE;
+	}
+	Object *obj = cmdOwnObject( player, ids[ 0 ], why );
+	if (obj == NULL)
+		return FALSE;
+	const char *objName = obj->getTemplate()->getName().str();
+	const Int objId = (Int)obj->getID();
+	ProductionUpdateInterface *pu = obj->getProductionUpdateInterface();
+
+	if (order == "build")
+	{
+		Real angle = 0.0f;
+		if ((count != 5 && count != 6) || (count == 6 && !cmdParseReal( tokens[ 5 ], &angle )))
+		{
+			why->set( "build <dozerId> <Template> <x> <y> [angle in radians]" );
+			return FALSE;
+		}
+		const ThingTemplate *build = TheThingFactory->findTemplate( tokens[ 2 ], FALSE );
+		if (build == NULL)
+		{
+			why->format( "no template named %s", tokens[ 2 ].str() );
+			return FALSE;
+		}
+		if (controlDozerOf( obj ) == NULL)
+		{
+			why->format( "%s %d is no builder that can work now", objName, objId );
+			return FALSE;
+		}
+		if (!TheBuildAssistant->isPossibleToMakeUnit( obj, build ) || !TheBuildAssistant->offersPlayerBuildButton( obj, build ))
+		{
+			*why = controlRefusal( obj, build, CANMAKE_NO_PREREQ );
+			return FALSE;
+		}
+		const CanMakeType canMake = TheBuildAssistant->canMakeUnit( obj, build );
+		if (canMake != CANMAKE_OK)
+		{
+			*why = controlRefusal( obj, build, canMake );
+			return FALSE;
+		}
+		if (!cmdParsePoint( tokens[ 3 ], tokens[ 4 ], &pos, why ))
+			return FALSE;
+		const LegalBuildCode legal = TheBuildAssistant->isLocationLegalToBuild( &pos, build, angle, controlBuildFlags( player ), obj, NULL );
+		TheTerrainVisual->removeAllBibs();	// the check's red feedback, client only
+		if (legal != LBC_OK)
+		{
+			why->format( "illegal location (%.0f,%.0f): %s", pos.x, pos.y, controlLegalName( legal ) );
+			return FALSE;
+		}
+		// the sidebar's builder pick: the builder named after the fixed arguments, selected or not
+		GameMessage *msg = cmdAppend( out, GameMessage::MSG_DOZER_CONSTRUCT, player );
+		msg->appendIntegerArgument( build->getTemplateID() );
+		msg->appendLocationArgument( pos );
+		msg->appendRealArgument( angle );
+		msg->appendObjectIDArgument( obj->getID() );
+		return TRUE;
+	}
+	if (order == "train")
+	{
+		Int units = 1;
+		if ((count != 3 && count != 4) || (count == 4 && (!parseWholeNumber( tokens[ 3 ], &units ) || tokens[ 3 ].getLength() > 3)))
+		{
+			why->set( "train <factoryId> <Template> [count]" );
+			return FALSE;
+		}
+		const ThingTemplate *made = TheThingFactory->findTemplate( tokens[ 2 ], FALSE );
+		if (made == NULL)
+		{
+			why->format( "no template named %s", tokens[ 2 ].str() );
+			return FALSE;
+		}
+		if (pu == NULL)
+		{
+			why->format( "%s %d produces nothing", objName, objId );
+			return FALSE;
+		}
+		if (!TheBuildAssistant->offersPlayerBuildButton( obj, made ))
+		{
+			*why = controlRefusal( obj, made, CANMAKE_NO_PREREQ );
+			return FALSE;
+		}
+		const CanMakeType canMake = TheBuildAssistant->canMakeUnit( obj, made );
+		if (canMake != CANMAKE_OK)
+		{
+			*why = controlRefusal( obj, made, canMake );
+			return FALSE;
+		}
+		const Int room = (Int)pu->getMaxQueueEntries() - (Int)pu->getProductionCount();
+		if (units < 1 || units > room)
+		{
+			why->format( "%s %d has room for %d more in its queue, not %d", objName, objId, room, units );
+			return FALSE;
+		}
+		// the build button's click on a selected factory, once a unit of the batch
+		ids.push_back( obj->getID() );
+		cmdSelect( out, player, ids );
+		for (Int i = 0; i < units; ++i)
+		{
+			GameMessage *msg = cmdAppend( out, GameMessage::MSG_QUEUE_UNIT_CREATE, player );
+			msg->appendIntegerArgument( made->getTemplateID() );
+			msg->appendIntegerArgument( PRODUCTIONID_INVALID );
+			msg->appendObjectIDArgument( obj->getID() );
+		}
+		*queued = units;
+		return TRUE;
+	}
+	if (order == "canceltrain")
+	{
+		const ProductionEntry *last = NULL;
+		for (const ProductionEntry *entry = pu ? pu->firstProduction() : NULL; entry; entry = pu->nextProduction( entry ))
+		{
+			if (entry->getProductionType() == PRODUCTION_UNIT)
+				last = entry;
+		}
+		if (count != 2 || last == NULL)
+		{
+			why->format( count != 2 ? "canceltrain <factoryId>" : "%s %d is training nothing", objName, objId );
+			return FALSE;
+		}
+		// the production strip's cancel on the queue's last unit, the producer named
+		GameMessage *msg = cmdAppend( out, GameMessage::MSG_CANCEL_UNIT_CREATE, player );
+		msg->appendIntegerArgument( last->getProductionID() );
+		msg->appendObjectIDArgument( obj->getID() );
+		return TRUE;
+	}
+	if (order == "upgrade" || order == "cancelupgrade")
+	{
+		const Bool cancel = order == "cancelupgrade";
+		const UpgradeTemplate *upgrade = count == 3 ? TheUpgradeCenter->findUpgrade( tokens[ 2 ] ) : NULL;
+		if (upgrade == NULL)
+		{
+			if (count == 3)
+				why->format( "no upgrade named %s", tokens[ 2 ].str() );
+			else
+				why->format( "%s <objectId> <UpgradeName>", order.str() );
+			return FALSE;
+		}
+		const char *upgradeName = upgrade->getUpgradeName().str();
+		const Bool forPlayer = upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER;
+		if (pu == NULL)
+			why->format( "%s %d researches nothing", objName, objId );
+		else if (cancel)
+		{
+			if (!pu->isUpgradeInQueue( upgrade ))
+				why->format( "%s %d is not researching %s", objName, objId, upgradeName );
+		}
+		else if (obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ))
+			why->format( "%s %d is still under construction", objName, objId );
+		else if (!obj->canProduceUpgrade( upgrade ))
+			why->format( "%s %d has no button for %s", objName, objId, upgradeName );
+		else if (forPlayer ? player->hasUpgradeComplete( upgrade ) : obj->hasUpgrade( upgrade ))
+			why->format( "%s is already done", upgradeName );
+		else if (forPlayer ? player->hasUpgradeInProduction( upgrade ) : pu->isUpgradeInQueue( upgrade ))
+			why->format( "%s is already being researched", upgradeName );
+		else if (!forPlayer && !obj->affectedByUpgrade( upgrade ))
+			why->format( "%s does not apply to %s %d", upgradeName, objName, objId );
+		else if (!TheUpgradeCenter->canAffordUpgrade( player, upgrade, FALSE ))
+			why->format( "not enough money: %s costs %d, the player has %u", upgradeName, upgrade->calcCostToBuild( player ),
+									 player->getMoney()->countMoney() );
+		else if (pu->canQueueUpgrade( upgrade ) == CANMAKE_QUEUE_FULL)
+			why->format( "%s %d has a full production queue", objName, objId );
+		if (why->isNotEmpty())
+			return FALSE;
+		GameMessage *msg = cmdAppend( out, cancel ? GameMessage::MSG_CANCEL_UPGRADE : GameMessage::MSG_QUEUE_UPGRADE, player );
+		if (cancel)
+		{
+			msg->appendIntegerArgument( upgrade->getUpgradeNameKey() );
+			msg->appendObjectIDArgument( obj->getID() );
+		}
+		else
+		{
+			msg->appendObjectIDArgument( obj->getID() );
+			msg->appendIntegerArgument( upgrade->getUpgradeNameKey() );
+		}
+		return TRUE;
+	}
+	if (order == "power")
+	{
+		if (count < 3 || count > 5)
+		{
+			why->set( "power <objectId> <SpecialPower> [<x> <y> | #<targetId>]" );
+			return FALSE;
+		}
+		const SpecialPowerTemplate *power = TheSpecialPowerStore->findSpecialPowerTemplate( tokens[ 2 ] );
+		SpecialPowerModuleInterface *module = power ? obj->getSpecialPowerModule( power ) : NULL;
+		const CommandButton *button = module ? cmdPowerButton( obj, power ) : NULL;
+		const UnsignedInt options = button ? button->getOptions() : 0;
+		const Bool wantsObject = BitTest( options, COMMAND_OPTION_NEED_OBJECT_TARGET ) != 0;
+		const Bool wantsPoint = !wantsObject && BitTest( options, NEED_TARGET_POS ) != 0;
+		Bool ready = FALSE;
+		UnsignedInt readyFrame = 0;
+		Real percent = 0.0f;
+		const Bool disabled = module != NULL && powerSourceDisabled( obj, power );
+		if (module)
+			observePowerState( module, power, player, obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ), disabled, &ready, &readyFrame, &percent );
+		if (power == NULL)
+			why->format( "no special power named %s", tokens[ 2 ].str() );
+		else if (module == NULL)
+			why->format( "%s %d has no %s", objName, objId, tokens[ 2 ].str() );
+		else if (button == NULL)
+			why->format( "no button fires %s from %s %d", tokens[ 2 ].str(), objName, objId );
+		else if (power->getRequiredScience() != SCIENCE_INVALID && !player->hasScience( power->getRequiredScience() ))
+			why->format( "%s needs %s", tokens[ 2 ].str(), TheScienceStore->getInternalNameForScience( power->getRequiredScience() ).str() );
+		else if (OCLSpecialPower::findAirlift( obj, power ))
+			why->format( "%s is an airlift: its load is chosen on its panel", tokens[ 2 ].str() );
+		else if (obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ))
+			why->format( "%s %d is still under construction", objName, objId );
+		else if (disabled)
+		{
+			// the button's grey, named: every disable the object carries, and the seat's grid for underpowered
+			AsciiString kinds;
+			const DisabledMaskType flags = obj->getDisabledFlags();
+			for (Int t = 0; t < DISABLED_COUNT; ++t)
+			{
+				const char *name = flags.getBitNameIfSet( t );
+				if (name == NULL)
+					continue;
+				if (kinds.isNotEmpty())
+					kinds.concat( " " );
+				kinds.concat( name );
+			}
+			if (obj->testScriptStatusBit( OBJECT_STATUS_SCRIPT_DISABLED ) || obj->testScriptStatusBit( OBJECT_STATUS_SCRIPT_UNPOWERED ))
+				kinds.concat( kinds.isEmpty() ? "turned off by the map's script" : " and turned off by the map's script" );
+			why->format( "%s %d is disabled (%s; the seat makes %d power, draws %d)", objName, objId, kinds.str(),
+									 player->getEnergy()->getProduction(), player->getEnergy()->getConsumption() );
+		}
+		else if (!ready)
+			why->format( "%s is not ready: ready on frame %u", tokens[ 2 ].str(), readyFrame );
+		else if (wantsObject && (count != 4 || tokens[ 3 ].str()[ 0 ] != SCENARIO_COMMENT_CHAR))
+			why->format( "%s wants a target: power <objectId> %s #<targetId>", tokens[ 2 ].str(), tokens[ 2 ].str() );
+		else if (wantsPoint && count != 5)
+			why->format( "%s wants a point: power <objectId> %s <x> <y>", tokens[ 2 ].str(), tokens[ 2 ].str() );
+		else if (!wantsObject && !wantsPoint && count != 3)
+			why->format( "%s takes no target", tokens[ 2 ].str() );
+		if (why->isNotEmpty())
+			return FALSE;
+
+		/* The target checks below leave the source to the lines above (checkSourceRequirements FALSE): the
+			 action manager's own source check asks isReady, which starts a shared power's timer, a write to
+			 the logic from this render pass that no recording would carry. */
+		if (wantsObject)
+		{
+			std::vector<ObjectID> target;
+			Object *goal = cmdParseIds( tokens[ 3 ], &target ) && target.size() == 1 ? cmdSeenObject( player, target[ 0 ], why ) : NULL;
+			if (goal == NULL)
+			{
+				if (why->isEmpty())
+					why->format( "%s is not one id", tokens[ 3 ].str() );
+				return FALSE;
+			}
+			if (!TheActionManager->canDoSpecialPowerAtObject( obj, goal, CMD_FROM_PLAYER, power, options, FALSE ))
+			{
+				why->format( "%s cannot be used on %s %d", tokens[ 2 ].str(), goal->getTemplate()->getName().str(), (Int)goal->getID() );
+				return FALSE;
+			}
+			GameMessage *msg = cmdAppend( out, GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT, player );
+			msg->appendIntegerArgument( power->getID() );
+			msg->appendObjectIDArgument( goal->getID() );
+			msg->appendIntegerArgument( options );
+			msg->appendObjectIDArgument( obj->getID() );
+			return TRUE;
+		}
+		if (wantsPoint)
+		{
+			if (!cmdParsePoint( tokens[ 3 ], tokens[ 4 ], &pos, why ))
+				return FALSE;
+			if (!TheActionManager->canDoSpecialPowerAtLocation( obj, &pos, CMD_FROM_PLAYER, power, NULL, options, FALSE ))
+			{
+				why->format( "%s cannot be used at (%.0f,%.0f)", tokens[ 2 ].str(), pos.x, pos.y );
+				return FALSE;
+			}
+			GameMessage *msg = cmdAppend( out, GameMessage::MSG_DO_SPECIAL_POWER_AT_LOCATION, player );
+			msg->appendIntegerArgument( power->getID() );
+			msg->appendLocationArgument( pos );
+			msg->appendRealArgument( INVALID_ANGLE );
+			msg->appendObjectIDArgument( INVALID_ID );
+			msg->appendIntegerArgument( options );
+			msg->appendObjectIDArgument( obj->getID() );
+			return TRUE;
+		}
+		if (!TheActionManager->canDoSpecialPower( obj, power, CMD_FROM_PLAYER, options, FALSE ))
+		{
+			why->format( "%s cannot be used now", tokens[ 2 ].str() );
+			return FALSE;
+		}
+		GameMessage *msg = cmdAppend( out, GameMessage::MSG_DO_SPECIAL_POWER, player );
+		msg->appendIntegerArgument( power->getID() );
+		msg->appendIntegerArgument( options );
+		msg->appendObjectIDArgument( obj->getID() );
+		return TRUE;
+	}
+	if (order == "evacuate")
+	{
+		const ContainModuleInterface *contain = obj->getContain();
+		if (count != 2 || contain == NULL || contain->getContainCount() == 0)
+		{
+			why->format( count != 2 ? "evacuate <containerId>" : "%s %d carries nobody", objName, objId );
+			return FALSE;
+		}
+		// the Evacuate button with that one selected: it empties where it stands
+		cmdSelect( out, player, ids );
+		cmdAppend( out, GameMessage::MSG_EVACUATE, player );
+		return TRUE;
+	}
+
+	// rally
+	if (count != 4)
+	{
+		why->set( "rally <factoryId> <x> <y>" );
+		return FALSE;
+	}
+	if (!obj->isKindOf( KINDOF_AUTO_RALLYPOINT ))
+	{
+		why->format( "%s %d has no rally point", objName, objId );
+		return FALSE;
+	}
+	if (!cmdParsePoint( tokens[ 2 ], tokens[ 3 ], &pos, why ))
+		return FALSE;
+	GameMessage *msg = cmdAppend( out, GameMessage::MSG_SET_RALLY_POINT, player );
+	msg->appendObjectIDArgument( obj->getID() );
+	msg->appendLocationArgument( pos );
+	return TRUE;
+}
+
+Bool ScenarioDrill_playerCommand( const char *line, std::vector<GameMessage *> *messages, Int *queued, AsciiString *why )
+{
+	static const Int CMD_MAX_TOKENS = 8;
+	AsciiString tokens[ CMD_MAX_TOKENS ];
+	const Int count = tokenizeScenarioLine( line, tokens, CMD_MAX_TOKENS );
+	Int slot = 0;
+	if (count < 2 || count > CMD_MAX_TOKENS || !parseWholeNumber( tokens[ 0 ], &slot ) || tokens[ 0 ].getLength() > 2)
+	{
+		why->set( "cmd <slot> <order> ..." );
+		return FALSE;
+	}
+	Player *player = findPlayerForSlot( slot );
+	if (player == NULL)
+	{
+		why->format( "nobody is sitting in slot %d", slot );
+		return FALSE;
+	}
+
+	CmdMessages built;
+	*queued = 0;
+	if (!cmdBuild( player, tokens + 1, count - 1, slot, &built, queued, why ))
+	{
+		for (size_t i = 0; i < built.size(); ++i)
+			built[ i ]->deleteInstance();
+		DEBUG_LOG(("CONTROL: frame %u cmd %s refused: %s\n", TheGameLogic->getFrame(), line, why->str()));
+		return FALSE;
+	}
+	messages->insert( messages->end(), built.begin(), built.end() );
+	DEBUG_LOG(("CONTROL: frame %u cmd %s: %d messages for player %d\n", TheGameLogic->getFrame(), line, (Int)built.size(),
+						 (Int)player->getPlayerIndex()));
+	return TRUE;
 }

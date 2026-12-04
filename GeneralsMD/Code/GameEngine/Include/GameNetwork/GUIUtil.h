@@ -31,7 +31,10 @@
 #ifndef __GUIUTIL_H__
 #define __GUIUTIL_H__
 
+#include <vector>
+#include "Common/AsciiString.h"
 #include "Common/NameKeyGenerator.h"		// NameKeyType, which LobbyTabClicked takes
+#include "Common/UnicodeString.h"
 #include "GameNetwork/NetworkDefs.h"		// MAX_SLOTS, which the room plan holds
 
 class GameWindow;
@@ -91,10 +94,10 @@ Int SuperweaponRestrictionFromComboBox(GameWindow *comboBox);
 // board's facts box words the rule with it.
 const char *SuperweaponCaption(Int restriction);
 
-// The unit limit check box, which the host ticks and which travels in the options string as UL.
-// UpdateUnitLimitCheckBox puts the box on what the game says and greys it out for anyone who may not
-// touch it, and it only sets the box when the box is wrong.
-void UpdateUnitLimitCheckBox(GameWindow *checkBox, GameInfo *myGame, Bool hostMayEdit);
+// The unit limit dropdown, travelling in the options string as UL (0 off, 1 auto 840/players, or fixed cap).
+void PopulateUnitLimitComboBox(GameWindow *comboBox, GameInfo *myGame, Bool hostMayEdit);
+void UpdateUnitLimitComboBox(GameWindow *comboBox, GameInfo *myGame, Bool hostMayEdit);
+Int UnitLimitFromComboBox(GameWindow *comboBox);
 // The Pro Rules check box, the same thing for PR.
 void UpdateProRulesCheckBox(GameWindow *checkBox, GameInfo *myGame, Bool hostMayEdit);
 // The day and night box, the same thing for DN.
@@ -393,5 +396,49 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 										GameWindow *comboColor[], GameWindow *comboPlayerTemplate[],
 										GameWindow *comboTeam[], GameWindow *buttonAccept[], GameWindow *buttonStart,
 										GameWindow *buttonMapStartPosition[], Int slotNum = -1);
+
+// Tracks the last seen lobby state and emits locally translated system chat lines whenever a rule,
+// map, or seat changes.  The first call after reset() seeds the baseline silently.
+class LobbyChangeLog
+{
+public:
+	LobbyChangeLog( void );
+	void reset( void );
+	void diffAndUpdate( const GameInfo *game, std::vector<UnicodeString> &outLines );
+
+private:
+	struct SlotSnap
+	{
+		Int pick;
+		UnicodeString name;
+		Int color;
+		Int faction;
+		Int team;
+		Int handicap;
+	};
+
+	Bool m_initialized;
+	AsciiString m_mapName;
+	Int m_startingCash;
+	UnsignedShort m_superweapons;
+	Bool m_oldFactionsOnly;
+	Int m_peaceTime;
+	Int m_unitLimit;
+	Bool m_proRules;
+	Int m_incomeSharing;
+	Int m_techRespawn;
+	Int m_supplyPileLimit;
+	Bool m_dayNight;
+	Bool m_supplyRegrow;
+	Bool m_directStrikeMixed;
+	Int m_aodLevel;
+	Int m_gameSpeedPercent;
+	SlotSnap m_slots[MAX_SLOTS];
+};
+
+// Pre-start 5-second countdown modal shared by LAN and Online staging rooms, with a Cancel button.
+void LobbyStartModalShow( Int seconds, void (*onCancel)(void) );
+void LobbyStartModalHide( void );
+Bool LobbyStartModalIsOpen( void );
 
 #endif // __GUIUTIL_H__

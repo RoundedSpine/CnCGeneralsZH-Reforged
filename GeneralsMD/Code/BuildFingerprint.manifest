@@ -83,6 +83,8 @@ Data/Art/Textures/ReforgedHudObsPlayerWindow.dds
 Data/Art/Textures/ReforgedHudObsSpec.dds
 Data/Art/Textures/ReforgedHudObsTabComm.dds
 Data/Art/Textures/ReforgedHudObsTabPanel.dds
+Data/Art/Textures/ReforgedHudTouchKeys.dds
+Data/Art/Textures/ReforgedHudTouchPlates.dds
 Data/Art/Textures/ReforgedHudTurkiyeCommandBar.dds
 Data/Art/Textures/ReforgedHudTurkiyeCommandBarNoTabs.dds
 Data/Art/Textures/ReforgedHudTurkiyeKeyGrid.dds
@@ -1555,6 +1557,8 @@ Data/INI/MappedImages/HandCreated/ReforgedHudObsPieces.ini
 Data/INI/MappedImages/HandCreated/ReforgedHudObsPlayerWindow.ini
 Data/INI/MappedImages/HandCreated/ReforgedHudObsSpec.ini
 Data/INI/MappedImages/HandCreated/ReforgedHudObsTabPanel.ini
+Data/INI/MappedImages/HandCreated/ReforgedHudTouchKeys.ini
+Data/INI/MappedImages/HandCreated/ReforgedHudTouchPlates.ini
 Data/INI/MappedImages/HandCreated/ReforgedHudTurkiyeCommandBar.ini
 Data/INI/MappedImages/HandCreated/ReforgedHudTurkiyeKeyGrid.ini
 Data/INI/MappedImages/HandCreated/ReforgedHudTurkiyePowers.ini
@@ -1695,6 +1699,7 @@ Data/Scenarios/directstrike_helixbunker.txt
 Data/Scenarios/directstrike_lasertank.txt
 Data/Scenarios/directstrike_lotus.txt
 Data/Scenarios/directstrike_microwave.txt
+Data/Scenarios/directstrike_mobhold.txt
 Data/Scenarios/directstrike_onejet.txt
 Data/Scenarios/directstrike_ranks.txt
 Data/Scenarios/directstrike_reveal.txt
@@ -1802,6 +1807,7 @@ Data/Scenarios/laserdefense.txt
 Data/Scenarios/laserflow.txt
 Data/Scenarios/laserglow.txt
 Data/Scenarios/laserlook.txt
+Data/Scenarios/laserpower.txt
 Data/Scenarios/leadinfantry.txt
 Data/Scenarios/leadvehicle.txt
 Data/Scenarios/leash.txt
@@ -2341,6 +2347,7 @@ GameEngine/Include/GameClient/Statistics.h
 GameEngine/Include/GameClient/TankSkin.h
 GameEngine/Include/GameClient/TerrainRoads.h
 GameEngine/Include/GameClient/TerrainVisual.h
+GameEngine/Include/GameClient/TouchControls.h
 GameEngine/Include/GameClient/UIStyle.h
 GameEngine/Include/GameClient/UiAnimClock.h
 GameEngine/Include/GameClient/VideoPlayer.h
@@ -2377,6 +2384,7 @@ GameEngine/Include/GameLogic/DirectStrikeStats.h
 GameEngine/Include/GameLogic/ExperienceTracker.h
 GameEngine/Include/GameLogic/FPUControl.h
 GameEngine/Include/GameLogic/FiringTracker.h
+GameEngine/Include/GameLogic/FlowFieldPathfinder.h
 GameEngine/Include/GameLogic/GameLogic.h
 GameEngine/Include/GameLogic/GhostObject.h
 GameEngine/Include/GameLogic/Locomotor.h
@@ -3044,6 +3052,7 @@ GameEngine/Source/GameClient/System/Smudge.cpp
 GameEngine/Source/GameClient/TankSkin.cpp
 GameEngine/Source/GameClient/Terrain/TerrainRoads.cpp
 GameEngine/Source/GameClient/Terrain/TerrainVisual.cpp
+GameEngine/Source/GameClient/TouchControls.cpp
 GameEngine/Source/GameClient/VideoPlayer.cpp
 GameEngine/Source/GameClient/VideoStream.cpp
 GameEngine/Source/GameClient/View.cpp
@@ -3065,6 +3074,7 @@ GameEngine/Source/GameLogic/AI/AISkirmishPlayer.cpp
 GameEngine/Source/GameLogic/AI/AIStates.cpp
 GameEngine/Source/GameLogic/AI/AITNGuard.cpp
 GameEngine/Source/GameLogic/AI/CrowdModel.cpp
+GameEngine/Source/GameLogic/AI/FlowFieldPathfinder.cpp
 GameEngine/Source/GameLogic/AI/OrderQueue.cpp
 GameEngine/Source/GameLogic/AI/Squad.cpp
 GameEngine/Source/GameLogic/AI/TurretAI.cpp
@@ -3922,6 +3932,7 @@ Libraries/Source/WPAudio/AUD_Windows.cpp
 Libraries/Source/WPAudio/WPAudio.dsp
 Libraries/Source/WWVegas/Bink/ffmpeg/bink_ffmpeg.cpp
 Libraries/Source/WWVegas/Bink/include/bink.h
+Libraries/Source/WWVegas/Bink/none/bink_none.cpp
 Libraries/Source/WWVegas/Miles6/.gitignore
 Libraries/Source/WWVegas/Miles6/include/MSS/MSS.h
 Libraries/Source/WWVegas/Miles6/include/MSS/mss_backend_names.h
@@ -4844,6 +4855,7 @@ Libraries/Source/debug/test5/test5.dsp
 Libraries/Source/debug/test6/test6.cpp
 Libraries/Source/debug/test6/test6.dsp
 Libraries/Source/freetype/.gitignore
+Libraries/Source/gamespy-android-no-cancel.patch
 Libraries/Source/gamespy-gsi-unix.patch
 Libraries/Source/gamespy-strlwr-c-only.patch
 Libraries/Source/glslang/.gitignore
@@ -5041,6 +5053,7 @@ Tests/test_observer_camera.inc
 Tests/test_observerhud.cpp
 Tests/test_online.cpp
 Tests/test_online_self.inc
+Tests/test_oom.cpp
 Tests/test_options_menu.inc
 Tests/test_partition_collide.inc
 Tests/test_pathfind_slicing.inc
