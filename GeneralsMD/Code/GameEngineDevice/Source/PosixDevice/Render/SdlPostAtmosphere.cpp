@@ -226,6 +226,8 @@ bool SdlPostAtmosphere::Draw_Sky(SdlGpuFrame &frame,const SdlTarget &scene)
 bool SdlPostAtmosphere::Apply_Ground_Haze(SdlGpuFrame &frame,const SdlTarget &scene,const SdlPostSceneInputs &inputs)
 {
     Impl &s=*State;if(!s.Ready || s.Ground.Strength<=0)return false;
+    // TEST BUILD ONLY: the ground haze pass is skipped to see whether the Weather option's pink comes from it.
+    return false;
     if(!s.captured(frame,scene,inputs) || s.Done[Impl::Haze])return false;
     if(!s.draw(Impl::Haze,scene,inputs.SampledDepth))return false;
     s.Done[Impl::Haze]=true;return true;

@@ -344,6 +344,11 @@ void PosixDevice9::Post_Sky(bool drawSky)
             atmosphere.Tint[0], atmosphere.Tint[1], atmosphere.Tint[2], atmosphere.Strength, haze.Strength);
         static char last[256];
         logIOSStateChange(last, line);
+        std::snprintf(line, sizeof(line), "[IOS_HAZE_STATE] colour=%.2f,%.2f,%.2f top=%.0f thickness=%.2f reach=%.0f"
+            " water=%.0f warmth=%.2f sun=%.2f,%.2f,%.2f", haze.Colour[0], haze.Colour[1], haze.Colour[2], haze.Top,
+            haze.Thickness, haze.Reach, haze.WaterHeight, haze.Warmth, haze.TowardSun[0], haze.TowardSun[1], haze.TowardSun[2]);
+        static char lastHaze[256];
+        logIOSStateChange(lastHaze, line);
     }
 #endif
     auto mirror = [&](IDirect3DBaseTexture9 *source, SdlPostBorrowedView &destination) {
